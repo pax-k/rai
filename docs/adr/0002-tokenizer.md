@@ -25,7 +25,14 @@ Train our own **byte-level BPE** with Hugging Face `tokenizers`:
   ADR 0005), judged by bits per byte, which does not depend on the tokenizer, and by characters per
   token (`tokenizer/chars_per_token.py`). The 150M result is confirmed at 500M (experiment 5 in the
   [plan](../plan/prototype-2027.md)).
-- The vocabulary is chosen for the target sizes (1B–8B), not for 150M.
+- The vocabulary is chosen for the target sizes (1B–8B), not for 150M. If 150M and 500M disagree,
+  500M decides.
+- **Tie-break:** among the candidates that pass the gate, take the **smallest vocabulary whose bits per
+  byte is within noise of the best**: the 95% paired-bootstrap interval of the difference (resampling
+  held-out documents, per domain) includes zero, or the difference is smaller than the spread between
+  two seeds of the same run. A larger vocabulary has to earn its cost: the output layer is computed at
+  every token, and going from 64k to 128k adds roughly 25–45% compute at 500M
+  ([inventory](../inventory/README.md)).
 - **Gate:** at least 20% fewer tokens than **each** of Llama 3, Gemma 3 and EuroLLM-9B's tokenizer (the
   open multilingual baseline) on the curated set: held-out Wikipedia, legal text and books, measured with
   `tokenizer/chars_per_token.py`. Web text is reported separately and not gated. Neurograf's 80k
@@ -80,5 +87,7 @@ Train our own **byte-level BPE** with Hugging Face `tokenizers`:
   vocabulary ([Neurograf, Section 3.5](https://arxiv.org/abs/2610.13134)).
 
 ## Reopen if
+- The tie-break leaves two candidates apart on different domains (one better on web, the other on
+  legal text or books): the team decides, weighing the curated domains first.
 - The April gate's tokenizer criterion fails: at least 20% fewer tokens than each of Llama 3, Gemma 3
   and EuroLLM-9B's tokenizer on the curated set.
