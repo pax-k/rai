@@ -200,4 +200,8 @@ The whiteboard's "Key numbers" and "Tech stack" panels are not redrawn; their fa
 - Prototype experiment hours (315–510 H100-hours in total): [prototype plan](plan/prototype-2027.md)
 - April gate thresholds: [ADR 0006](adr/0006-prototype-mix-and-april-gate.md)
 - Settled tech stack, one record per choice: [`adr/`](adr/README.md)
-- How each pick was checked: [decision log](decisions/log.md) and [verification](decisions/verification.md)
+- Options, evidence and sources: [decision log](decisions/log.md) and [sources](decisions/sources.md)
+
+---
+
+*Produced by pax@paxdynamics.com, independent researcher.*

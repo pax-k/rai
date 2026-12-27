@@ -62,30 +62,15 @@ international models are rarely tested this way, and in their training data Roma
 needs about 500 to 1,000 hours on an H100 GPU. That is a modest amount for a university, or for a
 EuroHPC application.
 
-## What the checks changed
+## The legal position
 
-Every important claim was traced back to its original paper or official page, and every number was
-recalculated in code. Most of the research held up. A few things did not, and the corrections made the
-plan stronger. Four examples; the full list is in [decisions/verification.md](decisions/verification.md).
-
-| What we believed | What the check showed | What it changes |
-| --- | --- | --- |
-| Neurograf-6B beats RoLlama2-7B on WWTBM by a wide margin (69.89 vs 53.05) | That gap is only on the Romanian-context questions. On the whole test it is 68.30 vs 64.90, under different protocols | A Romanian model helps, but by less than it seemed. We quote the right figure |
-| We could add Romanian words to an existing model's tokenizer | A study found no gain at 1B and a loss at 3B: one test fell from 52.9 to 48.7 | We train our own tokenizer instead |
-| Apertus has 1.19% Romanian | That 1.19% is the Romanian share of FineWeb-2's documents, not of Apertus's training | We describe it correctly |
-| A paper reports diacritics dropping from 0.998 to 0.941 | The figure is not in the paper | We dropped it |
-
-**The legal question got a clear answer.** The EU AI Act has rules for "general-purpose" models, based
+The EU AI Act has rules for "general-purpose" models, based
 on how much compute was used to train them. Continued pretraining of Apertus-8B would use only 0.67% of
 that model's original compute. That is far below the one-third mark that EU guidance uses to decide when
 changing a model makes you its provider. An 8B model trained from scratch on 375B tokens would use about
 1.8 × 10²² operations, and even on 1T tokens about 4.8 × 10²². Both are below the 10²³ mark at which a
 model is presumed to be general-purpose. Neither path triggers the heaviest obligations. This is our
 reading of the rules, not legal advice.
-
-The result is the [decision log](decisions/log.md): every pick, the options weighed, and the evidence
-behind it. The Claude Science decision record behind it is a separate draft, not yet in the repo; anything
-it adds goes into the decision log first.
 
 ## The tech stack, in plain words
 
@@ -250,3 +235,7 @@ The next three steps follow the initiative's January dates.
   start the EuroHPC application.
 
 If those land, the first 150M runs can start in February.
+
+---
+
+*Produced by pax@paxdynamics.com, independent researcher.*

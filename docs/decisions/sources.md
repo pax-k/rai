@@ -1,50 +1,8 @@
-# Romanian LLM: verification and sources
+# Romanian LLM: sources
 
 *Ported from [Romanian LLM: decision log](https://claude.ai/artifact/9g1b1V9ybk9DnMmbALKjiX) on 27 December 2026. This file is the source of truth; the artifact is a view of it.*
 
-The decisions themselves are in [log.md](log.md) and the ADRs in [../adr](../adr). This file keeps
-what the verification changed and every source it used.
-
-## Corrections the verification made
-
-The research was checked claim by claim against primary sources, and every number was recomputed in
-code. Most of it held; these are the corrections, including later ones from cross-checking the
-documents.
-
-| Claim | What the check found | Effect |
-| --- | --- | --- |
-| Neurograf-6B leads RoLlama2-7B by 69.89% to 53.05% on WWTBM | Romanian-context subset only; whole set 68.30% vs 64.90%, under different protocols | From-scratch case needs a fair test in one harness |
-| About 21% of Romanian web text is diacritic-free | 20.8% is corpus-wide, not web-only | Wording fixed |
-| Neurograf filtered on a word ratio below 0.15 | A diagnostic, not a filter | Adopt only after an ablation |
-| Romanian needs 1.61× English's vocabulary | True at the 100-occurrence floor; 0.95 at the 100,000 floor | Scope stated |
-| Continued BPE gives up to 9.6% better compression | An average for Qwen-2.5 at 32k added tokens; after CPT a 3B model lost 4.2 points on Belebele-ET | Vocabulary extension dropped |
-| In-place vocabulary expansion needed 400B tokens | 400B full-model plus 600B embedding-only tokens | Cost understated before |
-| Apertus gives 1.19% of pretraining to Romanian | 1.19% is Romanian's share of FineWeb-2 documents | Wording fixed |
-| Gemma 4 has an 8–12B option | Sizes are E2B, E4B, a 26B MoE and 31B dense | Bake-off uses E4B and 26B MoE |
-| µP is not in Megatron yet | Shipped in Megatron Core 0.17.0 | µP adopted |
-| Muon on AMD is unverified | Shown on MI300X with custom kernels; not in TorchTitan | Muon stays NVIDIA-only |
-| GMTW-Ro reports diacritics falling from 0.998 to 0.941 | No such figure; the composite Generation score fell 0.995 to 0.896 | Figure dropped |
-| English in CPT keeps over 94% of performance | A figure caption only; English was 20% of CPT tokens | Scope stated |
-| CPT makes the team a GPAI provider | Only past one-third of the original compute; ours is 0.67% | Lighter compliance |
-| Our own: tokens per word | The ratio was inverted; correct value 1.417 | Gross Romanian is about 345B tokens |
-| Our own: "the 1.8 × 10²² plan" | Originally 3B on 1T tokens; 8B on 375B tokens has the same compute | Labels fixed |
-| Our own: the April gate's 30B quality tokens | Enough for 3B, not for 8B (needs 40B–100B) | Stated in every document |
-| Our own: the 8B yardstick | Required for the 8B decision but in no experiment | Marked required after April |
-| Our own: $2–3 per H100-hour | Typical on-demand is now about $3.83 | Costs use $2.50, $4 and $8 ([../inventory/cost-estimates.csv](../inventory/cost-estimates.csv)) |
-
-## Corrections made when porting to the repository
-
-Cross-checking the artifacts against each other and against this repository on 27 December 2026.
-
-| Claim | Correct value | Where it now lives |
-| --- | --- | --- |
-| Prototype experiments total 310–510 H100-hours | 315–510 H100-hours | [../plan/prototype-2027.md](../plan/prototype-2027.md) |
-| The tokenizer succeeds if it beats Llama 3 | The April gate's criterion: at least 20% fewer tokens than the baselines on curated Romanian | [ADR 0002](../adr/0002-tokenizer.md), [ADR 0006](../adr/0006-prototype-mix-and-april-gate.md) |
-| FuLG's Hub id and licence unverified | Verified: `faur-ai/fulg`, ODC-BY, about 150B tokens | [log.md](log.md), [../inventory/data-sources.csv](../inventory/data-sources.csv) |
-| Prototype framework: nanotron or nanochat | nanotron; nanochat the alternative considered | [ADR 0004](../adr/0004-training-framework.md) |
-| Tokenizer sample composition | 45–50% Romanian, the rest English educational text, code and maths | `configs/mix/prototype.yaml`, [ADR 0002](../adr/0002-tokenizer.md) |
-
-## Sources
+The sources behind the decisions in [log.md](log.md) and the ADRs in [../adr](../adr).
 
 **Romanian models, data and benchmarks**
 
@@ -103,3 +61,7 @@ Cross-checking the artifacts against each other and against this repository on 2
 
 Paper values were read through a fetch tool's summaries of the full texts; check an exact number
 against the paper before reusing it.
+
+---
+
+*Produced by pax@paxdynamics.com, independent researcher.*

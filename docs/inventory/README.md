@@ -55,3 +55,7 @@ out of date with the script.
 The sheet's Team tab (names, affiliations, hours, GitHub handles) stays out of the repository on purpose:
 it is personal data. Contributors describe themselves with
 [the contributor profile](../team/contributor-profile.md) and keep it wherever the team shares it.
+
+---
+
+*Produced by pax@paxdynamics.com, independent researcher.*

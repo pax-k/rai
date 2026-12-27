@@ -9,8 +9,8 @@ The plan, decisions and resources for the Romanian LLM. Start with the overview,
 | [overview.md](overview.md) | The story so far, in plain English |
 | [strategy.md](strategy.md) | The full strategy proposal: scaling, costs, capabilities and post-training |
 | [plan/prototype-2027.md](plan/prototype-2027.md) | Prototype plan, February to April 2027: workstreams, experiments, the April gate |
-| [decisions/log.md](decisions/log.md) | Every decision with the options weighed, the evidence and the corrections |
-| [decisions/verification.md](decisions/verification.md) | Sources and checks behind the decision log |
+| [decisions/log.md](decisions/log.md) | Every decision with the options weighed and the evidence |
+| [decisions/sources.md](decisions/sources.md) | Sources behind the decision log |
 | [adr/](adr/README.md) | One architecture decision record per choice |
 | [adr/0004-training-framework.md](adr/0004-training-framework.md) | Prototype training framework (nanotron) |
 | [adr/0005-architecture-and-size-ladder.md](adr/0005-architecture-and-size-ladder.md) | Architecture and size ladder |
@@ -41,7 +41,7 @@ Change the repo first, then refresh the artifact.
 | [Resource inventory](https://claude.ai/artifact/LqWueY79mwGqnAZSC6QUQF) | [inventory/](inventory/README.md) (the Team tab is not ported: it holds personal data) |
 | [Whiteboard](https://claude.ai/artifact/CmaRFqT23AXhiV6n3t8dHB) | [strategy.md](strategy.md) and [diagrams.md](diagrams.md) |
 | [The Romanian LLM: the story so far](https://claude.ai/artifact/A8qrGv9paUCbrTQq9e5vsD) | [overview.md](overview.md) |
-| [Romanian LLM: decision log](https://claude.ai/artifact/9g1b1V9ybk9DnMmbALKjiX) | [decisions/log.md](decisions/log.md) and [decisions/verification.md](decisions/verification.md) |
+| [Romanian LLM: decision log](https://claude.ai/artifact/9g1b1V9ybk9DnMmbALKjiX) | [decisions/log.md](decisions/log.md) and [decisions/sources.md](decisions/sources.md) |
 
 The Claude Science decision record (`romanian-llm-decision-record.md`) is a separate draft, not yet in
 the repo. It predates the later updates; anything it adds goes into the decision log first.

@@ -6,7 +6,7 @@ This log records each technical and strategic decision for the Romanian LLM, the
 evidence behind the pick, and what would reopen it. Every decision is a proposal for the team on
 20 January 2027; "Settled" means the evidence supports it, not that the team has agreed. Where an ADR
 in [../adr](../adr) holds a decision, this log keeps the options and evidence and points to the ADR.
-The corrections found by verification, and all sources, are in [verification.md](verification.md).
+All sources are in [sources.md](sources.md).
 Cost and H100-hour figures come from [../inventory/cost-estimates.csv](../inventory/cost-estimates.csv).
 
 ## Decisions at a glance
@@ -110,11 +110,6 @@ Unigram.
 - LLMic is uncased and strips diacritics, so it cannot write correct Romanian. We never strip case or
   diacritics.
 
-**Changed along the way:** the first pick was a 128k vocabulary on a 35–40% Romanian sample. The plan
-now tests 64k–128k and uses 45–50% Romanian in the tokenizer sample, the rest English educational
-text, code and maths (`configs/mix/prototype.yaml`), as Romanian needs more merges. Success is the
-April gate's criterion: at least 20% fewer tokens than the baselines on curated Romanian.
-
 ## Architecture
 
 Decision: see [ADR 0005](../adr/0005-architecture-and-size-ladder.md). A standard design keeps
@@ -128,9 +123,6 @@ research effort on data and evaluation, so any failure points to the data or tok
 | Norm and MLP | LayerNorm or RMSNorm; GELU or SwiGLU | RMSNorm pre-norm, QK-norm, SwiGLU: stable, current practice |
 | Context | 2k, 4k–8k, 32k+ | 4k in the prototype, 8k or more at scale. Neurograf calls its 2,048-token context too short for legal documents |
 | Size ladder | — | 150M, 500M, 1B at about 20 tokens per parameter; each run decides the next |
-
-**Changed along the way:** the first decision record proposed an 8k start; the prototype uses 4k to
-keep runs cheap and extends later.
 
 ## Training framework and recipe
 
@@ -198,7 +190,7 @@ The full plan is in [../strategy.md](../strategy.md); the prototype experiments 
 | --- | --- | --- |
 | Continued pretraining (CPT) of an ~8B open model | Useful model fast; proven (BgGPT on Gemma; OpenLLM-Ro); about 3,400 H100-hours for 100B tokens | Not our model; licence and roadmap set elsewhere; does not build pretraining know-how |
 | From scratch only, at full size | Full ownership | Tens of thousands of GPU-hours with no evidence yet; Romanian data alone too small |
-| Two tracks in parallel (first plan) | Delivers a model and builds capability | Too much for a volunteer team in four months |
+| Two tracks in parallel | Delivers a model and builds capability | Too much for a volunteer team in four months |
 | Sovereignty ladder, from-scratch prototype first (chosen) | Fits the project's phased plan and goal; cheap; every step useful alone | CPT yardstick still has to be built before the 8B decision |
 
 **The April gate.** Decision: see [ADR 0006](../adr/0006-prototype-mix-and-april-gate.md) (four
@@ -217,11 +209,6 @@ tokens, at no more than four passes; the gate's 30B covers 3B only.
 public sector), sized for the post-April runs. February bridge: EuroHPC Benchmark access, partner GPUs,
 or $1–3k of cloud. AI Factories Fast Lane and Large Scale are for industry. Buying is not worth it: a
 complete H100 server costs about $35,700 per GPU.
-
-**Changed along the way:** the first plan had Track A (CPT of 8B on 100B tokens, 4.8 × 10²¹ FLOP, about
-3,400 H100-hours) and Track B (3B on 1T tokens, 1.8 × 10²² FLOP, about 12,600 H100-hours), with gates
-G0–G4 over 13 months. The phased plan replaced it with the from-scratch prototype and the April gate.
-The 8B-on-375B option uses the same compute as the old Track B.
 
 ## Capabilities by size
 
@@ -302,3 +289,7 @@ legal advice.
   call's 20,000–90,000 node-hour range.
 - [ ] **Decision record:** the Claude Science decision record is a separate draft, not yet in the repo. It
   lacks the scaling, cost and data-threshold updates; anything it adds goes into this log first.
+
+---
+
+*Produced by pax@paxdynamics.com, independent researcher.*

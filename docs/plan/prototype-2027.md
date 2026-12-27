@@ -115,3 +115,7 @@ The plan holds only if bridge compute and owners are in place by early February.
 | Native benchmark sets can be used for evaluation | End of February | Rely more on the fresh question set |
 
 Compute and funding options are listed in [docs/inventory](../inventory/README.md).
+
+---
+
+*Produced by pax@paxdynamics.com, independent researcher.*

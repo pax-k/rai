@@ -21,3 +21,7 @@ lives here.
 | Institutional links (university, company, funder) that could help |  |
 | Constraints (confidentiality, employer rules, time zone) |  |
 | GitHub username |  |
+
+---
+
+*Produced by pax@paxdynamics.com, independent researcher.*

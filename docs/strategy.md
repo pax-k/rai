@@ -4,18 +4,6 @@
 
 Status: proposed (for 20 January 2027)
 
-## Purpose and status
-
-This proposal recommends how the team can build and validate its first Romanian language model from
-scratch by April 2027. It is input for the strategy discussion due on 20 January, phase 2 of the
-initiative's plan.
-
-It is written by an independent contributor and offered for discussion, not for adoption as it
-stands. Its technical claims were checked against primary sources in December 2026 (see
-[decisions/verification.md](decisions/verification.md)). Points still unverified are marked as open
-items. The month-by-month plan is in [plan/prototype-2027.md](plan/prototype-2027.md); the story in
-plain English is in [overview.md](overview.md).
-
 ## Objective and April success criteria
 
 By April 2027, the team shows it can build a Romanian language model from scratch: its own data
@@ -58,10 +46,9 @@ pipeline.
 None of these groups has been contacted about this initiative. Partner status is tracked in
 [inventory/partners.csv](inventory/partners.csv).
 
-## Key findings from the verification review
+## What shapes the strategy
 
-The main constraint is the quality of Romanian text, not compute or raw volume. Each finding below
-was checked against its primary source ([decisions/verification.md](decisions/verification.md)).
+The main constraint is the quality of Romanian text, not compute or raw volume.
 
 - **Diacritics are the biggest data problem.** In Neurograf's corpus, 20.8% of text mass has almost no
   diacritics; the HPLT and FineWeb Romanian sources are at 27.3% and 22.1%
@@ -484,3 +471,7 @@ record linked; tick each one once the team agrees or changes it.
 - [Gemma Terms of Use](https://ai.google.dev/gemma/terms)
 - [DeepSeek-R1 repository and licence](https://github.com/deepseek-ai/DeepSeek-R1)
 - [FP8 training on AMD GPUs with TorchTitan](https://pytorch.org/blog/fp8-training-on-amd-gpus-with-torchtitan-and-torchao-upstreaming-performance-improvements/)
+
+---
+
+*Produced by pax@paxdynamics.com, independent researcher.*
