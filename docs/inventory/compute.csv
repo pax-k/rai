@@ -5,3 +5,4 @@ EuroHPC Development access,Code and algorithm development,To check,To check,To c
 AI Factories Fast Lane,Mainly industry; academia is directed to AI for Science,"Up to 50,000 GPU-hours",Up to 3 months,Not for us,,Only through an industry partner,https://eurohpc-ju.europa.eu/fast-lane-access-ai-factories_en
 University or partner GPUs,Team members,,,To check,,Collect from the contributor profiles,
 Cloud credits,Anyone,"Prototype: about $1,300–4,000 at $2.50–4 per H100-hour (see cost-estimates.csv)",,To check,,Ask possible sponsors,
+Google Colab,"Anyone: onboarding, baseline evaluation, tokenizer work","One GPU per session: T4 on the free tier; L4 or A100 with Colab Pro","Sessions time out and the disk is wiped; not for training past toy size",Confirmed,,"Use notebooks/ (smoke test, baseline evaluation)",https://colab.research.google.com/

@@ -15,6 +15,7 @@ The plan, decisions and resources for the Romanian LLM. Start with the overview,
 | [adr/0004-training-framework.md](adr/0004-training-framework.md) | Prototype training framework (nanotron) |
 | [adr/0005-architecture-and-size-ladder.md](adr/0005-architecture-and-size-ladder.md) | Architecture and size ladder |
 | [adr/0006-prototype-mix-and-april-gate.md](adr/0006-prototype-mix-and-april-gate.md) | Prototype mix and the April gate |
+| [adr/0007-hugging-face-hub.md](adr/0007-hugging-face-hub.md) | Releases on the Hugging Face Hub |
 | [diagrams.md](diagrams.md) | Diagrams: sovereignty ladder, roadmap and gate, timeline, pipeline, layers, size ladder, consortium, capabilities |
 | [inventory/README.md](inventory/README.md) | Resource inventory: how the CSVs are kept and regenerated |
 | [inventory/data-sources.csv](inventory/data-sources.csv) | Romanian and other data sources, with licences |

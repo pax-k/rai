@@ -10,7 +10,7 @@ Headers are lower_snake_case, links are plain URLs, numbers are unformatted and 
 | File | What |
 |---|---|
 | [data-sources.csv](data-sources.csv) | Pretraining corpora, curated Romanian text and benchmarks: size, unit, licence, status |
-| [compute.csv](compute.csv) | Routes to GPU time (EuroHPC calls, partner GPUs, cloud credits) and the next step for each |
+| [compute.csv](compute.csv) | Routes to GPU time (EuroHPC calls, partner GPUs, cloud credits, Colab) and the next step for each |
 | [funding.csv](funding.csv) | Possible funding sources and what each could pay for |
 | [partners.csv](partners.csv) | Romanian groups with relevant work, their possible role and contact status |
 | [cost-estimates.csv](cost-estimates.csv) | H100-hours and cost per training run; generated, do not edit by hand |

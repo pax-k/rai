@@ -49,7 +49,10 @@ utilisation, before reruns; the canonical figures are in
 | 7 | Baselines scored in our harness: LLMic-3B, Neurograf models, one open multilingual model | ~150–300 H100-hours | Where the prototype stands | `eval/run.py` |
 | 8 | Optional: Muon vs AdamW at 150M and 500M | ~25 H100-hours | Optimizer for the next stage | `train/` (to write) |
 
-Every checkpoint from experiments 2–6 is scored with `eval/run.py`.
+Every checkpoint from experiments 2–6 is scored with `eval/run.py`. Experiment 7 needs no cluster: each
+baseline fits on one GPU, so scoring can start in February on rented GPUs or Colab
+([notebooks/eval_baseline.ipynb](../../notebooks/eval_baseline.ipynb)). New contributors start with
+[notebooks/smoke.ipynb](../../notebooks/smoke.ipynb), which runs the pipeline, tokenizer and tests without a local setup.
 
 **Total: roughly 315–510 H100-hours of planned runs**, inside the strategy's 500–1,000 estimate once
 reruns are added. In rented H100s the planned runs come to about $1.3–2k at the typical on-demand price

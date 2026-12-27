@@ -15,6 +15,7 @@ decisions are recorded in [docs/adr](docs/adr).
 | `configs/` | pipeline configs: `sample.yaml` (real sources, small slice), `smoke.yaml` (offline fixtures); training mixes in `mix/` |
 | `src/rollm/` | shared code: normalisation and CNP masking, datatrove steps, tokenizer definition, special tokens and chat template, mix validation |
 | `docs/` | strategy, prototype plan, decision log, resource inventory (CSV) and ADRs in `docs/adr/`; index in `docs/README.md` |
+| `notebooks/` | Colab front-ends to the scripts: offline smoke test (CPU) and baseline evaluation (GPU); see `notebooks/README.md` |
 | `tools/` | `costs.py`: H100-hour and cost estimates, written to `docs/inventory/cost-estimates.csv` |
 
 ## Setup
@@ -22,6 +23,10 @@ decisions are recorded in [docs/adr](docs/adr).
 ```bash
 uv sync
 ```
+
+No local machine? The [Colab notebooks](notebooks/README.md) clone the repo and run the same commands:
+[smoke.ipynb](notebooks/smoke.ipynb) (CPU) for the smoke test below, [eval_baseline.ipynb](notebooks/eval_baseline.ipynb)
+(GPU) for evaluation. Colab suits onboarding, evaluation and tokenizer work; training past toy size runs on the cluster.
 
 ## Offline smoke test (no downloads)
 
@@ -79,6 +84,10 @@ still `todo` and are skipped until their configs are added.
 uv run python eval/run.py --model HuggingFaceTB/SmolLM3-3B --suite english_base --dry-run   # prints the commands
 uv run --extra eval python eval/run.py --model HuggingFaceTB/SmolLM3-3B --suite english_base      # installs lm-eval and torch, then runs
 ```
+
+`--limit N` caps each task at N examples for a quick check; such scores are not comparable and are never reported.
+A single GPU is enough for baselines up to about 8B: [notebooks/eval_baseline.ipynb](notebooks/eval_baseline.ipynb)
+runs this on Colab.
 
 ## Scaling up
 

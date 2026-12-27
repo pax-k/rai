@@ -41,6 +41,7 @@ Cost and H100-hour figures come from [../inventory/cost-estimates.csv](../invent
 | Serving | vLLM; SGLang for RAG; GGUF; diacritics rechecked after quantization | Settled | — | — |
 | Retrieval (RAG) | Hybrid search with a reranker; embedder to be chosen | Open | A 500-query Romanian test set picks one | — |
 | Licences and governance | Apache 2.0; copyright policy, training summary, PII scrubbing, teacher register | Settled | — | — |
+| Releases | One Hugging Face organisation: tokenizer, models with checkpoints, licence-cleared corpus and results public; fresh questions and working outputs private | Settled | A sponsor requires another host, or counsel advises gating | [0007](../adr/0007-hugging-face-hub.md) |
 
 ## Data
 
@@ -261,6 +262,7 @@ from the start.
 | Quantization | FP8, AWQ int4, GGUF Q4–Q6 | All three by target; recheck diacritics after quantizing, as LLMic lost 0.72 points at GPTQ int4 |
 | Retrieval | pgvector, Qdrant; BGE-M3 or Neurograf's Romanian embedders; dense, BM25, hybrid | Hybrid search with a reranker, since legal text needs exact keyword matches. Embedder open until a 500-query Romanian test set exists |
 | Licences | Apache 2.0, restrictive custom licences | Apache 2.0 for code, tokenizer and weights. OpenLLM-Ro's chat models are CC-BY-NC-4.0, so a permissive Romanian model would be new |
+| Releases | Hugging Face Hub; own website or institutional repository; Zenodo for data | The Hub: the baselines and Romanian corpora are there, and every tool in the repo reads it directly. Fresh questions stay private so they are not crawled into training data ([ADR 0007](../adr/0007-hugging-face-hub.md)) |
 | Governance | — | Licence register for data and teachers; copyright policy respecting text-and-data-mining opt-outs; training-data summary; CNP scrubbing and memorisation tests |
 
 **EU AI Act.** The prototype (1B on 20B tokens, about 1.2 × 10²⁰ FLOP) is far below the 10²³ FLOP

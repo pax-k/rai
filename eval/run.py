@@ -10,6 +10,7 @@ outputs/eval/<model>/<task>/. Tasks marked `todo` in suites.yaml are skipped.
 from __future__ import annotations
 
 import argparse
+import os
 import shlex
 import subprocess
 import sys
@@ -35,7 +36,7 @@ def plan(suites: list[str], kind: str) -> tuple[list[dict], list[str]]:
     return run, skipped
 
 
-def command(task: dict, model: str, out: Path, batch_size: str, kind: str) -> list[str]:
+def command(task: dict, model: str, out: Path, batch_size: str, kind: str, limit: float | None = None) -> list[str]:
     cmd = [
         sys.executable, "-m", "lm_eval",
         "--model", "hf",
@@ -52,6 +53,8 @@ def command(task: dict, model: str, out: Path, batch_size: str, kind: str) -> li
         cmd += ["--apply_chat_template"]
     if task.get("unsafe_code"):
         cmd += ["--confirm_run_unsafe_code"]
+    if limit is not None:
+        cmd += ["--limit", f"{limit:g}"]
     return cmd
 
 
@@ -62,6 +65,7 @@ def main() -> None:
     ap.add_argument("--kind", choices=["base", "instruct"], default="base")
     ap.add_argument("--batch-size", default="auto")
     ap.add_argument("--out", type=Path, default=Path("outputs/eval"))
+    ap.add_argument("--limit", type=float, help="examples per task (or a fraction below 1), for quick checks only")
     ap.add_argument("--dry-run", action="store_true", help="print the commands only")
     args = ap.parse_args()
 
@@ -70,10 +74,12 @@ def main() -> None:
     if skipped:
         print("skipping: " + ", ".join(skipped))
     for t in tasks:
-        cmd = command(t, args.model, out, args.batch_size, args.kind)
+        cmd = command(t, args.model, out, args.batch_size, args.kind, args.limit)
         print("$ " + shlex.join(cmd))
         if not args.dry_run:
-            subprocess.run(cmd, check=True)
+            # HumanEval executes generated code; the `evaluate` code_eval metric refuses without this.
+            env = {**os.environ, "HF_ALLOW_CODE_EVAL": "1"} if t.get("unsafe_code") else None
+            subprocess.run(cmd, check=True, env=env)
 
 
 if __name__ == "__main__":

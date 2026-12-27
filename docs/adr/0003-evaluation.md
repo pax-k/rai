@@ -12,6 +12,9 @@ no published numbers (`eval/suites.yaml`, `eval/run.py`):
   GSM8K, HumanEval, plus HellaSwag and ARC-Challenge, which still give signal at 1B. IFEval for
   instruct versions.
 - Outside the harness: diacritic accuracy on generated text; characters per token.
+- Only full runs are reported. `eval/run.py --limit` is for checking that a model and the tasks load.
+- Baselines up to about 8B fit on one GPU, so they can be scored before the allocation, including on
+  Colab ([notebooks/eval_baseline.ipynb](../../notebooks/eval_baseline.ipynb)).
 
 ## Why
 Published Romanian results use different protocols (Neurograf vs RoLlama2), so only a shared harness

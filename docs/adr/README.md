@@ -8,3 +8,4 @@
 | [0004](0004-training-framework.md) | nanotron for the prototype; Megatron Core or TorchTitan at scale; AdamW, WSD, µP, bf16 |
 | [0005](0005-architecture-and-size-ladder.md) | Dense Llama-style decoder; 4k context; 150M, 500M, 1B ladder |
 | [0006](0006-prototype-mix-and-april-gate.md) | 20B-token mix, about 40% Romanian; the April gate |
+| [0007](0007-hugging-face-hub.md) | Releases on the Hugging Face Hub: what is public, what stays private |
