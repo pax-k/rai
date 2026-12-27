@@ -1,0 +1,58 @@
+# Sample run: a slice of each source, end to end on one machine.
+# Downloads: GlotLID model from cis-lmu/glotlid on first run; each HF source
+# streams only `limit` documents.
+output_dir: outputs/sample
+workers: 4
+
+lid:
+  enabled: true
+  backend: glotlid        # used by FineWeb-2; "ft176" is the fallback
+  threshold: 0.65         # TODO tune on the gold set (ADR 0001)
+
+diacritics:
+  threshold: 0.005        # below this share of letters = nearly diacritic-free
+  min_letters: 200
+
+dedup:
+  tasks: 4
+  num_buckets: 14         # FineWeb settings
+  hashes_per_bucket: 8
+  n_grams: 5
+
+filters:
+  tasks: 4
+  fineweb_quality: {}     # defaults; FineWeb-2 tunes these per language
+  gopher_quality: {}
+
+sources:
+  - name: fineweb2
+    kind: hf
+    dataset: HuggingFaceFW/fineweb-2
+    options: {name: ron_Latn, split: train}
+    limit: 20000
+
+  - name: hplt2
+    kind: hf
+    dataset: HPLT/HPLT2.0_cleaned
+    options: {name: ron_Latn, split: train}
+    limit: 20000
+
+  - name: culturax
+    kind: hf
+    dataset: uonlp/CulturaX   # gated: accept terms on the Hub, then `hf auth login`
+    options: {name: ro, split: train}
+    limit: 20000
+    enabled: false
+
+  - name: fulg
+    kind: hf
+    dataset: TODO             # FuLG Hub id and licence still to verify
+    options: {split: train}
+    limit: 20000
+    enabled: false
+
+  - name: institutional
+    kind: jsonl               # extracted legal/administrative text, one {"text": ...} per line
+    path: corpora/institutional
+    glob: "*.jsonl*"
+    enabled: false

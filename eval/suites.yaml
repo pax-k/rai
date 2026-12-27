@@ -1,0 +1,40 @@
+# Evaluation suites. Every model, ours and the baselines, is scored by the same
+# harness with the same settings: no published numbers.
+#
+#   (the --extra eval flag installs lm-evaluation-harness and torch)
+#   uv run --extra eval python eval/run.py --model artifacts/models/proto-1b --suite romanian english_base --dry-run
+#
+# status: ready = runs in lm-evaluation-harness as is
+#         todo  = Romanian task still to add under eval/tasks/ (skipped by run.py)
+# applies_to: base, instruct or both; instruct-only tasks are skipped for base models.
+
+suites:
+  romanian:
+    description: Native Romanian sets, weighted above translated ones
+    tasks:
+      - {name: grile, status: todo, applies_to: both, note: "grammar; check licence"}
+      - {name: romath, status: todo, applies_to: both, note: "maths"}
+      - {name: wwtbm_ro, status: todo, applies_to: both, note: "general knowledge, 1,000 questions"}
+      - {name: ro_fresh, status: todo, applies_to: both, note: "about 200 new questions, not on the web"}
+      - {name: ro_bpb, status: todo, applies_to: base, note: "bits per byte on held-out Wikipedia and legal text"}
+      - {name: openllm_ro, status: todo, applies_to: both, note: "for comparability with OpenLLM-Ro"}
+      - {name: gmtw_ro, status: todo, applies_to: instruct, note: "regression check for instruct versions"}
+
+  english_base:
+    description: Standard suite to compare with SmolLM3, Gemma 4 and Ministral 3 at the same size
+    tasks:
+      - {name: mmlu_pro, status: ready, applies_to: both, num_fewshot: 5}
+      - {name: gsm8k, status: ready, applies_to: both, num_fewshot: 5}
+      - {name: humaneval, status: ready, applies_to: both, num_fewshot: 0, unsafe_code: true}
+      # A 1B base model is near chance on MMLU-Pro; these give signal at small size.
+      - {name: hellaswag, status: ready, applies_to: base, num_fewshot: 0}
+      - {name: arc_challenge, status: ready, applies_to: base, num_fewshot: 25}
+
+  english_instruct:
+    description: Instruction following, for instruct versions only
+    tasks:
+      - {name: ifeval, status: ready, applies_to: instruct, num_fewshot: 0}
+
+# Also reported, outside the harness:
+#   diacritic accuracy on a sample of generated text (eval/diacritics, to add)
+#   characters per token: tokenizer/chars_per_token.py

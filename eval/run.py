@@ -1,0 +1,80 @@
+"""Run evaluation suites through lm-evaluation-harness, one setting for every model.
+
+    uv run --extra eval python eval/run.py --model artifacts/models/proto-1b --suite english_base
+    uv run --extra eval python eval/run.py --model HuggingFaceTB/SmolLM3-3B --kind instruct --suite english_base english_instruct
+
+--model is a local Hugging Face-format checkpoint or a Hub id. Results go to
+outputs/eval/<model>/<task>/. Tasks marked `todo` in suites.yaml are skipped.
+"""
+
+from __future__ import annotations
+
+import argparse
+import shlex
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+SUITES = Path(__file__).with_name("suites.yaml")
+TASKS_DIR = Path(__file__).with_name("tasks")
+
+
+def plan(suites: list[str], kind: str) -> tuple[list[dict], list[str]]:
+    cfg = yaml.safe_load(SUITES.read_text())["suites"]
+    run, skipped = [], []
+    for s in suites:
+        for t in cfg[s]["tasks"]:
+            if t["status"] != "ready":
+                skipped.append(f"{t['name']} (todo)")
+            elif t["applies_to"] not in ("both", kind):
+                skipped.append(f"{t['name']} ({t['applies_to']} only)")
+            else:
+                run.append(t)
+    return run, skipped
+
+
+def command(task: dict, model: str, out: Path, batch_size: str, kind: str) -> list[str]:
+    cmd = [
+        sys.executable, "-m", "lm_eval",
+        "--model", "hf",
+        "--model_args", f"pretrained={model},dtype=bfloat16",
+        "--tasks", task["name"],
+        "--num_fewshot", str(task.get("num_fewshot", 0)),
+        "--batch_size", batch_size,
+        "--output_path", str(out / task["name"]),
+        "--seed", "1234",
+    ]
+    if TASKS_DIR.is_dir() and any(TASKS_DIR.iterdir()):
+        cmd += ["--include_path", str(TASKS_DIR)]
+    if kind == "instruct":
+        cmd += ["--apply_chat_template"]
+    if task.get("unsafe_code"):
+        cmd += ["--confirm_run_unsafe_code"]
+    return cmd
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--model", required=True)
+    ap.add_argument("--suite", nargs="+", default=["romanian", "english_base"])
+    ap.add_argument("--kind", choices=["base", "instruct"], default="base")
+    ap.add_argument("--batch-size", default="auto")
+    ap.add_argument("--out", type=Path, default=Path("outputs/eval"))
+    ap.add_argument("--dry-run", action="store_true", help="print the commands only")
+    args = ap.parse_args()
+
+    tasks, skipped = plan(args.suite, args.kind)
+    out = args.out / args.model.strip("/").replace("/", "__")
+    if skipped:
+        print("skipping: " + ", ".join(skipped))
+    for t in tasks:
+        cmd = command(t, args.model, out, args.batch_size, args.kind)
+        print("$ " + shlex.join(cmd))
+        if not args.dry_run:
+            subprocess.run(cmd, check=True)
+
+
+if __name__ == "__main__":
+    main()

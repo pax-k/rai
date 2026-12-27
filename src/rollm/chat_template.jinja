@@ -1,0 +1,42 @@
+{#- ChatML with tools and reasoning (ADR 0002).
+    Messages: {"role": "system"|"user"|"assistant"|"tool", "content": str,
+               "reasoning_content"?: str, "tool_calls"?: [{"name", "arguments"}]}
+    Tool results go back as role "tool" and are wrapped in <tool_response>. -#}
+{%- set system = messages[0].content if messages and messages[0].role == "system" else none -%}
+{%- if system is not none or tools -%}
+{{- "<|im_start|>system\n" -}}
+{%- if system is not none -%}{{- system -}}{%- endif -%}
+{%- if tools -%}
+{%- if system is not none -%}{{- "\n\n" -}}{%- endif -%}
+{{- "# Tools\n\n<tools>\n" -}}
+{%- for tool in tools -%}{{- tool | tojson -}}{{- "\n" -}}{%- endfor -%}
+{{- "</tools>\n\nPentru a apela un instrument, răspunde cu <tool_call>{\"name\": ..., \"arguments\": {...}}</tool_call>." -}}
+{%- endif -%}
+{{- "<|im_end|>\n" -}}
+{%- endif -%}
+{%- for m in messages -%}
+{%- if m.role == "system" and loop.first -%}
+{%- elif m.role == "tool" -%}
+<|im_start|>tool
+<tool_response>
+{{ m.content }}
+</tool_response><|im_end|>
+{% elif m.role == "assistant" -%}
+<|im_start|>assistant
+{% if m.reasoning_content %}<think>
+{{ m.reasoning_content }}
+</think>
+{% endif %}{% if m.content %}{{ m.content }}{% endif %}
+{%- for call in m.tool_calls or [] %}
+<tool_call>
+{{ {"name": (call.function or call).name, "arguments": (call.function or call).arguments} | tojson }}
+</tool_call>
+{%- endfor %}<|im_end|>
+{% else -%}
+<|im_start|>{{ m.role }}
+{{ m.content }}<|im_end|>
+{% endif -%}
+{%- endfor -%}
+{%- if add_generation_prompt -%}
+<|im_start|>assistant
+{% endif -%}

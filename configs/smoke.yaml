@@ -1,0 +1,9 @@
+# Offline smoke test on tests/fixtures: no downloads, LID off.
+output_dir: outputs/smoke
+workers: 2
+lid: {enabled: false}
+dedup: {tasks: 2}
+filters: {tasks: 2}
+sources:
+  - {name: src_a, kind: jsonl, path: tests/fixtures/src_a}
+  - {name: src_b, kind: jsonl, path: tests/fixtures/src_b}

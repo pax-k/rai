@@ -1,0 +1,73 @@
+# Training mix for the 1B prototype (20B tokens). Shares are proposals for
+# experiment 3 (Romanian at 30/40/50%) to settle. Shares are by tokens.
+#
+#   uv run python data/mix.py configs/mix/prototype.yaml
+#
+# Every source records its licence; `verified: false` means still to check
+# before anything trained on it is released.
+
+total_tokens: 20e9
+
+sources:
+  ro_web:
+    description: Romanian web, our pipeline output (FineWeb-2, HPLT, CulturaX, FuLG), deduplicated across sources
+    path: outputs/full/filtered
+    licence: per source, see ADR 0001 and the licence register
+    verified: false
+    available_tokens: null    # fill in from experiment 1 (overlap.md)
+
+  ro_institutional:
+    description: Romanian legal and administrative text, extracted and CNP-masked
+    path: outputs/full/filtered   # selected by metadata.source == institutional
+    licence: public-sector reuse; check per publisher
+    verified: false
+    available_tokens: null
+
+  en_edu:
+    description: English educational web text
+    hub: HuggingFaceFW/fineweb-edu
+    licence: ODC-By 1.0
+    verified: false
+
+  code:
+    description: Educational code, mostly Python
+    hub: HuggingFaceTB/stack-edu
+    licence: per-file licences from The Stack v2; contents come from Software Heritage
+    verified: false
+
+  maths:
+    description: Mathematical web text
+    hub: HuggingFaceTB/finemath
+    licence: ODC-By 1.0
+    verified: false
+
+stages:
+  # Main pretraining: about 40% Romanian, code and maths kept in from the start.
+  main:
+    fraction_of_tokens: 0.9
+    shares:
+      ro_web: 0.34
+      ro_institutional: 0.06
+      en_edu: 0.32
+      code: 0.18
+      maths: 0.10
+
+  # Annealing at a falling learning rate: more weight on the cleanest Romanian,
+  # code and maths. `ro_web` here means its top quality tier only.
+  anneal:
+    fraction_of_tokens: 0.1
+    shares:
+      ro_web: 0.40
+      ro_institutional: 0.10
+      en_edu: 0.15
+      code: 0.20
+      maths: 0.15
+
+# Tokenizer training sample: 45–50% Romanian by characters (ADR 0002).
+tokenizer_sample:
+  shares:
+    ro_web: 0.40
+    ro_institutional: 0.075
+    en_edu: 0.30
+    code: 0.15
+    maths: 0.075
