@@ -7,6 +7,8 @@
 # status: ready = runs in lm-evaluation-harness as is
 #         todo  = Romanian task still to add under eval/tasks/ (skipped by run.py)
 # applies_to: base, instruct or both; instruct-only tasks are skipped for base models.
+# Comparisons use a paired bootstrap over items (95% intervals); base models are scored after the
+# final learning-rate decay; multiple-choice tasks compared across tokenizers are byte-normalised (ADR 0003).
 
 suites:
   romanian:
@@ -14,9 +16,10 @@ suites:
     tasks:
       - {name: grile, status: todo, applies_to: both, note: "grammar; check licence"}
       - {name: romath, status: todo, applies_to: both, note: "maths"}
-      - {name: wwtbm_ro, status: todo, applies_to: both, note: "general knowledge, 1,000 questions"}
+      - {name: wwtbm_ro, status: todo, applies_to: both, note: "general knowledge, 1,000 questions; byte-normalised; reported as Global, Romanian-context and per topic"}
       - {name: ro_fresh, status: todo, applies_to: both, note: "about 200 new questions, not on the web"}
-      - {name: ro_bpb, status: todo, applies_to: base, note: "bits per byte on held-out Wikipedia and legal text"}
+      - {name: ro_bpb, status: todo, applies_to: base, note: "bits per byte per domain on held-out web, Wikipedia and legal text"}
+      - {name: ro_grammar_pairs, status: todo, applies_to: base, note: "100 grammar minimal pairs; cheap check at 150M"}
       - {name: openllm_ro, status: todo, applies_to: both, note: "for comparability with OpenLLM-Ro"}
       - {name: gmtw_ro, status: todo, applies_to: instruct, note: "regression check for instruct versions"}
 

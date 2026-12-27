@@ -21,21 +21,64 @@ Train our own **byte-level BPE** with Hugging Face `tokenizers`:
   definitions, tool calls, tool responses and reasoning traces.
 - Vocabulary chosen by experiment: 64k, 96k and 128k, trained on a sample with **45–50% Romanian**
   by characters.
-- Judged by characters per token on curated legal text and Wikipedia (`tokenizer/chars_per_token.py`),
-  then by 150M-model downstream scores.
+- Candidates are compared at **equal non-embedding parameters** (the same model body, tied embeddings,
+  ADR 0005), judged by bits per byte, which does not depend on the tokenizer, and by characters per
+  token (`tokenizer/chars_per_token.py`). The 150M result is confirmed at 500M (experiment 5 in the
+  [plan](../plan/prototype-2027.md)).
+- The vocabulary is chosen for the target sizes (1B–8B), not for 150M.
+- **Gate:** at least 20% fewer tokens than **each** of Llama 3, Gemma 3 and EuroLLM-9B's tokenizer (the
+  open multilingual baseline) on the curated set: held-out Wikipedia, legal text and books, measured with
+  `tokenizer/chars_per_token.py`. Web text is reported separately and not gated. Neurograf's 80k
+  tokenizer is reported as a reference, not a target.
 
 ## Why
 - Byte level means no character is ever unknown.
 - Neurograf's 80k tokenizer reaches 4.33 characters per token on Romanian against 3.22 for Llama 3.
+  Against the original Gemma tokenizer (Table 1's 256k row; Gemma 3's must be measured) it is only
+  about 18% fewer tokens on lightly curated text (4.33 vs 3.56) and about 28%
+  on heavily curated text (4.42 vs 3.17) ([Neurograf, Table 1](https://arxiv.org/abs/2610.13134)): even a
+  Romanian-first tokenizer does not clear 20% against every baseline on every text, so the bar is
+  measured on the curated set and Neurograf is a reference, not a target. An English vocabulary loses most on legal
+  text and books: 61.8% and 58.8% of native efficiency, against 71.8% on web text
+  ([Neurograf, Section 3.7](https://arxiv.org/abs/2610.13134)), hence the curated set.
+- Diacritics cost bytes: Romanian takes 1.035 bytes per character in UTF-8, against 1.004 for English
+  ([Neurograf, Section 3.2](https://arxiv.org/abs/2610.13134)), so normalisation (NFC, cedilla →
+  comma-below) runs before tokenizer training.
+- Compression gains shrink with vocabulary size: monolingual [RoBaseLM](https://doi.org/10.3390/ai7020061)
+  goes from 1.47 to 1.40 tokens per word between 32k and 50k. Between 64k and 128k, downstream scores
+  and embedding cost decide, not compression alone.
+- LLMic's fertility (1.38 tokens per word) is not a comparison point: its tokenizer is uncased and
+  strips diacritics.
+- At 150M, embeddings dominate the model: Neurograf's untied 80k embeddings are about 77% of its 160M
+  model ([Neurograf, Section 3.8](https://arxiv.org/abs/2610.13134)). Comparing vocabularies at equal
+  total parameters would mostly measure the embedding share, so we hold the body fixed and confirm at 500M.
+- Romanian needs about 1.8 times English's vocabulary in the low-frequency tail
+  ([Neurograf, Table 7](https://arxiv.org/abs/2610.13134)) and matches English in characters per token
+  only near 570k ([Neurograf, Section 3.3](https://arxiv.org/abs/2610.13134)): larger vocabularies keep
+  paying off, which favours choosing for the target sizes.
 - Extending a foreign tokenizer gave no downstream gain at 1B (Purason et al.).
 - LLMic stripped case and diacritics and cannot write correct Romanian.
 - Every capability added after pretraining (chat, tools, reasoning, code infilling) needs its markers.
   Reserving them now avoids resizing embeddings and retraining the tokenizer later. ChatML is the
   format most open tooling already supports.
 
-## Open item
+## Open items
 - When pretraining data is tokenized, literal special-token strings in raw text (a web page that
   contains `<think>`) must be encoded as ordinary text, not as the special token.
+- A script and language filter on the tokenizer training sample: Cyrillic, German, Hungarian and other
+  non-Romanian text in FineWeb-RO inflates the vocabulary tail above about 200k
+  ([Neurograf, Section 3.10](https://arxiv.org/abs/2610.13134)).
+- A tokenizer-sample arm with about 70% Romanian (`tokenizer/train.py --ro-share 0.7`) next to the
+  45–50% default, weighed against efficiency on English. Neurograf's Romanian vocabulary reaches 96.3%
+  of native efficiency on English only at 800k entries, and 68.7% at 8k
+  ([Neurograf, Section 3.7](https://arxiv.org/abs/2610.13134)), so the effect at 64k–128k is an open
+  question.
+- Optional: a Unigram arm with a suffix-alignment metric. In
+  [TF3-RO](https://doi.org/10.48550/arXiv.2601.10410) Unigram gives about 11% longer sequences, and its
+  better morphology rests on manual inspection only, so byte-level BPE stays the default.
+- Optional diagnostic: at which vocabulary size inflectional and derivational affixes enter the
+  vocabulary ([Neurograf, Section 3.5](https://arxiv.org/abs/2610.13134)).
 
 ## Reopen if
-- The April gate's tokenizer criterion fails: at least 20% fewer tokens than the baselines on curated Romanian.
+- The April gate's tokenizer criterion fails: at least 20% fewer tokens than each of Llama 3, Gemma 3
+  and EuroLLM-9B's tokenizer on the curated set.

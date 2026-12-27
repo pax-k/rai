@@ -1,13 +1,16 @@
 """Romanian data pipeline (ADR 0001), built on datatrove.
 
 Stages, in order:
-  prepare  per source: read -> standard metadata -> normalise -> mask CNPs -> language ID -> diacritic annotation
+  prepare  per source: read -> standard metadata (with canonical URL and domain) -> normalise -> mask CNPs
+           -> language ID -> diacritic and lexical signals
   dedup    MinHash across ALL sources together, before any quality filtering
-  filter   FineWeb-2-style heuristics + PII masking; diacritics are not a cut
+  filter   line filter -> FineWeb-2-style heuristics -> decontamination against the eval sets
+           -> PII masking; diacritics are not a cut
+  cap      per-domain cap on the filtered text (filtered/ -> capped/)
   overlap  cross-source overlap report (experiment 1)
 
     uv run python data/pipeline.py configs/sample.yaml
-    uv run python data/pipeline.py configs/sample.yaml --stages dedup filter overlap
+    uv run python data/pipeline.py configs/sample.yaml --stages dedup filter cap overlap
 
 Every stage writes Parquet under output_dir; rerunning skips completed tasks.
 Swap LocalPipelineExecutor for SlurmPipelineExecutor to run at full scale.
@@ -16,10 +19,14 @@ Swap LocalPipelineExecutor for SlurmPipelineExecutor to run at full scale.
 from __future__ import annotations
 
 import argparse
+import glob
+import json
 import subprocess
 import sys
+from collections import defaultdict
 from pathlib import Path
 
+import pyarrow.parquet as pq
 import yaml
 from datatrove.executor import LocalPipelineExecutor
 from datatrove.pipeline.dedup import (
@@ -45,11 +52,15 @@ from datatrove.pipeline.writers import ParquetWriter
 from datatrove.utils.hashing import HashConfig
 from datatrove.utils.typeshelper import Languages
 
+from rollm.io import iter_items
 from rollm.steps import (
     RO_STOP_WORDS,
     CNPMasker,
+    Decontaminator,
     DiacriticAnnotator,
-    HeapsAnnotator,
+    DomainCap,
+    LexicalAnnotator,
+    LineFilter,
     RomanianNormalizer,
     StandardMetadata,
 )
@@ -91,7 +102,7 @@ def stage_prepare(cfg: dict, out: Path) -> None:
             )
         steps += [
             DiacriticAnnotator(**cfg.get("diacritics", {})),
-            HeapsAnnotator(**cfg.get("heaps", {})),
+            LexicalAnnotator(**cfg.get("lexical", {})),
             ParquetWriter(str(out / "prepared"), output_filename=f"{src['name']}_${{rank}}.parquet"),
         ]
         LocalPipelineExecutor(
@@ -148,20 +159,79 @@ def stage_dedup(cfg: dict, out: Path) -> None:
 def stage_filter(cfg: dict, out: Path) -> None:
     f = cfg.get("filters", {})
     rm = out / "removed"
+    steps = [ParquetReader(str(out / "deduped"), glob_pattern="*.parquet")]
+    lines = cfg.get("line_filter", {})
+    if lines.get("enabled", True):
+        opts = {k: v for k, v in lines.items() if k != "enabled"}
+        steps.append(LineFilter(exclusion_writer=ParquetWriter(str(rm / "lines")), **opts))
+    steps += [
+        GopherRepetitionFilter(language=LANG, exclusion_writer=ParquetWriter(str(rm / "gopher_rep"))),
+        FineWebQualityFilter(language=LANG, exclusion_writer=ParquetWriter(str(rm / "fineweb_qual")),
+                             **f.get("fineweb_quality", {})),
+        GopherQualityFilter(language=LANG, stop_words=RO_STOP_WORDS,
+                            exclusion_writer=ParquetWriter(str(rm / "gopher_qual")),
+                            **f.get("gopher_quality", {})),
+        # No C4 bad-word filter: it removes medical and legal text (ADR 0001).
+    ]
+    dc = cfg.get("decontamination", {})
+    if dc.get("paths"):
+        deco = Decontaminator(iter_items(dc["paths"], dc.get("text_keys")), n=dc.get("n", 13),
+                              min_words=dc.get("min_words", 6),
+                              exclusion_writer=ParquetWriter(str(rm / "decontamination")))
+        if not deco.ngrams:
+            raise SystemExit(f"decontamination: no word sequences from {dc['paths']}; check paths and text_keys")
+        print(f"decontamination: {deco.items:,} items, {deco.unchecked:,} under {dc.get('min_words', 6)} words unchecked")
+        steps.append(deco)
+    else:
+        print("decontamination: no evaluation sets configured, skipped")
+    steps += [PIIFormatter(), ParquetWriter(str(out / "filtered"))]
+    LocalPipelineExecutor(
+        steps, tasks=f.get("tasks", 4), workers=cfg.get("workers", -1), logging_dir=str(out / "logs/filter"),
+    ).run()
+
+
+def domain_chars(folder: Path, exempt_sources: set[str] = frozenset()) -> tuple[dict[str, int], int]:
+    """Characters per domain in a stage's Parquet output, and characters of all documents.
+
+    Documents of `exempt_sources` count toward the total but not toward a domain.
+    """
+    counts: dict[str, int] = defaultdict(int)
+    total = 0
+    for path in sorted(glob.glob(str(folder / "**/*.parquet"), recursive=True)):
+        for r in pq.read_table(path, columns=["text", "metadata"]).to_pylist():
+            meta = r.get("metadata") or {}
+            if isinstance(meta, str):
+                meta = json.loads(meta)
+            n = len(r.get("text") or "")
+            total += n
+            if meta.get("domain") and meta.get("source") not in exempt_sources:
+                counts[meta["domain"]] += n
+    return dict(counts), total
+
+
+def stage_cap(cfg: dict, out: Path) -> None:
+    """Cap each domain at a share of all filtered characters (filtered/ -> capped/)."""
+    c = cfg.get("domain_cap", {})
+    src = out / "filtered"
+    if not glob.glob(str(src / "**/*.parquet"), recursive=True):
+        raise SystemExit(f"domain cap: nothing under {src}; run the filter stage first")
+    exempt = set(c.get("exempt_sources", []))
+    counts, total = domain_chars(src, exempt)
+    max_chars = int(c.get("max_chars") or c.get("max_share", 0.01) * total)
+    over = sorted((n for n in counts.values() if n > max_chars), reverse=True)
+    if not counts:
+        print("domain cap: no documents with a domain; copied without a cap")
+    else:
+        print(f"domain cap: {max_chars:,} of {total:,} chars per domain; {len(over)} of {len(counts)} domains over it")
     LocalPipelineExecutor(
         [
-            ParquetReader(str(out / "deduped"), glob_pattern="*.parquet"),
-            GopherRepetitionFilter(language=LANG, exclusion_writer=ParquetWriter(str(rm / "gopher_rep"))),
-            FineWebQualityFilter(language=LANG, exclusion_writer=ParquetWriter(str(rm / "fineweb_qual")),
-                                 **f.get("fineweb_quality", {})),
-            GopherQualityFilter(language=LANG, stop_words=RO_STOP_WORDS,
-                                exclusion_writer=ParquetWriter(str(rm / "gopher_qual")),
-                                **f.get("gopher_quality", {})),
-            # No C4 bad-word filter: it removes medical and legal text (ADR 0001).
-            PIIFormatter(),
-            ParquetWriter(str(out / "filtered")),
+            ParquetReader(str(src), glob_pattern="*.parquet"),
+            DomainCap(counts, max_chars, exempt_sources=exempt,
+                      exclusion_writer=ParquetWriter(str(out / "removed/domain_cap"))),
+            ParquetWriter(str(out / "capped")),
         ],
-        tasks=f.get("tasks", 4), workers=cfg.get("workers", -1), logging_dir=str(out / "logs/filter"),
+        tasks=c.get("tasks", cfg.get("filters", {}).get("tasks", 4)), workers=cfg.get("workers", -1),
+        logging_dir=str(out / "logs/cap"),
     ).run()
 
 
@@ -170,7 +240,13 @@ def stage_overlap(cfg: dict, out: Path) -> None:
     subprocess.run([sys.executable, str(script), str(out)], check=True)
 
 
-STAGES = {"prepare": stage_prepare, "dedup": stage_dedup, "filter": stage_filter, "overlap": stage_overlap}
+STAGES = {
+    "prepare": stage_prepare,
+    "dedup": stage_dedup,
+    "filter": stage_filter,
+    "cap": stage_cap,
+    "overlap": stage_overlap,
+}
 
 
 def main() -> None:

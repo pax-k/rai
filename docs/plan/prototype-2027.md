@@ -20,9 +20,9 @@ Each workstream has one owner, to be named on 20 January, and ends April with a 
 
 | Workstream | February | March | April deliverable |
 |---|---|---|---|
-| Data | Download sources; extraction and language ID; cross-source deduplication with overlap measured | Quality filtering, diacritic signal, personal-data scrubbing; frozen prototype mix | Documented pipeline that rebuilds the mix from public sources |
-| Tokenizer | Train 64k, 96k and 128k candidates with special tokens reserved for chat, tools and reasoning; measure characters per token | Choose one on 150M results; freeze it | Released tokenizer with a short technical note |
-| Training | Set up the repository, configs and tracking; 150M runs on the bridge compute | 500M runs; launch the 1B run | 1B model trained to its token budget, with checkpoints and logs |
+| Data | Download sources, institutional PDFs first (docling with the diacritic check); extraction and language ID; cross-source deduplication with overlap measured | Line filter, quality filtering, decontamination once the evaluation sets exist, per-domain cap, personal-data scrubbing; frozen prototype mix | Documented pipeline that rebuilds the mix from public sources |
+| Tokenizer | Train 64k, 96k and 128k candidates with special tokens reserved for chat, tools and reasoning; measure characters per token | Choose one on 150M results, confirmed at 500M; freeze it | Released tokenizer with a short technical note |
+| Training | Set up the repository, configs and tracking; 150M runs (tied embeddings) on the bridge compute | 500M runs; launch the 1B run | 1B model trained to its token budget, with checkpoints and logs |
 | Evaluation | Add Romanian tasks and a standard English suite to the harness; start writing fresh questions | Score the baselines; run evaluations on each checkpoint | Results table for our models and the baselines |
 | Infrastructure | Confirm bridge GPUs; prepare the EuroHPC application with UTCN | Submit at the February or March cut-off, sized for 3B and 8B; run scaling tests | Compute plan for the 3B and 8B runs |
 | Governance | Licence register; copyright policy draft | Data documentation for the frozen mix | Model card and training-data summary |
@@ -35,34 +35,49 @@ The data, tokenizer and evaluation work follows [ADR 0001](../adr/0001-data-pipe
 ## Experiments in order
 
 Eight experiments, cheapest first, each answering one decision. H100-hours are rough estimates at 40%
-utilisation, before reruns; the canonical figures are in
+utilisation, before reruns, except 150M runs: they are overhead-bound at about 12%, so each costs ~6 H100-hours
+([Neurograf, Table 10](https://arxiv.org/abs/2610.13134) measured 12.4% at 160M and 42–52% from 560M to 6B).
+The canonical figures are in
 [cost-estimates.csv](../inventory/cost-estimates.csv) (`tools/costs.py`).
 
 | # | Experiment | Approx. cost | Decision it informs | Runs with |
 |---|---|---|---|---|
 | 1 | Cross-source overlap: MinHash across FineWeb-2, FuLG, CulturaX, HPLT and institutional text | CPU only | How much unique Romanian text exists; how much the prototype can use | `data/pipeline.py`, then `data/overlap.py` (writes `overlap.md`) |
-| 2 | Tokenizer sweep: 64k, 96k, 128k, each scored on characters per token, then on a 150M model | ~6 H100-hours | Vocabulary size | `tokenizer/train.py --vocab-size 64000 96000 128000`, then `tokenizer/chars_per_token.py` |
-| 3 | Data mix at 150M: Romanian share of 30%, 40% and 50% | ~6 H100-hours | Romanian share in the 1B mix | `configs/mix/prototype.yaml` (40% now), checked with `data/mix.py` |
-| 4 | Diacritics: restore missing diacritics vs down-weight stripped text, at 150M | ~4 H100-hours, plus restoration time | How to treat the nearly diacritic-free fifth of the corpus | `nearly_diacritic_free` flag from `DiacriticAnnotator` (`src/rollm/steps.py`); restoration not written yet |
+| 2 | Tokenizer sweep: 64k, 96k, 128k, each scored on characters per token, then on a 150M model with tied embeddings and the same non-embedding parameters, judged by bits per byte; the winner is confirmed at 500M (experiment 5) | ~18 H100-hours | Vocabulary size for the 1B–8B models | `tokenizer/train.py --vocab-size 64000 96000 128000`, then `tokenizer/chars_per_token.py` |
+| 3 | Data mix at 150M: Romanian share of 30%, 40% and 50%, judged on bits per byte per domain and the grammar probe | ~18 H100-hours | Romanian share in the 1B mix | `configs/mix/prototype.yaml` (40% now), checked with `data/mix.py` |
+| 4 | Diacritics, three arms at 150M: keep stripped text, drop it, or restore its diacritics | ~18 H100-hours, plus restoration time | How to treat the nearly diacritic-free fifth of the corpus | `nearly_diacritic_free` flag from `DiacriticAnnotator` (`src/rollm/steps.py`); restoration not written yet: restore only the prototype's slice, or with a small model, since large LLMs restore well ([Nadăș and Dioșan](https://doi.org/10.48550/arXiv.2511.13182), abstract only) but cost too much at tens of billions of tokens |
 | 5 | 500M confirmation of the best settings from 2–4 | 40–85 H100-hours | Final 1B configuration | `train/` (nanotron configs, to write) |
 | 6 | 1B prototype run, 20B tokens | ~84 H100-hours, plus margin for restarts | The April result | `train/` (to write), mix from `configs/mix/prototype.yaml` |
-| 7 | Baselines scored in our harness: LLMic-3B, Neurograf models, one open multilingual model | ~150–300 H100-hours | Where the prototype stands | `eval/run.py` |
-| 8 | Optional: Muon vs AdamW at 150M and 500M | ~25 H100-hours | Optimizer for the next stage | `train/` (to write) |
+| 7 | Baselines scored in our harness: LLMic-3B, Neurograf models (at least 560M and 1.5B), one open multilingual model | ~150–300 H100-hours | Where the prototype stands | `eval/run.py` |
+| 8 | Optional: Muon vs AdamW at 150M and 500M | ~35 H100-hours | Optimizer for the next stage | `train/` (to write) |
+
+Experiment 2 compares vocabularies at an equal model body because at 150M the embeddings dominate the
+model: Neurograf's untied 80k embeddings are about 77% of its 160M model
+([Neurograf, Section 3.8](https://arxiv.org/abs/2610.13134)). The vocabulary is chosen for the target sizes,
+not for 150M.
+
+Experiment 4 has priority, and restoration tooling starts in February. Neurograf did no diacritic restoration
+([Neurograf, Section 2.2](https://arxiv.org/abs/2610.13134)) and calls inconsistent diacritisation one of the
+largest avoidable defects in Romanian web data ([Section 2.5.2](https://arxiv.org/abs/2610.13134)).
 
 Every checkpoint from experiments 2–6 is scored with `eval/run.py`. Experiment 7 needs no cluster: each
 baseline fits on one GPU, so scoring can start in February on rented GPUs or Colab
 ([notebooks/eval_baseline.ipynb](../../notebooks/eval_baseline.ipynb)). New contributors start with
 [notebooks/smoke.ipynb](../../notebooks/smoke.ipynb), which runs the pipeline, tokenizer and tests without a local setup.
 
-**Total: roughly 315–510 H100-hours of planned runs**, inside the strategy's 500–1,000 estimate once
-reruns are added. In rented H100s the planned runs come to about $1.3–2k at the typical on-demand price
+**Total: roughly 360–560 H100-hours of planned runs** (experiments 2–8: low 363, high 558), inside the strategy's 500–1,000 estimate once
+reruns are added. Hours count the body only (non-embedding parameters). With tied embeddings the output layer is
+still computed, adding roughly 50–100% at 150M, 25–45% at 500M and 15–30% at 1B for 64k–128k
+vocabularies (width = 128 × depth); with it, each 150M run is about 9–12 H100-hours and the planned
+runs about 410–680. In rented H100s the planned runs come to about $1.4–2.2k at the typical on-demand price
 of about $4 per GPU-hour; with reruns (500–1,000 hours) about $2–4k, or $1.3–2.5k at cheaper marketplace
 rates of about $2.50.
 
 ## April validation and the gate
 
 In April the team reports a fixed set of results, for our models and every baseline, from one harness
-([ADR 0003](../adr/0003-evaluation.md)):
+([ADR 0003](../adr/0003-evaluation.md)). Base models are scored after the final learning-rate decay, never at
+mid-plateau checkpoints, and every comparison carries a 95% paired-bootstrap interval over items:
 
 - bits per byte on held-out Romanian text;
 - scores on GRILE, RoMath, WWTBM-Ro and the fresh question set, plus the English suite beside open models
@@ -74,8 +89,10 @@ In April the team reports a fixed set of results, for our models and every basel
 
 The team then chooses one of three directions by rules agreed in January. The binding thresholds are in
 [ADR 0006](../adr/0006-prototype-mix-and-april-gate.md). In one line: **A, scale from scratch** (3B, then
-about 8B) if the 1B is close to a same-size baseline, our tokenizer needs at least 20% fewer tokens than
-the baselines on curated Romanian, enough quality Romanian tokens exist and an allocation covers the run;
+about 8B) if, on the native suite, the lower bound of the 95% paired interval of the 1B minus Neurograf
+(560M and 1.5B, interpolated to our size) is above −3 points, our tokenizer needs at least 20% fewer tokens than
+each of Llama 3, Gemma 3 and EuroLLM-9B on curated Romanian, enough quality Romanian tokens exist and an
+allocation covers the run;
 **B, adapt a larger open model** with our data if data or compute fall short; **C, both** if A holds and
 there are people for two lines of work.
 
@@ -87,9 +104,11 @@ in [strategy.md](../strategy.md); the figures are in [cost-estimates.csv](../inv
 | Step | When | Training tokens | Estimated H100-hours | Go ahead only if |
 |---|---|---|---|---|
 | 3B | around May–June 2027 | 60B–300B | ~760–3,800 | the April gate passes |
-| About 8B | second half of 2027 | 160B–1T | ~5,400–34,000 | a scaling curve from 150M, 500M, 1B and 3B predicts beating the 8B continued-pretraining yardstick |
+| About 8B | second half of 2027 | 160B–1T | ~5,400–34,000 | a scaling curve from 150M, 500M, 1B and 3B predicts beating the 8B continued-pretraining yardstick (base against base: bits per byte and native suite) |
 
-The prototype hands over the scaling curve from its three runs, the µP settings, the frozen tokenizer and
+The prototype hands over the scaling curve from its three runs, fitted on cooldown branches (a short decay
+from a stable-phase checkpoint at several compute budgets per size, inside the margin for restarts;
+[ADR 0004](../adr/0004-training-framework.md)), the µP settings, the frozen tokenizer and
 the count of unique Romanian tokens from experiment 1.
 
 - **Data, not compute, limits the 8B step.** If about 100B unique Romanian tokens remain, the 1T-token
@@ -97,8 +116,11 @@ the count of unique Romanian tokens from experiment 1.
 - **Cost.** In rented GPUs the 3B step is about $3–15k at typical prices; the 8B step about $22–136k, and
   up to about $270k at big-cluster rates. That is why 8B depends on a EuroHPC allocation, not cash.
 - **Yardstick.** The 8B decision needs an open ~8B model adapted with our data by continued pretraining,
-  scored in the same harness. It is not in this plan's experiments, so it is trained after April and
-  before the 8B run is approved. Its cost is not yet estimated.
+  scored in the same harness, as a base model **and after instruction tuning**: in
+  [„Vorbești Românește?”](https://doi.org/10.18653/v1/2024.findings-emnlp.681), continued pretraining
+  on less data hurt the base model slightly but tuned better. The 8B decision compares base models;
+  instruct scores are reported alongside. It is not in this plan's experiments, so it is trained after
+  April and before the 8B run is approved. Its cost is not yet estimated.
 - **Releases.** Each size ships as a base model, then an instruct version, later a reasoning version. The
   3B aims to be a Romanian assistant; the 8B adds tools and coding; computer use waits for year 2.
   Collecting Romanian post-training data starts in February, though it is not one of these experiments

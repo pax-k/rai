@@ -4,9 +4,12 @@ Each --tokenizer is a local dir/tokenizer.json or a Hugging Face model id
 (gated ones such as meta-llama/Meta-Llama-3-8B need `hf auth login`).
 
     uv run python tokenizer/chars_per_token.py \
-        --texts "eval/tokenizer/legal/*.txt" "eval/tokenizer/wiki/*.txt" \
+        --texts "eval/tokenizer/wiki/*.txt" "eval/tokenizer/legal/*.txt" "eval/tokenizer/books/*.txt" \
         --tokenizer artifacts/tokenizers/bpe-64k artifacts/tokenizers/bpe-96k \
-                    meta-llama/Meta-Llama-3-8B google/gemma-2-2b
+                    meta-llama/Meta-Llama-3-8B google/gemma-3-4b-pt utter-project/EuroLLM-9B
+
+These three baselines and three registers are the April gate's tokenizer
+condition (ADR 0006); web text is measured separately and not gated.
 
 Our tokenizers normalise (NFC, cedilla -> comma-below), so texts are
 normalised before scoring to keep the comparison fair to every tokenizer.

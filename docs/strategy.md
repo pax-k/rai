@@ -18,7 +18,8 @@ are proposals for the team to adjust; the April gate in
 1. **Reproducible data pipeline.** One documented command rebuilds the training mix from public
    sources, with each source's licence recorded.
 2. **Own tokenizer.** Keeps case and every Romanian diacritic, and needs at least 20% fewer tokens than
-   the baselines (Llama 3 and the other baseline tokenizers) on curated Romanian text.
+   each baseline tokenizer (Llama 3, Gemma 3 and EuroLLM-9B's) on curated Romanian text: held-out
+   Wikipedia, legal text and books.
 3. **Own model.** At least one 500M–1B model trained from scratch to its planned token budget, with no
    unrecovered loss divergence.
 4. **Native evaluation.** Results on Romanian benchmarks (GRILE, RoMath, WWTBM-Ro) and held-out bits
@@ -38,7 +39,7 @@ pipeline.
 | --- | --- | --- | --- | --- |
 | [LLMic](https://arxiv.org/abs/2501.07721) | Politehnica Bucharest | 3B model from scratch, 1T tokens (300B Romanian, 700B English) | Apache 2.0 | Proves from-scratch is feasible; uncased and without diacritics, so it cannot write correct Romanian |
 | [Neurograf v1](https://arxiv.org/abs/2610.13134) | ELI-NP / IFIN-HH | Five models, 160M–6B, from scratch on 131B tokens; 80k Romanian tokenizer | Not stated | Closest template for our prototype; 2,048-token context, research quality |
-| [OpenLLM-Ro](https://huggingface.co/OpenLLM-Ro) | Academic consortium | Llama, Mistral and Gemma models adapted to Romanian | Chat models CC-BY-NC-4.0; base under the Llama 2 licence | No commercial use; useful baselines and Romanian SFT data |
+| [OpenLLM-Ro](https://huggingface.co/OpenLLM-Ro) | Academic consortium | Llama, Mistral and Gemma models adapted to Romanian | Chat models CC-BY-NC-4.0; base under the Llama 2 licence | No commercial use; useful baselines; its SFT data is translated, so for comparison only |
 | [FuLG](https://huggingface.co/datasets/faur-ai/fulg) | Politehnica Bucharest | About 150B-token Romanian corpus from 95 Common Crawl snapshots | ODC-BY | Main web data source |
 | [GRILE](https://doi.org/10.26615/978-954-452-098-4-039) | University of Bucharest | 1,151 grammar questions from Romanian national exams | Open | Native grammar benchmark |
 | [GMTW-Ro](https://doi.org/10.3389/frai.2026.1831918) | Politehnica Timișoara | Grounded Romanian tasks scored by code, not by an LLM judge | Open | Catches instruction-following regressions |
@@ -88,15 +89,19 @@ new architecture. Recorded in [ADR 0005](adr/0005-architecture-and-size-ladder.m
 | Positions | RoPE, extended later with YaRN | Standard, and allows longer context later |
 | Layers | RMSNorm pre-norm, QK-norm, SwiGLU | Stable training, current practice |
 | Context | 4k tokens in the prototype, 8k or more at scale | Neurograf calls its 2,048-token context too short for legal documents |
+| Embeddings | Tied input and output embeddings at 150M, 500M and 1B; 3B and 8B decided after April | Saves parameters where the vocabulary is a large share of the model |
 
 | Step | Parameters | Training tokens | Purpose | Approx. H100-hours |
 | --- | --- | --- | --- | --- |
-| 1 | 150M | 3B | Test the pipeline, tokenizer and data mixes cheaply | ~2 |
+| 1 | 150M | 3B | Test the pipeline, tokenizer and data mixes cheaply | ~6 |
 | 2 | 500M | 10B | Confirm the best mix and settings | ~21 |
 | 3 | 1B | 20B | The April prototype | ~84 |
 
-Hours are estimates: 6 × parameters × tokens, at 40% utilisation of an H100's 989 TFLOPS. Repeated
-runs, sweeps and evaluation add to them (see [Compute and access](#compute-and-access)).
+Parameter counts are non-embedding parameters. Hours are estimates: 6 × parameters × tokens, at 40%
+utilisation of an H100's 989 TFLOPS. The 150M runs are assumed at 12%: a model that small cannot keep
+an H100 busy, and Neurograf measured 12.4% at 160M against 42–52% from 560M to 6B
+([Neurograf, Table 10](https://arxiv.org/abs/2610.13134)). Repeated runs, sweeps and evaluation add to
+them (see [Compute and access](#compute-and-access)).
 
 ## Tokenizer
 
@@ -106,20 +111,33 @@ what makes the model ours, and getting Romanian right here is cheap. Recorded in
 
 - **Algorithm and library:** byte-level BPE with Hugging Face `tokenizers`, so no character is ever
   unknown.
-- **Vocabulary:** compare 64k, 96k and 128k on 150M models before choosing. Neurograf's 80k tokenizer
-  reached 4.33 characters per token on its Romanian sample, against 3.22 for Llama 3's
-  ([Neurograf, Table 1](https://arxiv.org/abs/2610.13134)).
+- **Vocabulary:** compare 64k, 96k and 128k on 150M models with the same model body (equal
+  non-embedding parameters), by bits per byte, which does not depend on the tokenizer, and by
+  characters per token; then confirm the result at 500M (prototype experiment 5). At 150M the
+  embeddings dominate the model: Neurograf's untied 80k embeddings are about 77% of its 160M model
+  ([Neurograf, Section 3.8](https://arxiv.org/abs/2610.13134)). The vocabulary is chosen for the
+  target sizes, 1B–8B, not for 150M. Neurograf's 80k tokenizer reached 4.33 characters per token on its
+  Romanian sample, against 3.22 for Llama 3's (same paper, Table 1).
 - **Training sample:** about 45–50% Romanian by characters, the rest English educational text, code
   and maths (`configs/mix/prototype.yaml`). Romanian needs more vocabulary than English: 1.61 times as
-  many merges at the 100-occurrence level (same paper, Tables 6 and 7).
+  many merges at the 100-occurrence level, and about 1.8 times in the low-frequency tail (same paper,
+  Table 7); it matches English in characters per token only near a 570k vocabulary (Section 3.3).
+  Open item: a script and language filter on the sample, since Cyrillic, German, Hungarian and other
+  non-Romanian text in FineWeb's Romanian data inflates the vocabulary tail above about 200k
+  (Section 3.10).
 - **Normalisation:** Unicode NFC; convert cedilla ş/ţ to comma-below ș/ț; split numbers into single
   digits. Reserve special tokens for chat roles, tool calls and reasoning markers before the tokenizer
   is frozen.
 - **Never strip diacritics or case.** LLMic did, which means it cannot produce correct Romanian
   spelling ([LLMic, Section 3](https://arxiv.org/abs/2501.07721)).
-- **How we judge it:** characters per token on curated legal text and Wikipedia, against the April
-  gate's bar of at least 20% fewer tokens than the baselines; then downstream scores of 150M models
-  trained with each candidate.
+- **How we judge it:** at least 20% fewer tokens than each of Llama 3, Gemma 3 and EuroLLM-9B's
+  tokenizers on the curated set (held-out Wikipedia, legal text and books), measured with
+  `tokenizer/chars_per_token.py`; web text is reported separately and not gated. Neurograf's 80k
+  tokenizer is a reference, not a target: it needs only about 18% fewer tokens than the original Gemma tokenizer on lightly
+  curated text (4.33 against 3.56 characters per token) and about 28% on heavily curated text (4.42
+  against 3.17) (Table 1); Gemma 3's is measured, not inferred. An English vocabulary loses most on legal text and
+  books (Section 3.7).
+  Then bits per byte of 150M models trained with each candidate, as above.
 
 ## Data
 
@@ -140,11 +158,20 @@ Proposed pipeline, built with [datatrove](https://github.com/huggingface/datatro
 FineWeb-2:
 
 1. Extract text: trafilatura for web pages; docling for PDFs, with a check that diacritics survived.
+   Institutional PDFs come first: they are the large institutional source.
 2. Identify language with GlotLID, with thresholds tuned for Romanian.
-3. Deduplicate with MinHash across all sources before any filtering, and record the overlap.
-4. Apply FineWeb-2's heuristic filters; record diacritic rate as a signal rather than a hard cut.
-5. Score quality with a classifier, keeping a lightly filtered slice for everyday Romanian.
-6. Remove personal data, especially CNPs (personal numeric codes) in court and administrative text.
+3. Deduplicate with MinHash across all sources before any filtering, and record the overlap;
+   paragraph-level deduplication is still to add ([RoBaseLM](https://doi.org/10.3390/ai7020061)).
+4. Drop debris lines (fragments, digit tables, URL lines, navigation and cookie lines), then apply
+   FineWeb-2's heuristic filters with thresholds calibrated on Romanian; record diacritic rate as a
+   signal rather than a hard cut.
+5. Score quality with a classifier ([FineWeb2-Edu-Ro](https://doi.org/10.18653/v1/2026.loreslm-1.13), reused or re-annotated with an Apache-2.0 model), keeping a
+   lightly filtered slice for everyday Romanian, and rebalance topics: science, maths and technology
+   are scarce in the Romanian web.
+6. Remove documents that share 13-word sequences with the evaluation sets.
+7. Remove personal data, especially CNPs (personal numeric codes) in court and administrative text.
+8. Cap each domain at 1% of all filtered text, so a few large sites do not dominate; curated
+   institutional sources can be exempted (`domain_cap.exempt_sources`).
 
 Proposed prototype mix: about 40% Romanian, the rest English educational text, code and maths, so the
 model is multilingual from the start. The shares are in `configs/mix/prototype.yaml` and
@@ -164,7 +191,9 @@ framework once we know which hardware we get.
 - **Optimizer:** AdamW as the baseline. Muon is an optional experiment on NVIDIA hardware, adopted only
   if it clearly wins at 500M–1B.
 - **Schedule:** warmup-stable-decay, so we can branch from checkpoints and finish each run on the
-  highest-quality data.
+  highest-quality data. Neurograf used it for about one million logged steps across its family without
+  a divergence, decaying to a learning-rate multiplier of 0.05
+  ([Neurograf, Sections 4.2 and 4.4](https://arxiv.org/abs/2610.13134)).
 - **Precision:** bf16; FP8 only once runs are stable.
 - **Reproducibility:** every run's config, seed, data version and code commit stored in this
   repository; experiment tracking in Weights & Biases or a self-hosted MLflow.
@@ -179,19 +208,34 @@ the baselines, in the same harness with the same scoring rule. Recorded in
 
 | Layer | What it measures | Sets |
 | --- | --- | --- |
-| Language modelling | How well the model predicts held-out Romanian | Bits per byte on held-out Wikipedia and legal text |
-| Native knowledge and grammar | Romanian written from the start, not translated | GRILE, RoMath (Baccalaureate), WWTBM-Ro |
+| Language modelling | How well the model predicts held-out Romanian | Bits per byte per domain: held-out web, Wikipedia and legal text |
+| Native knowledge and grammar | Romanian written from the start, not translated | GRILE, RoMath (Baccalaureate), WWTBM-Ro (Global, Romanian-context and per topic) |
+| Grammar probe | Whether a small model prefers grammatical Romanian | 100 Romanian grammar minimal pairs |
 | Comparability | Results others already report | OpenLLM-Ro translated suite |
 | Correct Romanian | Spelling and diacritics in generated text | Diacritic accuracy on a sample of outputs |
 | Fresh items | Questions no crawl can contain | About 200 new questions written after the data freeze |
 
-**Baselines:** LLMic-3B; Neurograf models of matching size; one open multilingual model (EuroLLM-9B,
-Apertus-8B or Qwen3-8B). Optional in the prototype, but required before the 8B decision: one open ~8B
+**Scoring rules:**
+
+- Every model comparison uses a paired bootstrap over items, with 95% intervals.
+- Base models are scored after the final learning-rate decay (end of run or a cooldown branch), never
+  at mid-plateau checkpoints: tens to over 100 WWTBM answers flip between adjacent checkpoints
+  ([Neurograf, Section 5.6](https://arxiv.org/abs/2610.13134)).
+- Multiple-choice tasks compared across tokenizers use the answer's summed log-likelihood divided by
+  its UTF-8 bytes, not per-token normalisation (Section 5.7).
+- 150M runs are judged on bits per byte per domain and the grammar probe, not knowledge benchmarks:
+  Neurograf's 160M model stays near 36% on WWTBM, where chance is 25% (Section 5.3). Grammar preference
+  appears early and saturates around 1–3B (Section 5.2).
+
+**Baselines:** LLMic-3B; Neurograf models of matching size, with 560M and 1.5B scored in our harness as
+the April gate's reference; one open multilingual model (EuroLLM-9B, Apertus-8B or Qwen3-8B). Optional in the prototype, but required before the 8B decision: one open ~8B
 model adapted to Romanian by continued pretraining. It shows what the same data buys a model that is
-not ours, and it is the yardstick our own 8B must beat.
+not ours, and it is the yardstick our own 8B must beat. It is scored as a base model and after instruction
+tuning: in [„Vorbești Românește?”](https://doi.org/10.18653/v1/2024.findings-emnlp.681), continued pretraining on less data hurt the base model slightly but tuned better.
 
 **Contamination:** public exam questions are widely mirrored online, so assume they are in the training
-crawl. Check n-gram overlap and give fresh items the most weight.
+crawl. Training documents that share a 13-word sequence with an evaluation item, or contain a shorter
+item whole, are removed ([ADR 0001](adr/0001-data-pipeline.md)); fresh items still get the most weight.
 
 Tool: [lm-evaluation-harness](https://github.com/EleutherAI/lm-evaluation-harness), with Romanian tasks
 added to it. GMTW-Ro is added for instruction-tuned versions, as a regression check. A standard English
@@ -207,7 +251,7 @@ available in February, and the main free route opens later. Compute sources are 
 
 The estimate assumes about ten 150M runs (tokenizer and mix tests), four 500M runs, one or two 1B
 runs, and evaluating the baselines. At $2.50–4 per H100-hour on the cloud, it would cost about
-$1,300–4,000 (see [Cost estimates](#cost-estimates)). The experiments alone come to 315–510 H100-hours
+$1,300–4,000 (see [Cost estimates](#cost-estimates)). The experiments alone come to 360–560 H100-hours
 ([plan/prototype-2027.md](plan/prototype-2027.md)).
 
 | Route | Who it is for | Size and duration | Fit for us |
@@ -240,7 +284,12 @@ sovereignty ladder. Comparing it with an adapted 8B settles the from-scratch que
 **How.**
 
 1. **Predict before spending.** Fit a scaling curve from the 150M, 500M and 1B runs to predict the loss
-   at 3B and 8B. If the prediction does not beat the baseline, the run is not launched.
+   at 3B and 8B. Fit it on cooldown branches: at several compute budgets per size, branch a short decay
+   (about 10–20% of the steps so far) from a stable-phase checkpoint and measure the decayed model.
+   Neurograf's iso-FLOP analysis used undecayed plateau checkpoints and says the resulting bias is
+   unquantified ([Neurograf, Section 4.6](https://arxiv.org/abs/2610.13134)). The branches fit in the
+   20–50% margin for restarts and evaluation. If the prediction does not beat the baseline, the run is
+   not launched.
 2. **Carry settings over with µP.** Learning rates and other settings tuned on small models transfer to
    large ones, so 8B is not re-tuned. Megatron Core has µP since version 0.17.0.
 3. **Switch to the full-scale framework.** Megatron Core on NVIDIA machines, TorchTitan on AMD ones;
@@ -285,7 +334,7 @@ The prototype phase costs about $2–4k in rented GPUs at typical prices, while 
 
 The full table, every size at every rate, is [inventory/cost-estimates.csv](inventory/cost-estimates.csv),
 generated by `tools/costs.py` (H100-hours = 6 × parameters × tokens / (0.40 × 989 × 10¹² FLOP/s) /
-3600). In short: the 1B prototype run is ~84 H100-hours (~$340 at $4), the whole prototype phase
+3600, with 0.12 in place of 0.40 for the 150M runs). In short: the 1B prototype run is ~84 H100-hours (~$340 at $4), the whole prototype phase
 500–1,000 H100-hours, a 3B run ~760–3,800 and an 8B run ~5,400–34,000.
 
 Each size is priced at three H100 rental rates:
@@ -380,8 +429,13 @@ Romanian versions of the agent and tool tasks do not exist yet and would have to
   it is frozen in March ([ADR 0002](adr/0002-tokenizer.md)).
 - **Add a standard English suite to the harness**, so our models are compared with SmolLM3, Gemma 4 and
   Ministral 3 at the same size ([ADR 0003](adr/0003-evaluation.md)).
-- **Plan Romanian post-training data from February:** synthetic data from teachers whose licences allow
-  it, open post-training sets once their licences are checked, and native-speaker review.
+- **Plan Romanian post-training data from February:** synthetic data generated natively in Romanian
+  by teachers whose licences allow it (Neurograf used Apache-2.0 GPT-OSS-120B for 178,502 examples,
+  [Section 6.1](https://arxiv.org/abs/2610.13134)), not translated from English: OpenLLM-Ro translated
+  about 2.7M examples and reports lost nuance, and cultural knowledge comes mainly from pretraining
+  ([„Vorbești Românește?”](https://doi.org/10.18653/v1/2024.findings-emnlp.681)). Open sets are used
+  only if written natively or reviewed by native speakers, once their licences are checked;
+  OpenLLM-Ro's translated sets serve comparison and evaluation, not training.
 - **Release per size** as base and instruct, later a reasoning variant, with domain adapters on the
   instruct model.
 
@@ -432,9 +486,11 @@ record linked; tick each one once the team agrees or changes it.
   [Objective and April success criteria](#objective-and-april-success-criteria); the gate is in
   [ADR 0006](adr/0006-prototype-mix-and-april-gate.md).
 - [ ] **Architecture and size ladder:** dense Llama-style transformer; 150M, 500M, then 1B
+  non-embedding parameters, with tied embeddings up to 1B
   ([ADR 0005](adr/0005-architecture-and-size-ladder.md)).
-- [ ] **Tokenizer:** our own byte-level BPE, case and diacritics kept, vocabulary chosen by experiment,
-  special tokens reserved for chat, tools and reasoning ([ADR 0002](adr/0002-tokenizer.md)).
+- [ ] **Tokenizer:** our own byte-level BPE, case and diacritics kept, vocabulary chosen by experiment
+  at equal non-embedding parameters, special tokens reserved for chat, tools and reasoning
+  ([ADR 0002](adr/0002-tokenizer.md)).
 - [ ] **Data:** the sources in [Data](#data), deduplicated across sources first
   ([ADR 0001](adr/0001-data-pipeline.md)); about 40% Romanian in the prototype mix
   ([ADR 0006](adr/0006-prototype-mix-and-april-gate.md)).

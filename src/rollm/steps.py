@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
+import hashlib
+import re
+from collections.abc import Iterable
 from typing import ClassVar
 
 from datatrove.data import DocumentsPipeline
@@ -10,13 +14,16 @@ from datatrove.pipeline.formatters.base import BaseFormatter
 
 from rollm.text import (
     CNP_PLACEHOLDER,
-    HEAPS_BETA,
-    HEAPS_K,
+    canonical_url,
     cedilla_count,
     diacritic_letter_counts,
-    heaps_surplus,
+    is_degenerate_vocab,
+    line_reject_reason,
     mask_cnp,
+    ngram_words,
     normalize,
+    punctuation_stats,
+    url_domain,
     word_counts,
 )
 
@@ -82,31 +89,53 @@ class DiacriticAnnotator(PipelineStep):
             yield doc
 
 
-class HeapsAnnotator(PipelineStep):
-    """Record vocabulary size against length (Heaps' law); a signal, not a cut.
+class LexicalAnnotator(PipelineStep):
+    """Record lexical signals as metadata; signals, not cuts.
 
-    Stores `words` and `unique_words`, so `heaps_surplus` can be recomputed
-    after refitting k and beta on our own corpus (`rollm.text.fit_heaps`),
-    and `heaps_surplus` = log10(unique / (k * words**beta)) with the configured
-    k and beta (NaN with no words). Strongly negative: repetitive documents.
+    - `words`, `unique_words`: the counts behind Heaps' law. Fits and residuals
+      are computed per source afterwards (data/lexical.py), since each source
+      has its own curve.
+    - `degenerate_vocab`: `min_words`+ words with distinct/total below
+      `max_ratio` (forms, tables, repeated templates; Neurograf, Section 2.7).
+    - `punct_rate`: punctuation over non-whitespace characters;
+      `punct_dominated` marks `punct_min_chars`+ characters above
+      `punct_threshold` (dot-leader tables of contents and similar debris).
     """
 
-    name = "🇷🇴 Heaps annotator"
+    name = "🇷🇴 Lexical annotator"
     type = "📊 - STATS"
 
-    def __init__(self, k: float = HEAPS_K, beta: float = HEAPS_BETA):
+    def __init__(
+        self,
+        max_ratio: float = 0.15,
+        min_words: int = 500,
+        punct_threshold: float = 0.3,
+        punct_min_chars: int = 200,
+    ):
         super().__init__()
-        self.k = k
-        self.beta = beta
+        self.max_ratio = max_ratio
+        self.min_words = min_words
+        self.punct_threshold = punct_threshold
+        self.punct_min_chars = punct_min_chars
 
     def run(self, data: DocumentsPipeline, rank: int = 0, world_size: int = 1) -> DocumentsPipeline:
         for doc in data:
             with self.track_time():
                 unique, total = word_counts(doc.text)
+                punct, visible = punctuation_stats(doc.text)
+                rate = punct / visible if visible else 0.0
+                degenerate = is_degenerate_vocab(unique, total, self.max_ratio, self.min_words)
+                dominated = visible >= self.punct_min_chars and rate > self.punct_threshold
                 doc.metadata["words"] = total
                 doc.metadata["unique_words"] = unique
-                doc.metadata["heaps_surplus"] = heaps_surplus(unique, total, self.k, self.beta)
+                doc.metadata["degenerate_vocab"] = degenerate
+                doc.metadata["punct_rate"] = rate
+                doc.metadata["punct_dominated"] = dominated
             self.stat_update("total")
+            if degenerate:
+                self.stat_update("degenerate_vocab")
+            if dominated:
+                self.stat_update("punct_dominated")
             yield doc
 
 
@@ -141,7 +170,9 @@ class StandardMetadata(PipelineStep):
     language scores; HPLT: u, ts, collection, pii, ...), with types that vary from
     document to document. Mixed in one Parquet file they break the schema,
     and their language scores would be confused with ours. Keep only
-    provenance, as strings; our own steps add the rest later.
+    provenance, as strings; our own steps add the rest later. The URL is
+    also kept in canonical form, with its domain, for URL-level deduplication
+    and per-domain caps.
     """
 
     name = "🧾 Standard metadata"
@@ -160,6 +191,170 @@ class StandardMetadata(PipelineStep):
             for field, aliases in self.FIELDS.items():
                 value = next((meta[a] for a in aliases if meta.get(a) is not None), "")
                 new[field] = str(value)
+            new["url_canonical"] = canonical_url(new["url"])
+            new["domain"] = url_domain(new["url"])
             doc.metadata = new
             self.stat_update("total")
             yield doc
+
+
+class LineFilter(PipelineStep):
+    """Drop debris lines inside documents; drop documents left too short.
+
+    Rules in rollm.text.line_reject_reason (RoBaseLM, Neurograf Appendix A.2):
+    short fragments, mostly non-letter lines, URL lines, short boilerplate.
+    Milder than A.2, which drops any line with a URL or bare domain and matches
+    boilerplate keywords at any length; its price, SKU and verb-form rules are
+    left out (the verb-form rule drops short verbless sentences).
+    Records `lines_removed` and `chars_removed` so the effect can be measured.
+    """
+
+    name = "🇷🇴 Line filter"
+    type = "✂️ - FORMAT"
+
+    def __init__(
+        self,
+        min_chars: int = 8,
+        max_nonletter: float = 0.5,
+        boilerplate_max_chars: int = 120,
+        min_doc_chars: int = 200,
+        exclusion_writer=None,
+    ):
+        super().__init__()
+        self.min_chars = min_chars
+        self.max_nonletter = max_nonletter
+        self.boilerplate_max_chars = boilerplate_max_chars
+        self.min_doc_chars = min_doc_chars
+        self.exclusion_writer = exclusion_writer
+
+    def clean(self, text: str) -> tuple[str, int, int, dict[str, int]]:
+        kept, removed, chars, reasons = [], 0, 0, {}
+        for line in text.replace("\r\n", "\n").replace("\r", "\n").split("\n"):
+            why = line_reject_reason(line, self.min_chars, self.max_nonletter, self.boilerplate_max_chars)
+            if why is None:
+                kept.append(line if line.strip() else "")
+            else:
+                removed += 1
+                chars += len(line)
+                reasons[why] = reasons.get(why, 0) + 1
+        cleaned = re.sub(r"\n{3,}", "\n\n", "\n".join(kept)).strip()
+        return cleaned, removed, chars, reasons
+
+    def run(self, data: DocumentsPipeline, rank: int = 0, world_size: int = 1) -> DocumentsPipeline:
+        with self.exclusion_writer if self.exclusion_writer else contextlib.nullcontext() as writer:
+            for doc in data:
+                self.stat_update("total")
+                with self.track_time():
+                    text, removed, chars, reasons = self.clean(doc.text)
+                for why, n in reasons.items():
+                    self.stat_update(f"lines_{why}", value=n)
+                doc.metadata["lines_removed"] = removed
+                doc.metadata["chars_removed"] = chars
+                if len(text) < self.min_doc_chars:
+                    self.stat_update("dropped_too_short")
+                    if writer:
+                        writer.write(doc, rank)
+                    continue
+                doc.text = text
+                self.stat_update("forwarded")
+                yield doc
+
+
+def stable_fraction(key: str) -> float:
+    """A deterministic number in [0, 1) for `key`, the same in every process."""
+    return int.from_bytes(hashlib.blake2b(key.encode(), digest_size=8).digest(), "big") / 2**64
+
+
+class DomainCap(PipelineStep):
+    """Keep at most `max_chars` characters per domain, as a deterministic sample.
+
+    `domain_chars` (domain -> characters in the input) is counted beforehand
+    (data/pipeline.py, stage `cap`), so every task applies the same cap: a
+    document of an over-cap domain is kept when the stable hash of its id falls
+    below max_chars / domain size. Documents without a domain, and documents
+    of `exempt_sources` (curated institutional portals), are kept.
+    """
+
+    name = "🇷🇴 Domain cap"
+    type = "🔻 - FILTER"
+
+    def __init__(
+        self,
+        domain_chars: dict[str, int],
+        max_chars: int,
+        exempt_sources: Iterable[str] = (),
+        exclusion_writer=None,
+    ):
+        super().__init__()
+        self.keep = {d: max_chars / n for d, n in domain_chars.items() if n > max_chars} if max_chars > 0 else {}
+        self.exempt = set(exempt_sources)
+        self.exclusion_writer = exclusion_writer
+
+    def run(self, data: DocumentsPipeline, rank: int = 0, world_size: int = 1) -> DocumentsPipeline:
+        with self.exclusion_writer if self.exclusion_writer else contextlib.nullcontext() as writer:
+            for doc in data:
+                self.stat_update("total")
+                p = None if doc.metadata.get("source") in self.exempt else self.keep.get(doc.metadata.get("domain", ""))
+                if p is not None and stable_fraction(str(doc.id)) >= p:
+                    self.stat_update("dropped_over_cap")
+                    if writer:
+                        writer.write(doc, rank)
+                    continue
+                self.stat_update("forwarded")
+                yield doc
+
+
+class Decontaminator(PipelineStep):
+    """Drop documents that share a word n-gram with the evaluation sets.
+
+    `eval_texts` are the benchmark items, one string per item (question,
+    options and answer joined; see rollm.io.iter_items). Any document that
+    contains one of an item's `n`-word sequences (13, as in GPT-3) is removed,
+    so scores are not inflated by memorised items. Items shorter than `n` words,
+    as most multiple-choice questions are, match as a whole word sequence if
+    they have at least `min_words` words; shorter ones are counted as
+    unchecked (`self.unchecked`).
+    """
+
+    name = "🧪 Decontaminator"
+    type = "🔻 - FILTER"
+
+    def __init__(self, eval_texts: Iterable[str], n: int = 13, min_words: int = 6, exclusion_writer=None):
+        super().__init__()
+        self.n = n
+        self.ngrams: dict[int, set[tuple[str, ...]]] = {}  # length -> word sequences
+        self.items = self.unchecked = 0
+        for t in eval_texts:
+            words = ngram_words(t)
+            if not words:
+                continue
+            self.items += 1
+            if len(words) >= n:
+                grams = {tuple(words[i : i + n]) for i in range(len(words) - n + 1)}
+                self.ngrams.setdefault(n, set()).update(grams)
+            elif len(words) >= min_words:
+                self.ngrams.setdefault(len(words), set()).add(tuple(words))
+            else:
+                self.unchecked += 1
+        self.exclusion_writer = exclusion_writer
+
+    def contaminated(self, text: str) -> bool:
+        words = ngram_words(text)
+        for k, grams in self.ngrams.items():
+            if any(tuple(words[i : i + k]) in grams for i in range(len(words) - k + 1)):
+                return True
+        return False
+
+    def run(self, data: DocumentsPipeline, rank: int = 0, world_size: int = 1) -> DocumentsPipeline:
+        with self.exclusion_writer if self.exclusion_writer else contextlib.nullcontext() as writer:
+            for doc in data:
+                self.stat_update("total")
+                with self.track_time():
+                    hit = bool(self.ngrams) and self.contaminated(doc.text)
+                if hit:
+                    self.stat_update("dropped_contaminated")
+                    if writer:
+                        writer.write(doc, rank)
+                    continue
+                self.stat_update("forwarded")
+                yield doc

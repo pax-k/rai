@@ -1,5 +1,5 @@
 model,params,training_tokens,flop,h100_hours,h100_hours_rounded,cost_cheap_usd,cost_typical_usd,cost_big_cluster_usd,notes
-150M,150000000,3000000000,2.7e+18,1.9,2,5,8,16,Picks tokenizer and mix
+150M,150000000,3000000000,2.7e+18,6.3,6,15,24,48,Picks tokenizer and mix; 12% MFU
 500M,500000000,10000000000,3e+19,21.1,21,52.5,84,168,Confirms settings
 1B,1000000000,20000000000,1.2e+20,84.3,84,210,336,672,April prototype
 "3B, minimum",3000000000,60000000000,1.08e+21,758.3,760,1900,3040,6080,Cash or sponsored credits possible

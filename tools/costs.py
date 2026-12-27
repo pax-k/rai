@@ -1,7 +1,9 @@
 """Training cost estimates: writes docs/inventory/cost-estimates.csv.
 
-H100-hours = 6 x parameters x tokens / (0.40 x 989e12 FLOP/s) / 3600, that is the training FLOP at 40% of an
-H100's dense BF16 peak. Add 20-50% for restarts and evaluation. Costs use the rounded hours.
+H100-hours = 6 x parameters x tokens / (MFU x 989e12 FLOP/s) / 3600, that is the training FLOP at a given
+share (MFU) of an H100's dense BF16 peak: 40% by default, 12% for the 150M runs, which are overhead-bound
+(Neurograf measured 12.4% at 160M and 42-52% from 560M to 6B, Table 10). Add 20-50% for restarts and
+evaluation. Costs use the rounded hours.
 
     uv run python tools/costs.py
 """
@@ -13,7 +15,8 @@ import math
 from pathlib import Path
 
 H100_PEAK_FLOPS = 989e12  # dense BF16, FLOP/s
-MFU = 0.40  # model FLOP utilisation assumed for every run
+MFU = 0.40  # model FLOP utilisation assumed unless a run sets its own
+MFU_SMALL = 0.12  # 150M: too small to keep an H100 busy (Neurograf, Table 10: 12.4% at 160M)
 
 # Price per H100-hour in USD, checked on 23 December 2026:
 # - cheap: marketplace and reserved; lowest listing $1.71
@@ -25,9 +28,9 @@ RATE_CHEAP = 2.50
 RATE_TYPICAL = 4.00
 RATE_BIG_CLUSTER = 8.00
 
-# (model, parameters, training tokens, notes)
-RUNS: list[tuple[str, int, int, str]] = [
-    ("150M", 150_000_000, 3_000_000_000, "Picks tokenizer and mix"),
+# (model, parameters, training tokens, notes[, MFU])
+RUNS: list[tuple] = [
+    ("150M", 150_000_000, 3_000_000_000, "Picks tokenizer and mix; 12% MFU", MFU_SMALL),
     ("500M", 500_000_000, 10_000_000_000, "Confirms settings"),
     ("1B", 1_000_000_000, 20_000_000_000, "April prototype"),
     ("3B, minimum", 3_000_000_000, 60_000_000_000, "Cash or sponsored credits possible"),
@@ -59,8 +62,8 @@ COLUMNS = [
 DEFAULT_OUT = Path(__file__).resolve().parent.parent / "docs" / "inventory" / "cost-estimates.csv"
 
 
-def h100_hours(params: int, tokens: int) -> float:
-    return 6 * params * tokens / (MFU * H100_PEAK_FLOPS) / 3600
+def h100_hours(params: int, tokens: int, mfu: float = MFU) -> float:
+    return 6 * params * tokens / (mfu * H100_PEAK_FLOPS) / 3600
 
 
 def round_hours(hours: float) -> int:
@@ -83,8 +86,8 @@ def _costs(hours: int) -> list[str]:
 
 def rows() -> list[list[str]]:
     out: list[list[str]] = []
-    for model, params, tokens, notes in RUNS:
-        hours = h100_hours(params, tokens)
+    for model, params, tokens, notes, *mfu in RUNS:
+        hours = h100_hours(params, tokens, *mfu)
         rounded = round_hours(hours)
         flop = 6 * params * tokens
         out.append(

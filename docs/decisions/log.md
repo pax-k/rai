@@ -17,24 +17,26 @@ Cost and H100-hour figures come from [../inventory/cost-estimates.csv](../invent
 | Data sources | FineWeb-2, FuLG, CulturaX, HPLT, plus institutional text | Pending a result | Unique tokens after dedup fall far outside 69B–242B | [0001](../adr/0001-data-pipeline.md) |
 | Text extraction | trafilatura; docling for PDFs; vision OCR for scans; diacritic-survival check | Settled | docling loses diacritics on a gold set | [0001](../adr/0001-data-pipeline.md) |
 | Language ID | GlotLID with Romanian thresholds | Pending a result | Precision below 95% on 500 short diacritic-free documents | [0001](../adr/0001-data-pipeline.md) |
-| Heuristic filters | FineWeb-2 rules; no bad-word list; diacritic rate as a soft signal | Settled | An ablation shows harm | [0001](../adr/0001-data-pipeline.md) |
-| Quality classifier | FineWeb2-Edu-Ro-style classifier, plus a lightly filtered slice | Open | A legal opinion clears Gemma-3-made labels | — |
-| Deduplication | MinHash across all sources, with rehydration, in datatrove | Settled | — | [0001](../adr/0001-data-pipeline.md) |
+| Heuristic filters | Line filter, then FineWeb-2 rules calibrated on Romanian; no bad-word list; no all-five-diacritics or verb-form line rules; diacritic rate as a soft signal | Settled | An ablation shows harm | [0001](../adr/0001-data-pipeline.md) |
+| Quality classifier | FineWeb2-Edu-Ro classifier reused after a licence check, or re-annotated with an Apache-2.0 model; threshold chosen by volume; topic rebalancing; plus a lightly filtered slice | Open | A legal opinion clears Gemma-3-made labels | — |
+| Deduplication | MinHash across all sources, with rehydration, in datatrove; paragraph-level deduplication to add | Settled | — | [0001](../adr/0001-data-pipeline.md) |
+| Decontamination | Drop documents sharing a 13-word sequence with any evaluation item | Settled | — | [0001](../adr/0001-data-pipeline.md) |
+| Domain caps | Canonical URLs; each domain at most 1% of filtered text | Pending a result | Experiment 1 shows a better cap | [0001](../adr/0001-data-pipeline.md) |
 | Prototype mix | About 20B tokens, about 40% Romanian | Pending a result | The 30/40/50% test at 150M favours another share | [0006](../adr/0006-prototype-mix-and-april-gate.md) |
-| Tokenizer | Our own byte-level BPE; 64k, 96k or 128k; cased, diacritics kept | Pending a result | The April gate's tokenizer criterion fails: at least 20% fewer tokens than the baselines on curated Romanian (vocabulary size chosen by experiment) | [0002](../adr/0002-tokenizer.md) |
+| Tokenizer | Our own byte-level BPE; cased, diacritics kept; 64k, 96k or 128k, compared at equal non-embedding parameters by bits per byte and characters per token, confirmed at 500M, and chosen for 1B–8B | Pending a result | The April gate's tokenizer condition fails: at least 20% fewer tokens than each of Llama 3, Gemma 3 and EuroLLM-9B's tokenizers on curated Romanian (held-out Wikipedia, legal text, books) | [0002](../adr/0002-tokenizer.md) |
 | Special tokens | Reserve tokens for chat roles, tool calls and reasoning markers before the tokenizer is frozen | Settled | — | [0002](../adr/0002-tokenizer.md) |
 | Extending an existing tokenizer | Not planned | Settled | A 7–9B study shows gains | [0002](../adr/0002-tokenizer.md) |
 | Architecture | Dense Llama-style decoder: GQA, RoPE, RMSNorm, QK-norm, SwiGLU; 4k context | Settled | — | [0005](../adr/0005-architecture-and-size-ladder.md) |
-| Size ladder | 150M, 500M, then 1B, about 20 tokens per parameter | Settled | — | [0005](../adr/0005-architecture-and-size-ladder.md) |
+| Size ladder | 150M, 500M, then 1B non-embedding parameters, about 20 tokens per parameter; tied embeddings up to 1B, for 3B and 8B decided after April | Settled | — | [0005](../adr/0005-architecture-and-size-ladder.md) |
 | Prototype framework | nanotron; nanochat the alternative considered | Settled | — | [0004](../adr/0004-training-framework.md) |
 | Framework at scale | Megatron Core on NVIDIA, TorchTitan on AMD | Pending a result | Decided by the hardware awarded | [0004](../adr/0004-training-framework.md) |
-| Optimizer and schedule | AdamW, warmup-stable-decay, µP; Muon optional on NVIDIA | Pending a result | Muon reaches equal loss with 5% fewer tokens at 1B | [0004](../adr/0004-training-framework.md) |
+| Optimizer and schedule | AdamW, warmup-stable-decay (confirmed by Neurograf), µP; Muon optional on NVIDIA | Pending a result | Muon reaches equal loss with 5% fewer tokens at 1B | [0004](../adr/0004-training-framework.md) |
 | Precision | bf16; FP8 once runs are stable | Settled | — | [0004](../adr/0004-training-framework.md) |
-| Evaluation | One harness; native Romanian sets, fresh questions, bits per byte, diacritic accuracy | Settled | — | [0003](../adr/0003-evaluation.md) |
+| Evaluation | One harness; native Romanian sets, fresh questions, bits per byte per domain, diacritic accuracy; paired-bootstrap 95% intervals; base models scored after the final decay; byte-normalised log-likelihood across tokenizers; a 100-item grammar probe, not knowledge benchmarks, at 150M | Settled | — | [0003](../adr/0003-evaluation.md) |
 | English comparison suite | MMLU-Pro, GSM8K, HumanEval, HellaSwag, ARC-Challenge (base) and IFEval (instruct) in the same harness, to compare with SmolLM3, Gemma 4 and Ministral 3 at each size | Settled | — | [0003](../adr/0003-evaluation.md) |
-| Baselines | LLMic-3B, Neurograf, an open multilingual model; an adapted ~8B before the 8B decision | Settled | — | [0003](../adr/0003-evaluation.md) |
-| April gate | Four conditions for scaling from scratch | Settled | The team changes the thresholds | [0006](../adr/0006-prototype-mix-and-april-gate.md) |
-| Scaling | 3B around May–June 2027, then about 8B in the second half | Pending a result | The April gate fails | — |
+| Baselines | LLMic-3B, Neurograf (560M and 1.5B, scored in our harness, as the April gate's reference), an open multilingual model (EuroLLM-9B's tokenizer in the tokenizer gate, whichever model is scored); an adapted ~8B before the 8B decision, scored as base and after instruction tuning, with base models compared for the decision | Settled | — | [0003](../adr/0003-evaluation.md) |
+| April gate | Four conditions for scaling from scratch; condition 1 a non-inferiority test: the 95% paired-bootstrap lower bound of our 1B minus Neurograf 560M–1.5B, interpolated to our size, above −3 points | Settled | The team changes the thresholds | [0006](../adr/0006-prototype-mix-and-april-gate.md) |
+| Scaling | 3B around May–June 2027, then about 8B in the second half; the scaling curve fitted on cooldown branches | Pending a result | The April gate fails | — |
 | Compute | UTCN applies to EuroHPC AI for Science; a February bridge | Open | — (cut-off dates and limits unknown) | — |
 | Post-training | Hybrid SFT data, DPO, later GRPO; licensed teacher models only | Settled | — | — |
 | Capabilities by size | Base then instruct, later reasoning, per size; 3B a Romanian assistant, 8B tools and coding; computer use in year 2 | Pending a result | Results at 3B and 8B | — |
@@ -67,8 +69,8 @@ text, not volume, is the constraint.
 | Extraction | trafilatura, resiliparse, Common Crawl WET; docling, marker, MinerU, olmOCR for PDFs | trafilatura (best main-content extraction, used by FineWeb); docling for PDFs; vision OCR only for scans. Check diacritics survive: 17.2% of jurisprudence text mass is degraded |
 | Language ID | fastText lid.176, GlotLID, CLD3, OpenLID | GlotLID (used by FineWeb-2) with Romanian thresholds; check diacritic-free and Moldovan-labelled text by hand |
 | Heuristic filters | Gopher, C4, FineWeb custom, FineWeb-2 per-language | FineWeb-2's stack. Gopher and C4 are not alternatives: modern pipelines stack them. Drop C4's bad-word list, which removes medical and legal text. Diacritic rate is a signal, not a hard cut |
-| Quality filtering | FineWeb-Edu-style classifier, DCLM fastText, perplexity, JQL | A FineWeb2-Edu-Ro-style classifier, plus a lightly filtered slice for everyday Romanian. Open: whether labels made with Gemma 3 are allowed |
-| Deduplication | Exact hash, MinHash LSH, exact substring, semantic | MinHash across all sources with rehydration; exact-substring removal for legal boilerplate |
+| Quality filtering | FineWeb-Edu-style classifier, DCLM fastText, perplexity, JQL | The FineWeb2-Edu-Ro classifier reused after a licence check, or re-annotated with an Apache-2.0 model such as GPT-OSS-120B; threshold chosen by volume; topic rebalancing; plus a lightly filtered slice for everyday Romanian. Open: whether labels made with Gemma 3 are allowed |
+| Deduplication | Exact hash, MinHash LSH, exact substring, semantic | MinHash across all sources with rehydration; paragraph-level exact deduplication to add; exact-substring removal for legal boilerplate |
 | Pipeline framework | datatrove, NeMo Curator, Dolma, data-juicer | datatrove: FineWeb-2's own recipe, CPU-only |
 | Personal data | — | Scrub CNPs with regex and checksum; probe checkpoints for memorised CNPs |
 
@@ -101,10 +103,21 @@ Unigram.
 
 **Evidence**
 
-- Neurograf's 80k tokenizer reaches 4.33 characters per token on Romanian, against 3.56 for Gemma, 3.22
-  for Llama 3 and 2.77 for Phi-2.
+- Neurograf's 80k tokenizer reaches 4.33 characters per token on Romanian, against 3.56 for the original Gemma tokenizer, 3.22
+  for Llama 3 and 2.77 for Phi-2. Against Gemma that is only about 18% fewer tokens on lightly curated
+  text, and about 28% on heavily curated text (4.42 vs 3.17), so it is a reference for our gate, not a
+  target ([Neurograf, Table 1](https://arxiv.org/abs/2610.13134)). An English vocabulary loses most on
+  legal text and books (Section 3.7).
 - Romanian needs about 1.61 times English's vocabulary at the 100-occurrence floor (118,194 vs 73,391
-  merges); at the 100,000 floor the ratio is 0.95.
+  merges), about 1.8 times in the low-frequency tail; at the 100,000 floor the ratio is 0.95 (Table 7).
+  It matches English in characters per token only near a 570k vocabulary (Section 3.3).
+- At 150M the embeddings dominate: Neurograf's untied 80k embeddings are about 77% of its 160M model
+  (Section 3.8). Hence vocabulary candidates are compared at equal non-embedding parameters, judged by
+  bits per byte, and confirmed at 500M (prototype experiment 5).
+- Open items: a script and language filter on the tokenizer sample, since Cyrillic, German, Hungarian
+  and other non-Romanian text in FineWeb's Romanian data inflates the vocabulary tail above about 200k
+  (Section 3.10); optionally, when inflectional and derivational affixes enter the vocabulary
+  (Section 3.5).
 - Extending a tokenizer by continued BPE compressed 9.6% better on average (Qwen-2.5, 32k added tokens),
   but after continued pretraining Llama-3.2-3B scored 48.7 on Belebele-ET against 52.9 with its default
   tokenizer. At 1B there was no gain.
@@ -123,7 +136,8 @@ research effort on data and evaluation, so any failure points to the data or tok
 | Positions | RoPE, ALiBi, NoPE | RoPE, extended later with YaRN |
 | Norm and MLP | LayerNorm or RMSNorm; GELU or SwiGLU | RMSNorm pre-norm, QK-norm, SwiGLU: stable, current practice |
 | Context | 2k, 4k–8k, 32k+ | 4k in the prototype, 8k or more at scale. Neurograf calls its 2,048-token context too short for legal documents |
-| Size ladder | — | 150M, 500M, 1B at about 20 tokens per parameter; each run decides the next |
+| Size ladder | — | 150M, 500M, 1B non-embedding parameters at about 20 tokens per parameter; each run decides the next |
+| Embeddings | Tied, untied | Tied at 150M, 500M and 1B, where the vocabulary is a large share of the model; 3B and 8B decided after April |
 
 ## Training framework and recipe
 
@@ -144,7 +158,7 @@ prototype; the full-scale framework is chosen by the hardware awarded.
 | Choice | Options weighed | Pick and why |
 | --- | --- | --- |
 | Optimizer | AdamW, Muon, Shampoo/SOAP, Lion | AdamW as the baseline. Muon is an optional test at 150M–500M on NVIDIA, adopted only if it reaches equal loss with at least 5% fewer tokens at 1B. On AMD it has been shown on MI300X with custom kernels, but is not built into TorchTitan |
-| Schedule | Cosine, warmup-stable-decay | WSD: branch from checkpoints and finish on the cleanest data |
+| Schedule | Cosine, warmup-stable-decay | WSD: branch from checkpoints and finish on the cleanest data. Neurograf ran it for about one million logged steps without a divergence, decaying to a multiplier of 0.05 (Sections 4.2, 4.4) |
 | Hyperparameters | Full sweeps, µP | µP plus small sweeps at proxy scale, so 3B and 8B are not re-tuned |
 | Precision | bf16, FP8 | bf16 first; FP8 once runs are stable |
 | Parallelism | FSDP2, tensor, pipeline | FSDP2 or a distributed optimizer up to 3B; tensor and pipeline parallelism beyond |
@@ -164,8 +178,8 @@ Evaluation is built in February, before training, because it decides every later
 | Fresh questions written after the data freeze | Cannot be in any crawl | About 200 items to write |
 | LLM-as-judge plus linguists | Measures fluency and correctness | Costly; judge bias |
 
-**Baselines:** LLMic-3B; Neurograf models of matching size; one open multilingual model (EuroLLM-9B,
-Apertus-8B or Qwen3-8B). An open ~8B model adapted by continued pretraining is optional in the
+**Baselines:** LLMic-3B; Neurograf models of matching size, with 560M and 1.5B scored in our harness as
+the April gate's reference; one open multilingual model (EuroLLM-9B, Apertus-8B or Qwen3-8B). An open ~8B model adapted by continued pretraining is optional in the
 prototype but required before the 8B decision, as the yardstick our own 8B must beat.
 
 **Evidence**
@@ -177,6 +191,13 @@ prototype but required before the 8B decision, as the yardstick our own 8B must 
   regression check.
 - GRILE is 1,151 grammar questions from Romanian national exams, peer-reviewed at RANLP 2025.
 - EuroLLM-9B ranks first (Borda 1.2) among pre-trained models on translated Romanian benchmarks.
+- Tens to over 100 WWTBM answers flip between adjacent Neurograf checkpoints, so base models are scored
+  only after the final decay ([Neurograf, Section 5.6](https://arxiv.org/abs/2610.13134)).
+- Neurograf's 160M model stays near 36% on WWTBM (chance 25%), while grammar preference appears early
+  and saturates around 1–3B (Sections 5.3, 5.2). So 150M runs are judged on bits per byte per domain
+  and the grammar probe.
+- Neurograf compares models across tokenizers with log-likelihood divided by the answer's UTF-8 bytes
+  (Section 5.7); we do the same.
 
 ## Strategy, scaling, compute and cost
 
@@ -196,14 +217,27 @@ The full plan is in [../strategy.md](../strategy.md); the prototype experiments 
 
 **The April gate.** Decision: see [ADR 0006](../adr/0006-prototype-mix-and-april-gate.md) (four
 conditions for scaling from scratch, direction A; otherwise adapt a larger open model, B, or do both, C).
+Condition 1 is a non-inferiority test: the lower bound of the 95% paired-bootstrap interval of our 1B
+minus the reference on the native Romanian suite must be above −3 points. The reference is Neurograf
+560M and 1.5B, scored in our harness after the final decay and interpolated log-linearly in total parameter
+count (Neurograf 586M and 1,516M; ours with tied embeddings) to our model's size inside each bootstrap resample (Neurograf's WWTBM accuracy rises 19.55 points
+per decade of parameters under per-token scoring, [Section 5.4](https://arxiv.org/abs/2610.13134), and about 21 byte-normalised, Table 13). On 1,000 questions the 95%
+interval is about ±3 points, as wide as the margin, so a point estimate cannot decide. The bar is
+demanding: Neurograf trained on 131B tokens, our 1B on about 8B Romanian. Condition 2 is the tokenizer
+bar above.
 
 **Scaling and cost.** Training tokens, H100-hours and costs per size, from the 150M run to about 8B,
 are in [../inventory/cost-estimates.csv](../inventory/cost-estimates.csv), generated by
 `tools/costs.py`: H100-hours = 6 × parameters × tokens at 40% of an H100's 989 TFLOPS, before 20–50%
 more for restarts and evaluation, priced at $2.50, $4 and $8 per hour. Neurograf's whole campaign
-implies about 45% utilisation, which supports the assumption. In round figures: 1B on 20B tokens is
-~84 H100-hours, 3B ~760–3,800, about 8B ~5,400–34,000. The 8B step goes ahead only if a scaling curve
-from the 150M–3B runs predicts beating the adapted 8B. It needs about 40B–100B unique quality Romanian
+implies about 45% utilisation, which supports the assumption from 500M up (it measured 42–52% from 560M
+to 6B). The 150M runs are overhead-bound and assumed at 12% (12.4% at 160M,
+[Neurograf, Table 10](https://arxiv.org/abs/2610.13134)), so each costs ~6 H100-hours. In round figures:
+1B on 20B tokens is ~84 H100-hours, 3B ~760–3,800, about 8B ~5,400–34,000; the prototype experiments
+come to 360–560. The 8B step goes ahead only if a scaling curve from the 150M–3B runs predicts beating
+the adapted 8B. The curve is fitted on cooldown branches: a short decay (about 10–20% of the steps so
+far) branched from stable-phase checkpoints at several budgets per size, because Neurograf's iso-FLOP
+fit used undecayed plateau checkpoints and leaves the bias unquantified (Section 4.6). It needs about 40B–100B unique quality Romanian
 tokens, at no more than four passes; the gate's 30B covers 3B only.
 
 **Compute routes:** EuroHPC AI for Science with UTCN as applicant (six-month allocations, academia and

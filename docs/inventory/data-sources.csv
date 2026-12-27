@@ -1,7 +1,7 @@
 source,size,unit,licence,status,owner,notes,link
 "FineWeb-2, Romanian",35017893659,words,ODC-By,Verified,,58.3M documents; Common Crawl terms also apply; size is words (at 1.417 tokens per word about 49.6B tokens),https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
 "CulturaX, Romanian",39647954768,tokens,mC4 and OSCAR terms,Verified,,40.3M documents,https://huggingface.co/datasets/uonlp/CulturaX
-FuLG,150000000000,tokens,ODC-BY,Verified,,"Hub id faur-ai/fulg; about 150B tokens (156B in the paper), about 98.9M documents, 95 Common Crawl snapshots; cite the LLMic paper",https://huggingface.co/datasets/faur-ai/fulg
+FuLG,150000000000,tokens,ODC-BY,Verified,,"Hub id faur-ai/fulg; about 150B tokens (156B in the paper), about 98.9M documents, 95 Common Crawl snapshots; cite the FuLG paper (https://doi.org/10.48550/arXiv.2407.13657), and LLMic for the model",https://huggingface.co/datasets/faur-ai/fulg
 "HPLT, Romanian",100000000000,tokens,,To check,,Size from a secondary report; check HPLT's own release and licence,
 Romanian Wikipedia,,,,To check,,Measure the dump size,
 "Legislation (legislatie.just.ro, Monitorul Oficial)",,,,To check,,Reuse terms to check,

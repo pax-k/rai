@@ -2,6 +2,6 @@ organisation,relevant_work,possible_role,contact_status,owner,link
 Technical University of Cluj-Napoca (UTCN),Initiator of the project,Coordination; EuroHPC applicant,Joined,,
 "Politehnica Bucharest (LLMic, FuLG)",3B model from scratch; 150B-token Romanian corpus,"Data, pretraining",Not contacted,,https://arxiv.org/abs/2501.07721
 ELI-NP / IFIN-HH (Neurograf),Romanian-first models of 160M–6B; 80k tokenizer,"Tokenizer, pretraining",Not contacted,,https://arxiv.org/abs/2610.13134
-OpenLLM-Ro,"Romanian adapted models, SFT data, evaluation suite","Evaluation, SFT data",Not contacted,,https://huggingface.co/OpenLLM-Ro
+OpenLLM-Ro,"Romanian adapted models, translated SFT data, evaluation suite","Evaluation; SFT data for comparison only (translated)",Not contacted,,https://huggingface.co/OpenLLM-Ro
 University of Bucharest (GRILE),Romanian grammar benchmark,Evaluation,Not contacted,,https://doi.org/10.26615/978-954-452-098-4-039
 Politehnica Timișoara (GMTW-Ro),Grounded Romanian benchmark,Evaluation,Not contacted,,https://doi.org/10.3389/frai.2026.1831918

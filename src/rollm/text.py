@@ -8,6 +8,7 @@ from __future__ import annotations
 import math
 import re
 import unicodedata
+from typing import NamedTuple
 
 # Cedilla forms (legacy, wrong for Romanian) -> comma-below forms (correct).
 CEDILLA_TO_COMMA = {
@@ -80,12 +81,20 @@ def diacritic_letter_counts(text: str) -> tuple[dict[str, int], int]:
     return counts, letters
 
 
-# --- Heaps' law: vocabulary size against length ----------------------------
-# A document of N words is expected to have about K * N**beta distinct words.
-# Defaults from Neurograf's Romanian corpus; refit them on ours with fit_heaps.
-HEAPS_K = 1.67
-HEAPS_BETA = 0.82
+# --- Lexical signals: Heaps' law, degenerate blocks, punctuation ----------
+# A block of N words has about K * N**beta distinct words (Heaps' law). K and
+# beta differ by source, and one pooled fit runs a single line through several
+# parallel ones (Neurograf, Sections 2.3 and 2.6). So the pipeline records only
+# the counts; fits and residuals are computed per source afterwards
+# (data/lexical.py), comparing blocks only within a fixed length window.
 _WORD_RE = re.compile(r"[^\W\d_]+")
+
+
+class HeapsFit(NamedTuple):
+    k: float
+    beta: float
+    r2: float  # weighted, in log space
+    docs: int  # documents the fit used
 
 
 def word_counts(text: str) -> tuple[int, int]:
@@ -94,34 +103,174 @@ def word_counts(text: str) -> tuple[int, int]:
     return len(set(words)), len(words)
 
 
-def heaps_surplus(unique: int, total: int, k: float = HEAPS_K, beta: float = HEAPS_BETA) -> float:
-    """log10(unique / (k * total**beta)); NaN for a document with no words.
+def heaps_surplus(unique: int, total: int, k: float, beta: float) -> float:
+    """log10(unique / (k * total**beta)) against a source's own fit; NaN with no words.
 
-    Below 0: fewer distinct words than expected (repetition, boilerplate,
-    templates). Above 0: more (lists, keyword stuffing, broken OCR, mixed text).
+    Below 0: fewer distinct words than the source's length predicts (repetition,
+    templates, forms); above 0: more (lists, keyword stuffing, mixed text).
     """
-    if total <= 0:
+    if total <= 0 or unique <= 0:
         return math.nan
     return math.log10(unique / (k * total**beta))
 
 
-def fit_heaps(pairs: list[tuple[int, int]], min_words: int = 50) -> tuple[float, float]:
-    """Fit (k, beta) by least squares on log10(unique) = log10(k) + beta * log10(total).
+def fit_heaps(pairs: list[tuple[int, int]], min_words: int = 100) -> HeapsFit:
+    """Fit log10(unique) = log10(k) + beta * log10(total) by least squares weighted by words.
 
-    `pairs` are (unique, total) per document; documents under `min_words` are
-    skipped, since short ones barely repeat any word and bend the fit.
+    `pairs` are (unique, total) per document of one source. As in Neurograf
+    (Section 2.3): blocks under `min_words` are skipped, the fit is mass-weighted
+    by word count, and log V is regressed directly, never log(V/N), whose slope
+    is an artefact of N on both sides.
     """
-    pts = [(math.log10(t), math.log10(u)) for u, t in pairs if t >= min_words and u > 0]
+    pts = [(math.log10(t), math.log10(u), t) for u, t in pairs if t >= min_words and u > 0]
     if len(pts) < 2:
         raise ValueError(f"need at least 2 documents with {min_words}+ words, got {len(pts)}")
-    n = len(pts)
-    mx = sum(x for x, _ in pts) / n
-    my = sum(y for _, y in pts) / n
-    sxx = sum((x - mx) ** 2 for x, _ in pts)
+    sw = sum(w for *_, w in pts)
+    mx = sum(x * w for x, _, w in pts) / sw
+    my = sum(y * w for _, y, w in pts) / sw
+    sxx = sum(w * (x - mx) ** 2 for x, _, w in pts)
     if sxx == 0:
-        raise ValueError("all documents have the same length; cannot fit beta")
-    beta = sum((x - mx) * (y - my) for x, y in pts) / sxx
-    return 10 ** (my - beta * mx), beta
+        raise ValueError("all documents have the same length; beta cannot be fitted")
+    beta = sum(w * (x - mx) * (y - my) for x, y, w in pts) / sxx
+    intercept = my - beta * mx
+    ss_res = sum(w * (y - intercept - beta * x) ** 2 for x, y, w in pts)
+    ss_tot = sum(w * (y - my) ** 2 for _, y, w in pts)
+    r2 = 1 - ss_res / ss_tot if ss_tot else 1.0
+    return HeapsFit(10**intercept, beta, r2, len(pts))
+
+
+def is_degenerate_vocab(unique: int, total: int, max_ratio: float = 0.15, min_words: int = 500) -> bool:
+    """A long block whose vocabulary has collapsed: forms, tables, repeated templates.
+
+    Neurograf's measure (Section 2.7): distinct/total words below 0.15 at 500+
+    words; 31.9% of administrative PDF mass and 12.3% of justice text, against
+    2.3% of HPLT.
+    """
+    return total >= min_words and unique / total < max_ratio
+
+
+def punctuation_stats(text: str) -> tuple[int, int]:
+    """Return (punctuation characters, non-whitespace characters).
+
+    Punctuation is any Unicode category P*. Running prose sits at a few
+    percent; tables of contents with dot leaders and similar debris far above.
+    """
+    punct = visible = 0
+    for ch in text:
+        if not ch.isspace():
+            visible += 1
+            if unicodedata.category(ch).startswith("P"):
+                punct += 1
+    return punct, visible
+
+
+# --- Line filters (RoBaseLM, Neurograf Appendix A.2) -----------------------
+# Interface debris that survives extraction: cookie banners, share buttons,
+# navigation. Matched only on short lines, so prose that mentions cookies stays.
+# Multi-word interface phrases anywhere in a short line; single-word labels
+# ("Autentificare", "Newsletter") only as the whole line, since words such as
+# "înregistrare" and "autentificare" are common in legal and administrative prose.
+BOILERPLATE_RE = re.compile(
+    r"\b(?:(?:accept[ăa]?|accepta[țt]i|folosim|utiliz[ăa]m|folose[șs]te|utilizeaz[ăa]) (?:toate )?cookie"
+    r"|politica (?:de )?(?:cookie|confiden[țt]ialitate)|termeni [șs]i condi[țt]ii|toate drepturile rezervate"
+    r"|all rights reserved|this (?:site|website) uses cookies|we use cookies|abone[az][ăa]-te"
+    r"|distribuie pe|share on|adaug[ăa] [îi]n co[șs]|co[șs]ul meu|cite[șs]te mai mult|click aici"
+    r"|apas[ăa] aici|logheaz[ăa]-te|comentarii \(\d+\)|las[ăa] un comentariu)\b"
+    r"|^\W*(?:acas[ăa]|contact|despre noi|home|meniu|autentificare|[îi]nregistrare|newsletter|login"
+    r"|cookies?|logare|cont nou|co[șs]ul meu)\W*$",
+    re.IGNORECASE,
+)
+_WORD2_RE = re.compile(r"[^\W\d_]{2,}")
+_URL_RE = re.compile(r"(https?://|www\.)\S+|\b[\w.-]+@[\w-]+\.[\w.]+\b", re.IGNORECASE)
+
+
+def line_reject_reason(
+    line: str,
+    min_chars: int = 8,
+    max_nonletter: float = 0.5,
+    boilerplate_max_chars: int = 120,
+) -> str | None:
+    """Why a line should be dropped, or None to keep it. Blank lines are kept.
+
+    - "short": fewer than `min_chars` visible characters (Neurograf A.2 uses 8;
+      RoBaseLM drops fragments under 40, which also drops dialogue and headings).
+    - "nonletter": more than `max_nonletter` of visible characters are not
+      letters and the line has fewer than three words of two or more letters:
+      digit tables, symbol runs (RoBaseLM). Legal references such as
+      "Legea nr. 123/2020 din 12.03.2020" have the words and stay.
+    - "url": URLs or e-mail addresses make up most of the line.
+    - "boilerplate": a short line with a navigation, cookie or share phrase.
+    """
+    stripped = line.strip()
+    if not stripped:
+        return None
+    visible = [c for c in stripped if not c.isspace()]
+    if len(visible) < min_chars:
+        return "short"
+    letters = sum(c.isalpha() for c in visible)
+    if 1 - letters / len(visible) > max_nonletter and len(_WORD2_RE.findall(stripped)) < 3:
+        return "nonletter"
+    url_chars = sum(len(m.group()) for m in _URL_RE.finditer(stripped))
+    if url_chars > len(stripped) / 2:
+        return "url"
+    if len(stripped) <= boilerplate_max_chars and BOILERPLATE_RE.search(stripped):
+        return "boilerplate"
+    return None
+
+
+# --- URLs and domains ------------------------------------------------------
+_HOST_RE = re.compile(r"^[a-z0-9_-]+(\.[a-z0-9_-]+)+$")  # needs a dot; IP literals have none
+_TRACKING = re.compile(r"^(utm_\w+|fbclid|gclid|yclid|mc_cid|mc_eid|ref|ref_src|igshid|_ga)$", re.IGNORECASE)
+
+
+def canonical_url(url: str) -> str:
+    """Scheme-less, lower-case host without "www.", default port, fragment and
+    tracking parameters, and without a trailing slash; "" if there is no host.
+    Unicode hosts (știri.ro) are IDNA-encoded; IPv6 literals give "".
+
+    Two crawls of the same page then share one key, for URL-level
+    deduplication and per-domain caps (RoBaseLM).
+    """
+    from urllib.parse import parse_qsl, urlencode, urlsplit
+
+    url = url.strip()
+    if not url:
+        return ""
+    parts = urlsplit(url if "://" in url else "http://" + url)
+    host = (parts.hostname or "").lower().rstrip(".")
+    if not host.isascii():
+        try:
+            host = host.encode("idna").decode("ascii")
+        except UnicodeError:
+            return ""
+    if not _HOST_RE.match(host):
+        return ""
+    host = host.removeprefix("www.")
+    try:
+        port = parts.port
+    except ValueError:  # malformed port
+        port = None
+    netloc = host if port in (None, 80, 443) else f"{host}:{port}"
+    query = urlencode(sorted((k, v) for k, v in parse_qsl(parts.query, keep_blank_values=True) if not _TRACKING.match(k)))
+    path = parts.path.rstrip("/")
+    return netloc + path + (f"?{query}" if query else "")
+
+
+def url_domain(url: str) -> str:
+    """Host of `url` without "www." and port; "" if none. Subdomains stay apart."""
+    return canonical_url(url).split("/", 1)[0].split("?", 1)[0].split(":", 1)[0]
+
+
+# --- Decontamination -------------------------------------------------------
+def ngram_words(text: str) -> list[str]:
+    """Words for n-gram matching: runs of letters or digits, after normalisation and case folding."""
+    return re.findall(r"\w+", normalize(text).casefold())
+
+
+def word_ngrams(text: str, n: int) -> set[tuple[str, ...]]:
+    """Word n-grams of `text` (see ngram_words); empty if it has fewer than n words."""
+    words = ngram_words(text)
+    return {tuple(words[i : i + n]) for i in range(len(words) - n + 1)}
 
 
 # --- CNP (cod numeric personal) -------------------------------------------

@@ -9,9 +9,10 @@ assert _spec and _spec.loader
 costs = importlib.util.module_from_spec(_spec)
 _spec.loader.exec_module(costs)
 
-# Rounded H100-hours from the resource inventory's Cost estimates sheet (27 December 2026).
+# Rounded H100-hours from the resource inventory's Cost estimates sheet (27 December 2026);
+# 150M raised from 2 to 6 for its 12% MFU (Neurograf, Table 10).
 SHEET_HOURS = {
-    "150M": 2,
+    "150M": 6,
     "500M": 21,
     "1B": 84,
     "3B, minimum": 760,

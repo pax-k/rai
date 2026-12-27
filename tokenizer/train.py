@@ -7,7 +7,7 @@ rest from --other files (English, code and maths), so the vocabulary matches the
 model's data mix.
 
     uv run python tokenizer/train.py \
-        --ro "outputs/sample/filtered/**/*.parquet" \
+        --ro "outputs/sample/capped/**/*.parquet" \
         --other "corpora/en/*.parquet" \
         --vocab-size 64000 96000 128000 \
         --max-chars 2e9 --out artifacts/tokenizers

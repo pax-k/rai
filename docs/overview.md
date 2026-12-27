@@ -79,16 +79,19 @@ next: clean text, then a way to cut it into pieces, then training, then testing,
 people. The diagram is in [diagrams.md](diagrams.md).
 
 **1. Cleaning the data.** Raw web text is messy. A pipeline built with datatrove
-([ADR 0001](adr/0001-data-pipeline.md)) takes it through six steps:
+([ADR 0001](adr/0001-data-pipeline.md)) takes it through eight steps:
 
 1. Pull the text out of web pages (trafilatura) and PDFs (docling), checking that letters like ă, î, ș
    and ț survive.
 2. Keep only Romanian, using a language detector called GlotLID.
 3. Remove copies across all four sources, using a technique called MinHash.
-4. Filter out junk with the same rules FineWeb-2 uses.
+4. Drop debris lines (menus, cookie notices, digit tables, link lists), then filter out junk with the
+   same rules FineWeb-2 uses, tuned for Romanian.
 5. Score each document's quality with a small classifier, keeping a lightly filtered slice for variety.
-6. Remove personal data, above all CNPs (personal identification numbers) in court and administrative
+6. Remove any document that shares a 13-word passage with a test question, so test scores stay honest.
+7. Remove personal data, above all CNPs (personal identification numbers) in court and administrative
    text.
+8. Cap each website at 1% of the text, so a few large sites do not dominate.
 
 The result is a frozen mix of about 20B tokens, about 40% Romanian. The rest is English educational
 text, code and maths, which help a model reason ([configs/mix/prototype.yaml](../configs/mix/prototype.yaml),
@@ -98,11 +101,15 @@ text, code and maths, which help a model reason ([configs/mix/prototype.yaml](..
 cuts Romanian words into too many pieces, which makes training slower and the model weaker. We will
 build our own, using byte-level BPE, the method most modern models use ([ADR 0002](adr/0002-tokenizer.md)).
 We will test three vocabulary sizes: 64k, 96k and 128k, trained on a sample that is 45–50% Romanian,
-the rest English educational text, code and maths. It keeps upper and lower case and every diacritic.
+the rest English educational text, code and maths. In the smallest test model the vocabulary takes up
+most of the model, so the sizes are compared on models with the same core, and the winner is checked
+again on a larger model. The choice is made for the 1B to 8B models we aim for, not for the smallest
+one. We also plan to filter stray text in other languages and scripts out of the sample. It keeps upper and lower case and every diacritic.
 It also fixes an old problem: ş and ţ written with a cedilla are turned into the correct comma-below ș
 and ț. And it sets aside special tokens now, for chat, tool calls and reasoning, because a tokenizer is
-hard to change once a model is trained on it. It passes if it needs at least 20% fewer tokens than the
-baselines on curated Romanian text.
+hard to change once a model is trained on it. It passes if it needs at least 20% fewer tokens than each of
+three other tokenizers (those of Llama 3, Gemma 3 and EuroLLM-9B) on carefully edited Romanian:
+Wikipedia, legal text and books.
 
 **3. The model and its training.** The model is a standard design, the one used by Llama and most open
 models ([ADR 0005](adr/0005-architecture-and-size-ladder.md)). It has well-tested parts with names like
@@ -114,7 +121,10 @@ would use Megatron Core on NVIDIA GPUs, or TorchTitan on AMD GPUs.
 **4. Testing.** One shared test harness runs the Romanian tests ([ADR 0003](adr/0003-evaluation.md)):
 GRILE, RoMath and WWTBM-Ro for every model, and GMTW-Ro once a model is tuned to follow instructions. We
 also write fresh questions after the data is frozen, so we know the model has not seen them during
-training. Every model, ours and the baselines, is tested the same way.
+training. Every model, ours and the baselines, is tested the same way. Each comparison comes with a
+range showing how sure we are, and a model is scored only once its training has fully wound down,
+because scores taken midway jump around. The smallest models are too small to know many facts, so
+they are judged on how well they predict Romanian text and on a short grammar test instead.
 
 **5. Serving.** vLLM serves the model to applications. A GGUF version runs on an ordinary computer, for
 institutions that cannot send data to the cloud.
@@ -162,25 +172,30 @@ The first three phases are about people and resources. The prototype phase is wh
 The April gate turns its results into a decision.
 
 The prototype is built up in three sizes. Each one is small enough to be cheap, and each one settles a
-question before the next. A 150M model on 3B tokens takes about 2 H100-hours and decides the tokenizer
-and the data mix. A 500M model on 10B tokens takes about 21 and confirms the best settings. The 1B model
-on 20B tokens takes about 84 and is the one judged at the April gate. With repeats and testing, all the
-experiments come to about 315 to 510 H100-hours. These are estimates, based on a standard formula and on
-a GPU running at 40% of its peak speed; the exact figures are in
+question before the next. A 150M model on 3B tokens takes about 6 H100-hours and makes a first choice of
+tokenizer and data mix. A 500M model on 10B tokens takes about 21 and confirms those choices. The 1B model
+on 20B tokens takes about 84 and is the one judged at the April gate. Before repeats, all the
+experiments come to about 360 to 560 H100-hours; with repeats and testing, about 500 to 1,000. These are estimates, based on a standard formula and on
+a GPU running at 40% of its peak speed (12% for the 150M model, which is too small to keep a GPU busy);
+the exact figures are in
 [inventory/cost-estimates.csv](inventory/cost-estimates.csv), and the experiments in
 [plan/prototype-2027.md](plan/prototype-2027.md).
 
-**At the April gate**, the 1B model is compared with a Romanian model of the same size trained from
-scratch. We go on to a full-size model from scratch (A) only if all four conditions hold: the 1B model
-is within 3 points of that baseline; the tokenizer needs at least 20% fewer tokens than the baselines on
-curated Romanian; there are at least 30B tokens of quality Romanian text; and compute is allocated.
+**At the April gate**, the 1B model is compared with Neurograf, a family of Romanian models trained from
+scratch: its 560M and 1.5B models, tested in our harness and scaled to our model's size. We go on to a
+full-size model from scratch (A) only if all four conditions hold: we can say with 95% confidence that
+the 1B model is no more than 3 points behind that reference; the tokenizer needs at least 20% fewer
+tokens than each of the three other tokenizers on carefully edited Romanian; there are at least 30B tokens of quality Romanian text; and compute is allocated.
 Otherwise we adapt a larger open model (B), or do both side by side (C). Either way, the data, the tests
-and the tokenizer stay ours. The thresholds are set in [ADR 0006](adr/0006-prototype-mix-and-april-gate.md).
+and the tokenizer stay ours. The bar is high on purpose: Neurograf trained on 131B Romanian tokens, our 1B on about 8B. The
+thresholds are set in [ADR 0006](adr/0006-prototype-mix-and-april-gate.md).
 
 **After April**, if the gate says yes, the model grows in two steps. A 3B model comes around May–June
 2027, to check that the recipe still works as the model gets bigger. A model of about 8B comes in the
 second half of 2027, the size that useful work like legal question-answering needs. The 8B step goes
-ahead only if the smaller runs predict it will beat an 8B model adapted from an existing one. The limit
+ahead only if the smaller runs predict it will beat an 8B model adapted from an existing one. The
+prediction uses short wind-down runs branched from the smaller models, so it is based on finished
+models, not half-trained ones. The limit
 here is Romanian text more than GPUs: an 8B model trained properly would read the Romanian data several
 times over. The April gate asks for at least 30B quality Romanian tokens, which is enough for 3B; the 8B
 step needs about 40B to 100B. Roughly, 3B takes about 760 to 3,800 H100-hours and 8B about 5,400 to

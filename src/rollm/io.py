@@ -21,6 +21,43 @@ def expand(patterns: list[str]) -> list[str]:
     return files
 
 
+def _join(value) -> str:
+    if isinstance(value, (list, tuple)):
+        return " ".join(_join(v) for v in value)
+    if isinstance(value, dict):
+        return " ".join(_join(v) for v in value.values())
+    return "" if value is None else str(value)
+
+
+def iter_items(patterns: list[str], text_keys: list[str] | None = None) -> Iterator[str]:
+    """Yield one string per evaluation item, for decontamination.
+
+    With `text_keys` (e.g. question, choices, answer), each .jsonl record or
+    .parquet row gives those fields joined by spaces (lists are flattened);
+    without, this is iter_texts. A .txt file gives one item per blank-line block.
+    """
+    if not text_keys:
+        yield from iter_texts(patterns)
+        return
+    for path in expand(patterns):
+        if path.endswith(".parquet"):
+            import pyarrow.parquet as pq
+
+            for row in pq.read_table(path, columns=text_keys).to_pylist():
+                if t := " ".join(_join(row.get(k)) for k in text_keys).strip():
+                    yield t
+        elif path.endswith((".jsonl", ".jsonl.gz", ".json.gz")):
+            opener = gzip.open if path.endswith(".gz") else open
+            with opener(path, "rt", encoding="utf-8") as f:
+                for line in f:
+                    if line.strip():
+                        rec = json.loads(line)
+                        if t := " ".join(_join(rec.get(k)) for k in text_keys).strip():
+                            yield t
+        else:
+            yield from iter_texts([path])
+
+
 def iter_texts(patterns: list[str], text_key: str = "text") -> Iterator[str]:
     """Yield document texts from .parquet, .jsonl(.gz) or .txt files.
 

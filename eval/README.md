@@ -1,10 +1,12 @@
 # eval/
 
 lm-evaluation-harness with Romanian tasks added (GRILE, RoMath, WWTBM-Ro), bits per byte on
-held-out text, diacritic accuracy on generated text, and the fresh question set.
+held-out text, a 100-item grammar minimal-pair probe, diacritic accuracy on generated text, and the
+fresh question set.
 
 `eval/tokenizer/` holds the curated texts for `tokenizer/chars_per_token.py`
-(legal text and Wikipedia, never used for tokenizer training).
+(held-out Wikipedia, legal text and books, never used for tokenizer training). The April gate's tokenizer
+condition is measured on these; web text is reported separately and not gated (ADR 0006).
 
 ## Running
 
@@ -23,6 +25,19 @@ uv run --extra eval python eval/run.py --model HuggingFaceTB/SmolLM3-3B --suite 
 - HumanEval executes generated code: `run.py` passes `--confirm_run_unsafe_code` and sets `HF_ALLOW_CODE_EVAL=1`
   for that task only. Run it on a disposable machine, such as Colab.
 - Results go to `outputs/eval/<model>/<task>/`.
+
+## Comparing models
+
+Rules from ADR 0003:
+
+- Compare models with a paired bootstrap over items and report 95% intervals.
+- Score base models after the final learning-rate decay (end of run or a cooldown branch), never at a
+  mid-plateau checkpoint.
+- For multiple-choice tasks compared across tokenizers, divide the answer's summed log-likelihood by its
+  UTF-8 bytes (byte-normalised), not by its tokens.
+- Report WWTBM-Ro as Global, Romanian-context and per topic.
+- Judge 150M runs on bits per byte per domain (web, Wikipedia, legal) and the grammar probe, not on
+  knowledge benchmarks.
 
 On Colab: [notebooks/eval_baseline.ipynb](../notebooks/eval_baseline.ipynb) (GPU runtime; a T4 up to about 1.7B,
 an L4 for 3B, an A100 for 8B).

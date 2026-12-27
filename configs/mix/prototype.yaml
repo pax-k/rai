@@ -10,15 +10,15 @@ total_tokens: 20e9
 
 sources:
   ro_web:
-    description: Romanian web, our pipeline output (FineWeb-2, HPLT, CulturaX, FuLG), deduplicated across sources
-    path: outputs/full/filtered
+    description: Romanian web, our pipeline output (FineWeb-2, HPLT, CulturaX, FuLG), deduplicated across sources, filtered and capped per domain
+    path: outputs/full/capped
     licence: per source, see ADR 0001 and the licence register
     verified: false
     available_tokens: null    # fill in from experiment 1 (overlap.md)
 
   ro_institutional:
     description: Romanian legal and administrative text, extracted and CNP-masked
-    path: outputs/full/filtered   # selected by metadata.source == institutional
+    path: outputs/full/capped   # selected by metadata.source == institutional
     licence: public-sector reuse; check per publisher
     verified: false
     available_tokens: null

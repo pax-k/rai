@@ -37,8 +37,13 @@ uv run python tools/costs.py
 uv run pytest tests/test_costs.py
 ```
 
-- H100-hours = 6 × parameters × tokens / (0.40 × 989e12 FLOP/s) / 3600: training FLOP at 40% of an H100's
-  dense BF16 peak. Add 20–50% for restarts and evaluation.
+- H100-hours = 6 × parameters × tokens / (MFU × 989e12 FLOP/s) / 3600: training FLOP at a share (MFU) of
+  an H100's dense BF16 peak. MFU is 40% for every run except 150M, which is overhead-bound and set at 12%
+  (Neurograf measured 12.4% at 160M and 42–52% from 560M to 6B,
+  [Table 10](https://arxiv.org/abs/2610.13134)), so a 150M run is ~6 H100-hours. Add 20–50% for restarts
+  and evaluation. These count the body only (non-embedding parameters): the output layer, still computed with tied
+  embeddings, adds roughly 50–100% at 150M, 25–45% at 500M and 15–30% at 1B for 64k–128k vocabularies
+  (width = 128 × depth), so a 150M run is about 9–12 H100-hours with it.
 - Rounded hours: whole hours below 10, otherwise two significant figures, three when the leading digit is 1
   (so 12,639 → 12,600 and 33,704 → 34,000). Costs use the rounded hours.
 - Prices per H100-hour, checked on 23 December 2026: **$2.50** cheap (marketplace and reserved; lowest

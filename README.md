@@ -23,7 +23,7 @@ New here? Read [docs/overview.md](docs/overview.md) (the plain-English story), t
 | Training | nanotron for the prototype; Megatron Core or TorchTitan at scale; AdamW, warmup-stable-decay, µP, bf16 | [ADR 0004](docs/adr/0004-training-framework.md) |
 | Model | Dense Llama-style decoder (GQA, RoPE, RMSNorm, QK-norm, SwiGLU), 4k context; 150M → 500M → 1B at ~20 tokens per parameter | [ADR 0005](docs/adr/0005-architecture-and-size-ladder.md) |
 | Mix | 20B tokens, about 40% Romanian; the rest English educational text, code and maths | [ADR 0006](docs/adr/0006-prototype-mix-and-april-gate.md) |
-| Compute | ~315–510 H100-hours of planned prototype runs (~$2–4k with reruns); EuroHPC via UTCN for 3B and 8B | [cost-estimates.csv](docs/inventory/cost-estimates.csv) |
+| Compute | ~360–560 H100-hours of planned prototype runs (~$2–4k with reruns); EuroHPC via UTCN for 3B and 8B | [cost-estimates.csv](docs/inventory/cost-estimates.csv) |
 | Releases | One Hugging Face organisation; Apache 2.0 | [ADR 0007](docs/adr/0007-hugging-face-hub.md) |
 
 ## How the code fits together
@@ -35,10 +35,11 @@ flowchart LR
     SRC[("Romanian sources<br/>Hub datasets, local JSONL")]
     subgraph PIPE["data/pipeline.py (datatrove)"]
         direction TB
-        P["prepare, per source<br/>NFC, cedilla → comma-below, CNP masking,<br/>GlotLID, diacritic and Heaps signals"]
+        P["prepare, per source<br/>canonical URL, NFC, cedilla → comma-below,<br/>CNP masking, GlotLID, diacritic and lexical signals"]
         D["dedup<br/>MinHash across all sources"]
-        F["filter<br/>Gopher and FineWeb quality, PII"]
-        P --> D --> F
+        F["filter<br/>line filter, Gopher and FineWeb quality,<br/>decontamination, PII"]
+        C["cap<br/>at most 1% per domain"]
+        P --> D --> F --> C
     end
     O["overlap.md<br/>data/overlap.py"]
     TOK["tokenizer/train.py<br/>BPE 64k, 96k, 128k"]
@@ -48,8 +49,8 @@ flowchart LR
     EV["eval/run.py<br/>lm-evaluation-harness"]
     SRC --> P
     D --> O
-    F --> TOK --> CPT
-    F --> MIX
+    C --> TOK --> CPT
+    C --> MIX
     TOK --> TR
     MIX --> TR
     TR -->|"checkpoints"| EV
@@ -75,8 +76,10 @@ flowchart LR
     class G gate
 ```
 
-Direction A needs all four: the 1B is within 3 points of a same-size from-scratch baseline on the native
-Romanian suite; our tokenizer needs at least 20% fewer tokens than the baselines on curated Romanian; at
+Direction A needs all four: on the native Romanian suite, the lower bound of the 95% paired-bootstrap
+interval of our 1B minus the reference (Neurograf 560M and 1.5B, scored in our harness after the final
+decay and interpolated to our size) is above −3 points; our tokenizer needs at least 20% fewer tokens than
+each of Llama 3, Gemma 3 and EuroLLM-9B on the curated set (held-out Wikipedia, legal text and books); at
 least 30B Romanian tokens pass the quality bar; compute is allocated. The thresholds are owned by
 [ADR 0006](docs/adr/0006-prototype-mix-and-april-gate.md). More diagrams (sovereignty ladder, Gantt
 timeline, size ladder, consortium, capabilities by size) are in [docs/diagrams.md](docs/diagrams.md).
@@ -92,10 +95,10 @@ evaluation runner and plan the prototype needs.
 | Tokenizer | Training and comparison scripts work; special-token IDs pinned by tests | Choose the vocabulary size; add the curated texts in `eval/tokenizer/`; freeze |
 | Training mix | Shares and licences set in `configs/mix/prototype.yaml` | `available_tokens` from experiment 1; every licence still `verified: false` |
 | Training | Not started | nanotron configs, launch scripts and a run manifest under `train/` |
-| Evaluation | English suites run | All seven Romanian tasks are `todo` in `eval/suites.yaml` |
+| Evaluation | English suites run | All eight Romanian tasks are `todo` in `eval/suites.yaml` |
 | Cost model | `tools/costs.py` writes `cost-estimates.csv`, checked by tests | — |
 | Colab | Smoke-test and baseline-evaluation notebooks | — |
-| Tests | 37 passing (`uv run pytest`) | — |
+| Tests | 52 passing (`uv run pytest`) | — |
 | Licence | No licence file yet | Apache 2.0 is proposed |
 
 First numbers, from a local sample run (not April-gate results):
@@ -122,8 +125,9 @@ ro-llm/
 │   ├── sample.yaml           # small slice of the real sources
 │   └── mix/prototype.yaml    # 1B training mix, annealing stage, tokenizer sample
 ├── data/
-│   ├── pipeline.py           # prepare → dedup → filter → overlap, on datatrove
+│   ├── pipeline.py           # prepare → dedup → filter → cap → overlap, on datatrove
 │   ├── overlap.py            # cross-source overlap report (experiment 1)
+│   ├── lexical.py            # per-source Heaps fits and lexical-signal report
 │   ├── mix.py                # validate a mix, print token budgets per source
 │   └── fetch_other.py        # English, code and maths samples for the tokenizer
 ├── tokenizer/
@@ -171,7 +175,7 @@ uv run python data/pipeline.py configs/smoke.yaml
 ```
 
 ```bash
-uv run python tokenizer/train.py --ro "outputs/smoke/filtered/*.parquet" --vocab-size 2000 --min-frequency 1 --out outputs/smoke/tokenizers
+uv run python tokenizer/train.py --ro "outputs/smoke/capped/*.parquet" --vocab-size 2000 --min-frequency 1 --out outputs/smoke/tokenizers
 ```
 
 ```bash
@@ -197,7 +201,7 @@ Every stage writes Parquet under the config's `output_dir` and skips tasks alrea
 only with `--stages`:
 
 ```bash
-uv run python data/pipeline.py configs/sample.yaml --stages dedup filter overlap
+uv run python data/pipeline.py configs/sample.yaml --stages dedup filter cap overlap
 ```
 
 ### Tokenizer
@@ -220,11 +224,11 @@ Train the three candidates, then compare them with a baseline. Put curated evalu
 Wikipedia, never used for training) in `eval/tokenizer/`.
 
 ```bash
-uv run python tokenizer/train.py --ro "outputs/sample/filtered/*.parquet" --other "corpora/other/*/train.parquet" --vocab-size 64000 96000 128000 --out artifacts/tokenizers
+uv run python tokenizer/train.py --ro "outputs/sample/capped/*.parquet" --other "corpora/other/*/train.parquet" --vocab-size 64000 96000 128000 --out artifacts/tokenizers
 ```
 
 ```bash
-uv run python tokenizer/chars_per_token.py --texts "eval/tokenizer/**/*.txt" --tokenizer artifacts/tokenizers/bpe-64k artifacts/tokenizers/bpe-96k artifacts/tokenizers/bpe-128k meta-llama/Meta-Llama-3-8B
+uv run python tokenizer/chars_per_token.py --texts "eval/tokenizer/**/*.txt" --tokenizer artifacts/tokenizers/bpe-64k artifacts/tokenizers/bpe-96k artifacts/tokenizers/bpe-128k meta-llama/Meta-Llama-3-8B google/gemma-3-4b-pt utter-project/EuroLLM-9B
 ```
 
 `--ro-share` defaults to 0.475. Keep `--max-chars` (default 1e9) above the Romanian and fetched
@@ -267,7 +271,8 @@ uv run python tools/costs.py
 uv run pytest tests/test_costs.py
 ```
 
-H100-hours are 6 × parameters × tokens at 40% of an H100's peak, before 20–50% for restarts. The CSV is
+H100-hours are 6 × parameters × tokens at 40% of an H100's peak (12% for 150M runs, which are
+overhead-bound), before 20–50% for restarts. The CSV is
 the only place cost figures are set; the docs quote it.
 
 ### Scaling up
