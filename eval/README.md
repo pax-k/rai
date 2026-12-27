@@ -4,8 +4,9 @@ lm-evaluation-harness with Romanian tasks added (GRILE, RoMath, WWTBM-Ro), bits 
 held-out text, a 100-item grammar minimal-pair probe, diacritic accuracy on generated text, and the
 fresh question set.
 
-`eval/tokenizer/` holds the curated texts for `tokenizer/chars_per_token.py`
-(held-out Wikipedia, legal text and books, never used for tokenizer training). The April gate's tokenizer
+`eval/tokenizer/` holds the committed part of the tokenizer's held-out set for
+`tokenizer/chars_per_token.py`: Wikipedia and Wikisource books (CC BY-SA), built by `tokenizer/heldout.py`
+and never used for tokenizer training. Legal, web and English held-out text stays in `artifacts/heldout/`. The April gate's tokenizer
 condition is measured on these; web text is reported separately and not gated (ADR 0006).
 
 ## Running

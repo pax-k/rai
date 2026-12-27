@@ -132,7 +132,8 @@ rai/
 │   └── fetch_other.py        # English, code and maths samples for the tokenizer
 ├── tokenizer/
 │   ├── train.py              # train BPE candidates
-│   └── chars_per_token.py    # compare tokenizers: chars per token, round trip, diacritics
+│   ├── heldout.py            # build the held-out set for the gate
+│   └── chars_per_token.py    # gate report: chars per token per domain, vs baselines, with intervals
 ├── train/                    # nanotron configs and launch scripts (to write)
 ├── eval/
 │   ├── suites.yaml           # Romanian and English suites
@@ -220,19 +221,32 @@ Python from codeparrot-clean, and writes `corpora/other/<name>/` with `train.par
 `heldout.jsonl` and a `manifest.json` that records the dataset, licence, seed and sizes. To set sizes
 directly, pass `--chars code=3e7` and so on.
 
-Train the three candidates, then compare them with a baseline. Put curated evaluation text (legal text and
-Wikipedia, never used for training) in `eval/tokenizer/`.
+Build the held-out set first ([specs/001-tokenizer-candidates](specs/001-tokenizer-candidates/quickstart.md)):
+Wikipedia and Wikisource go to `eval/tokenizer/` (committed, CC BY-SA), legal, web and English text to
+`artifacts/heldout/`. None of it is used for training. The config lists the download commands.
 
 ```bash
-uv run python tokenizer/train.py --ro "outputs/sample/capped/*.parquet" --other "corpora/other/*/train.parquet" --vocab-size 64000 96000 128000 --out artifacts/tokenizers
+uv run python tokenizer/heldout.py configs/tokenizer/heldout.yaml
 ```
 
+Train the six candidates (three sizes, 47.5% and 70% Romanian), named `bpe-<size>k-ro<share>`, each with a
+`manifest.json`. The Romanian part passes a script, language-ID and stop-word filter, and held-out text is
+kept out of the sample.
+
 ```bash
-uv run python tokenizer/chars_per_token.py --texts "eval/tokenizer/**/*.txt" --tokenizer artifacts/tokenizers/bpe-64k artifacts/tokenizers/bpe-96k artifacts/tokenizers/bpe-128k meta-llama/Meta-Llama-3-8B google/gemma-3-4b-pt utter-project/EuroLLM-9B
+uv run python tokenizer/train.py --ro "outputs/sample/capped/*.parquet" --other "corpora/other/*/train.parquet" --vocab-size 64000 96000 128000 --ro-share 0.475 0.7 --heldout eval/tokenizer artifacts/heldout --out artifacts/tokenizers
+```
+
+Then the gate report against Llama 3, Gemma 3 and EuroLLM-9B (the default baselines; gated ones need
+`hf auth login`): at least 20% fewer tokens than each on the curated set (wiki, legal, books), with 95%
+paired-bootstrap intervals; web and English are reported, not gated.
+
+```bash
+uv run python tokenizer/chars_per_token.py --domain "wiki=eval/tokenizer/wiki.jsonl" "books=eval/tokenizer/books.jsonl" "legal=artifacts/heldout/legal.jsonl" "web=artifacts/heldout/web.jsonl" "en=artifacts/heldout/en.jsonl" --tokenizer artifacts/tokenizers/bpe-*-ro* --json reports/tokenizer/gate.json --markdown reports/tokenizer/gate.md
 ```
 
 `--ro-share` defaults to 0.475. Keep `--max-chars` (default 1e9) above the Romanian and fetched
-characters together, or the sample is cut short and the shares drift. Without `--other` the tokenizer
+characters together, or the sample is cut short: the script stops if the Romanian share is more than one point off. Without `--other` the tokenizer
 trains on Romanian only. The 128 special tokens (chat, tools, reasoning, code infilling, vision placeholders and
 a reserved block) have fixed IDs pinned by `tests/test_tokenizer.py`: changing them after the freeze breaks
 every checkpoint.

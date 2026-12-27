@@ -1,0 +1,4 @@
+{"id": "o0", "text": "The city council approved next year's budget, which includes more money for repairing schools and streets in the new neighbourhoods. The mayor said work would begin in spring and finish by the end of the year."}
+{"id": "o1", "text": "def tokenize(text: str) -> list[int]:\n    return [ord(c) for c in text if not c.isspace()]\n"}
+{"id": "o2", "text": "Researchers measured the compression of several tokenizers on held-out text and found that larger vocabularies help less than expected beyond a point."}
+{"id": "o3", "text": "for i in range(10):\n    print(i * i)\n"}

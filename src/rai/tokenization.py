@@ -81,3 +81,15 @@ def save_hf(tok: Tokenizer, out: Path) -> None:
     )
     hf.chat_template = CHAT_TEMPLATE_PATH.read_text()
     hf.save_pretrained(str(out))
+
+
+def encode_raw(tok: Tokenizer, text: str) -> list[int]:
+    """Token IDs for raw text, with literal special-token strings (a page containing `<think>`) encoded as
+    ordinary text, never as the special token. The flag is set for this call only: `tokenizer.json` does
+    not store it, and chat templates need special tokens matched."""
+    before = tok.encode_special_tokens
+    tok.encode_special_tokens = True
+    try:
+        return tok.encode(text, add_special_tokens=False).ids
+    finally:
+        tok.encode_special_tokens = before
