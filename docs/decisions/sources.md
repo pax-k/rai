@@ -15,7 +15,10 @@ The sources behind the decisions in [log.md](log.md) and the ADRs in [../adr](..
 - [GMTW-Ro benchmark](https://doi.org/10.3389/frai.2026.1831918), Frontiers in AI 2026
 - Dataset cards: [FineWeb-2](https://huggingface.co/datasets/HuggingFaceFW/fineweb-2),
   [CulturaX](https://huggingface.co/datasets/uonlp/CulturaX),
-  [FuLG](https://huggingface.co/datasets/faur-ai/fulg)
+  [FuLG](https://huggingface.co/datasets/faur-ai/fulg),
+  [Wikipedia](https://huggingface.co/datasets/wikimedia/wikipedia) (`20231101.ro`, CC BY-SA 4.0) and
+  [Wikisource](https://huggingface.co/datasets/wikimedia/wikisource) (`20231201.ro`, public-domain works,
+  CC BY-SA 4.0): the tokenizer's held-out wiki and books domains (specs/001-tokenizer-candidates)
 
 **Methods**
 

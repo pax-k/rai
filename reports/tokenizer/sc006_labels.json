@@ -1,0 +1,5259 @@
+{
+ "note": "SC-006 labels for the local sample (outputs/sample/filtered). Labelled by two independent AI agents per document (Claude subagents), not by people. Texts are not stored; ids refer to the sample's documents.",
+ "sets": {
+  "random200": [
+   {
+    "n": 0,
+    "id": "f634b1b86a5d9de5057349ffbf01aeaf",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 1,
+    "id": "5fbc5db7055cabc8451587ab61b3c262",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 2,
+    "id": "58d13664aff6a184ecae4b37027c8549",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 3,
+    "id": "<urn:uuid:dc8b24ae-b39c-49a6-abb8-f12fe26a486a>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 4,
+    "id": "<urn:uuid:df777a5e-79c7-47b8-b2f4-1e8bcd2087d4>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 5,
+    "id": "5bf5ed778613964dc58ed9926b049225",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 6,
+    "id": "<urn:uuid:4f5bc6ef-c252-4c54-8f5c-b6aade8956c2>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 7,
+    "id": "<urn:uuid:54e8f9ed-0019-4562-b0ad-27e16f2394b6>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 8,
+    "id": "<urn:uuid:a50dfc13-85ff-4348-97d2-2a8d0cdb0a90>",
+    "reason": "stop_words",
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 9,
+    "id": "<urn:uuid:c9423f54-6de0-4854-8445-b10ba0172f33>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 10,
+    "id": "ccc459e9afcc725b83fd0ebfb8059f32",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 11,
+    "id": "f59f0e2e39fdbd4752ad9ed3a0883039",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 12,
+    "id": "<urn:uuid:1175fdc7-a507-4a4c-b4f6-f3e627c10893>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 13,
+    "id": "b4c221fd1297ecc11a78c29740400e66",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 14,
+    "id": "f54fd8787271d596b3266d162a70fc81",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 15,
+    "id": "<urn:uuid:e90724aa-aac9-480c-9c32-194f80b736ce>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 16,
+    "id": "<urn:uuid:fe8ea881-102a-4b4c-96bc-1494662134ea>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 17,
+    "id": "24adecb2a95fba57089dc60b522dfc62",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 18,
+    "id": "<urn:uuid:0173370f-230b-4695-98eb-12c6ea14c9f5>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 19,
+    "id": "<urn:uuid:0855db82-5002-4448-b0a5-fc64e020f519>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 20,
+    "id": "<urn:uuid:19954ad0-267c-4502-a5a0-0a07c46a0b08>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 21,
+    "id": "6b7f18a46f3a6d71d36892dfa816a255",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 22,
+    "id": "<urn:uuid:a6ad33b4-6d71-424e-9cd8-b7a2a9fcb6c5>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 23,
+    "id": "2e384c6e83dae21ef49a0669d2feb8f7",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 24,
+    "id": "edc7c1310f1b0739ebd632ad1cba5f8c",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 25,
+    "id": "<urn:uuid:460bc9cb-62ce-43b8-b978-988c397cde57>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 26,
+    "id": "374cb3d84699e206f01011a1043ed713",
+    "reason": "stop_words",
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 27,
+    "id": "0e35e1e6de9c700055efbe235adcc098",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 28,
+    "id": "39d7e524019cab7ff17dbd770f4922f0",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 29,
+    "id": "<urn:uuid:ecea2c4c-8a90-4eb7-ac4b-50cc3d33b024>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 30,
+    "id": "<urn:uuid:d899763e-1a38-4850-b54a-13de1a1b35b4>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 31,
+    "id": "bf30bfaa8ddd0064202634975aad857c",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 32,
+    "id": "99140a4c0bd42573defbf8a15d21419d",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 33,
+    "id": "1b91a0de2fd73a4ba8e3cdfd3fa505c3",
+    "reason": "stop_words",
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 34,
+    "id": "62f9212e406ac22e4a38bcf8a64b6dfc",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 35,
+    "id": "66823a8c376e22958bfda18e46151db0",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 36,
+    "id": "<urn:uuid:f8028abe-425e-4e76-a201-db5551f49bfb>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 37,
+    "id": "079610da4879f468fe4ed407308d24bc",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 38,
+    "id": "d8bad0459b5c9e8981a9620a92f38a40",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 39,
+    "id": "e50f5197a5b73cd1f8a3e9b2e87bb004",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 40,
+    "id": "9e7e02e310c9e86a349ba8be146642e9",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 41,
+    "id": "<urn:uuid:229d421a-a9d6-4d6e-babb-a23e329d5bf6>",
+    "reason": "stop_words",
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 42,
+    "id": "c64eb897bcdae0fbc4090df95b06f707",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 43,
+    "id": "<urn:uuid:f1601bfb-4d04-40f5-9b8e-04d8130b0172>",
+    "reason": "stop_words",
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 44,
+    "id": "<urn:uuid:a5506782-243b-4d4b-81f2-4e7323ec23d3>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 45,
+    "id": "<urn:uuid:e16f0204-3041-4b08-a9fc-99bb9664ec5a>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 46,
+    "id": "<urn:uuid:4273f031-34c9-4660-95d9-d79bff87d3af>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 47,
+    "id": "5438e48aa65d06d8310650b17a634166",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 48,
+    "id": "<urn:uuid:8f82ff49-86d9-44a2-9656-acf452da5888>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 49,
+    "id": "54ba9b44a0b3191cca143f2811035759",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 50,
+    "id": "<urn:uuid:a97d9d4d-85bb-40a9-9b5e-6806a6e3331d>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 51,
+    "id": "<urn:uuid:6147fccf-3521-4161-90c0-83c8e0517d74>",
+    "reason": "non_latin",
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 52,
+    "id": "06a9a7fa2fab5bb44f2e4ea2e7402cf0",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 53,
+    "id": "<urn:uuid:bbe517c5-56ec-4698-97be-76c48009e346>",
+    "reason": "stop_words",
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 54,
+    "id": "983b3f3a508583824226885132126db8",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 55,
+    "id": "<urn:uuid:c4f3a6a5-57b1-4006-b989-a87f620bb222>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 56,
+    "id": "f75c5ac1f72435311f0bc2bd8b9a1b78",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 57,
+    "id": "a9747034cdcf681d3af3eff5f67e359a",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 58,
+    "id": "0d0abe6f60009e89e5c1cffe95681c03",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 59,
+    "id": "<urn:uuid:e4e7deed-3545-4f84-84a3-354ed556bb19>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 60,
+    "id": "<urn:uuid:9cffc828-755c-4c9b-ab12-0ca8269963eb>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 61,
+    "id": "<urn:uuid:679e9a2d-0b76-4af2-bccc-e4a42c9b5775>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 62,
+    "id": "fb700c9564dbacbc0cfcae782d111b71",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 63,
+    "id": "<urn:uuid:89ee45ea-6c84-4981-8f86-8452d2060dc4>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 64,
+    "id": "082d7f40ca3af26d43622be74499ed6f",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 65,
+    "id": "f2b19159f8910e343c5f1feb949e587b",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 66,
+    "id": "<urn:uuid:7e8bee73-ac24-46bd-83d2-462359e17bad>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 67,
+    "id": "<urn:uuid:df597c10-ba95-407f-8264-91c0be2fb7dc>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 68,
+    "id": "daecea19eb5575f009c6b05268687751",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 69,
+    "id": "<urn:uuid:cdd432b2-7f72-4dfc-8fd7-4f6598d6a2e0>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 70,
+    "id": "126c93dd1221cd0f4026368855bda36a",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 71,
+    "id": "3cb4758037c3a7a58b5b621678f4e315",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 72,
+    "id": "ec43c4d7d47056716bd535c4132ce4ba",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 73,
+    "id": "4cd4e8532c345bce4a44848f4f2a03d2",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 74,
+    "id": "ad50530ccd069663c56c64e539e5a955",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 75,
+    "id": "<urn:uuid:282ac380-72b7-4e79-bdc9-3f78262b9ce3>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 76,
+    "id": "<urn:uuid:ce68412b-8566-4faa-ab7b-cb74ba780552>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 77,
+    "id": "096545929f8dd93549d8571fc633b594",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 78,
+    "id": "<urn:uuid:49a1e4d8-ab17-40dd-b3cd-7daf0f1d375d>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 79,
+    "id": "<urn:uuid:7ae87085-7f88-4b70-9deb-548697549873>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 80,
+    "id": "6b462f3f05c4c7a2ec27c08d063f12ab",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 81,
+    "id": "<urn:uuid:a73d8574-7731-4c2d-b76c-931ae5d3106b>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 82,
+    "id": "<urn:uuid:10a83d1b-bc97-4755-b655-e8ddec7c4f8c>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 83,
+    "id": "<urn:uuid:1b5e4147-4466-4ae7-8eb9-9598343364d0>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 84,
+    "id": "8658fb123b900f0fe02bee2000e2b913",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 85,
+    "id": "<urn:uuid:e0e938cf-64dd-47b5-86ae-169f49bef05b>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 86,
+    "id": "<urn:uuid:ab20a579-f49e-48d8-a253-4fba15347081>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 87,
+    "id": "<urn:uuid:283e9663-2fd9-4c53-b3a9-3f50e65b03ca>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 88,
+    "id": "60d1535e9c7dfd7caf6f44b0e32a4eaf",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 89,
+    "id": "4084fb8553f9a962eda27ce8637d6438",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 90,
+    "id": "b3d345b942c560a3d6f0c5b6ea72779f",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 91,
+    "id": "<urn:uuid:e4ade874-c81a-4081-9a93-b1cb3723a166>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 92,
+    "id": "<urn:uuid:8e1fa8bb-caa2-47d6-9c58-32f6cb30e008>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 93,
+    "id": "9c4612be66ac7dd2e5b2f1e6e4f24831",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 94,
+    "id": "624f76c25abdaea0cde6b08b8151b070",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 95,
+    "id": "<urn:uuid:5e6d51e9-8836-4d67-be80-d0cca947b4b8>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 96,
+    "id": "<urn:uuid:948648a8-e2c7-48f2-892f-eda7771ca4a8>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 97,
+    "id": "596433d2e6aa98ec79c5b4ea8f57cc62",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 98,
+    "id": "<urn:uuid:94a5605e-c5fa-4a35-8460-2c70c2c24a80>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 99,
+    "id": "<urn:uuid:7a1d8845-c6ca-4ecb-a8cb-ba96ac4b8f8c>",
+    "reason": "stop_words",
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 100,
+    "id": "<urn:uuid:bb1f81fe-04cd-4220-95de-e3e0b18dd9b6>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 101,
+    "id": "<urn:uuid:e97cedb5-1233-47de-b1a3-70864a13add0>",
+    "reason": "stop_words",
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 102,
+    "id": "<urn:uuid:bc4992ff-17df-4ffb-9693-c785de36c2cc>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 103,
+    "id": "be61dc67d088d069894b9ae750ac8d55",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 104,
+    "id": "<urn:uuid:1a4ea909-6565-40ad-8826-2b120840b7b1>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 105,
+    "id": "9ce2f4fae56570d9ec6477a66ab436bd",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 106,
+    "id": "43d448761a2f49ed8fb5c350dcd78e3d",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 107,
+    "id": "83eec5688740511c6161a0d7ccfeb51d",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 108,
+    "id": "4b0772330e37ff93f148def7d3cf5c08",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 109,
+    "id": "18dbb1a9e930330537a614f1496621a0",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 110,
+    "id": "<urn:uuid:68ad3cfa-2784-499c-9ead-6bf3849cff69>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 111,
+    "id": "<urn:uuid:90018a50-186d-4c7b-af31-8a1eab07a7c8>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 112,
+    "id": "313f1f1773992980d8c64fe142abbeb6",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 113,
+    "id": "<urn:uuid:b5e78e43-476b-4759-a9af-6d6fdfeb3188>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 114,
+    "id": "<urn:uuid:288afa87-851d-4171-82c0-06d0b50d16dc>",
+    "reason": "stop_words",
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 115,
+    "id": "03c0cac41953f3a9066036a2e7570d67",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 116,
+    "id": "<urn:uuid:c00cccf2-e1c5-40d7-ac81-0c46134a5841>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 117,
+    "id": "243db6436d7b2458a722ba5dcfef4036",
+    "reason": "stop_words",
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "mixed",
+      "language": "mixed"
+     }
+    }
+   },
+   {
+    "n": 118,
+    "id": "331ad70497d7ba115a71cd3908852bbd",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 119,
+    "id": "c399c85d0f162b65fb9481af52a1a3de",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 120,
+    "id": "0345c3f7fa10ea81d9e9167f4dbb50b7",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 121,
+    "id": "<urn:uuid:a03b5d70-bdbd-4234-86a2-beaaf009af21>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 122,
+    "id": "<urn:uuid:bcf2c2a5-124c-4b01-ab94-4f5ca3aa32d7>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 123,
+    "id": "<urn:uuid:f1e8330a-e8b4-4aad-bd2a-d8152d1c40d8>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 124,
+    "id": "d4dfa95358b06ee5e03e7d0aba41be7b",
+    "reason": "stop_words",
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 125,
+    "id": "<urn:uuid:97ae4db4-8e87-4546-8ad8-f4c4087d38ea>",
+    "reason": "stop_words",
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 126,
+    "id": "<urn:uuid:af8f63c9-9390-4167-bf95-9abfe51df42f>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 127,
+    "id": "<urn:uuid:1125e375-333e-4e16-a90d-8f0b84037710>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 128,
+    "id": "6abca0697ec97986887c243dbfb1fe51",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 129,
+    "id": "<urn:uuid:f9d774aa-3fab-44c1-a0b2-d0eac0d94946>",
+    "reason": "stop_words",
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 130,
+    "id": "<urn:uuid:823b5ce3-2467-4cce-bf11-97de44517ee7>",
+    "reason": "stop_words",
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 131,
+    "id": "<urn:uuid:7c5b948b-d615-4f3c-b5a8-8090c5c63a1b>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 132,
+    "id": "<urn:uuid:f6ab0691-c5d5-4d9e-9564-1fa00ecac5aa>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 133,
+    "id": "0ecb518f941c89f13f39b23ffccfe524",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 134,
+    "id": "d4c164a2bd431bda5cd83ba4207e4628",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 135,
+    "id": "<urn:uuid:ec68ef15-6ecb-4c63-b409-6a8524a4be36>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 136,
+    "id": "<urn:uuid:20959739-b0fd-4cfb-9860-a104e8023070>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 137,
+    "id": "<urn:uuid:35e3bd9d-88fe-47d0-b181-4dcaf2e83dd4>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 138,
+    "id": "<urn:uuid:b20a8b76-66b3-4e87-9d87-ce047e5d6926>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 139,
+    "id": "50d8d3585678c3999f68fc9fa76d0a9f",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 140,
+    "id": "<urn:uuid:542bd02c-626e-4b4f-81c0-f61e69d234aa>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 141,
+    "id": "797998722c235dd3f2e5457140c9e493",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 142,
+    "id": "4342602b2b87a6c09dc0aa0878b67408",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 143,
+    "id": "a4503103dec17e48af5e6f17609a91d6",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 144,
+    "id": "<urn:uuid:beb33860-d231-438d-8d51-1e56ef402c6e>",
+    "reason": "stop_words",
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 145,
+    "id": "<urn:uuid:9e3a7ccf-72c1-4c12-82f7-711fd20643cb>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 146,
+    "id": "ce549bb7f78c77e96bba60496689810b",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 147,
+    "id": "b0e6e7272eb9e2f3f636f789b0cf7606",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 148,
+    "id": "<urn:uuid:0053aebd-a4bb-48c4-813f-8efe6eea5df1>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 149,
+    "id": "b8a4cb5dab0ca0aa3df3dcdd9688e524",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 150,
+    "id": "<urn:uuid:4ef83b58-136a-4b85-b2af-6afb41174f27>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 151,
+    "id": "5032082c4b7cb13d29e214628d777538",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 152,
+    "id": "<urn:uuid:80e5c32c-39ab-412a-9580-51babb4891d1>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 153,
+    "id": "<urn:uuid:a071d76b-6ed1-41a0-ae47-d6d0a039331f>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 154,
+    "id": "<urn:uuid:c0352135-bf05-4d44-a395-c4c97bb269d1>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 155,
+    "id": "5a3f297e44e23e91b67d309d61181d70",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 156,
+    "id": "d18c666a7a514697d08da9fc05a2e6d5",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 157,
+    "id": "<urn:uuid:9e0f6fed-9744-4fcb-8b92-74fd4b9be2c4>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 158,
+    "id": "<urn:uuid:c53e9a0b-28f7-4098-a81a-c11d27108ea7>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 159,
+    "id": "<urn:uuid:d45fd07b-467c-4b79-9ad2-2bd97eadfe88>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 160,
+    "id": "f6e8456c8a6e1779301c1224ece1ac95",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 161,
+    "id": "df45fa5f116b16d2ffaaf200986f32e0",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 162,
+    "id": "<urn:uuid:9555cf4f-6ce2-48db-b46e-184de6c59fde>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 163,
+    "id": "<urn:uuid:e98ca6d1-1ffd-43c4-9061-774d4c9e3034>",
+    "reason": "stop_words",
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 164,
+    "id": "<urn:uuid:6cb3cb21-0a7e-4f8e-81f4-513fa0187b41>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 165,
+    "id": "068f252453faa95afaea09a1f07e5d5e",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 166,
+    "id": "23d3e18f84ccffe8379308f7050053cd",
+    "reason": "stop_words",
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 167,
+    "id": "<urn:uuid:cab4eacb-cf4b-42ab-b9e4-bee2979c28ab>",
+    "reason": "stop_words",
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 168,
+    "id": "<urn:uuid:1956b44d-2800-46f8-acf9-e199eabc6ca3>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 169,
+    "id": "<urn:uuid:42d5eeab-61f7-4f90-9c68-64732782e0f5>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 170,
+    "id": "e0a2da1f987493d8808b5dc05ec336bb",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 171,
+    "id": "<urn:uuid:ac5385e5-fd53-4424-b3e3-d96abd6a13b1>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 172,
+    "id": "<urn:uuid:7c120864-0000-4b43-ab96-7e7fdfef8aae>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 173,
+    "id": "0f24c869de656c57628fb7c1050abd4c",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 174,
+    "id": "05f4fe648daf1b165470646e48721446",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 175,
+    "id": "<urn:uuid:0eb19987-f33f-49e6-b3d4-acf97c9e7e48>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 176,
+    "id": "<urn:uuid:5d1abfba-18ce-4e5d-910c-c918a77451e7>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 177,
+    "id": "<urn:uuid:ba5e0bfd-741e-48bf-a0e0-7e784baac99b>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 178,
+    "id": "<urn:uuid:e2e3cef3-23b3-4eb2-aad1-15e612aa863d>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 179,
+    "id": "<urn:uuid:967e64bd-e3aa-4c77-b410-f5586b24b748>",
+    "reason": "stop_words",
+    "labels": {
+     "A": {
+      "label": "not_romanian",
+      "language": "en"
+     },
+     "B": {
+      "label": "not_romanian",
+      "language": "en"
+     }
+    }
+   },
+   {
+    "n": 180,
+    "id": "<urn:uuid:15bc0fa9-1946-41cd-aabb-a65ada29ef62>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 181,
+    "id": "f18c9ebd7c07a5a242597bc0b21a6cf8",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 182,
+    "id": "<urn:uuid:b2b2af19-8b4d-48ba-800c-90dcad956090>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 183,
+    "id": "<urn:uuid:629638af-7c71-48f1-a22f-80565f45aa35>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 184,
+    "id": "59a69ed82b970d83cdf70f1c6f936528",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 185,
+    "id": "<urn:uuid:a9172e18-717f-4d03-8a1e-35a0d4ceb5b5>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 186,
+    "id": "35c8eff5cec107f4c0dbd1b59ae028d2",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 187,
+    "id": "<urn:uuid:3da27cce-5a3d-4b0a-9c28-f3c5ebf9e4a8>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 188,
+    "id": "<urn:uuid:a445c1f8-7741-45a8-8208-1294bc6ebbef>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 189,
+    "id": "d0500639cc69ddb3a03ff484b535192f",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 190,
+    "id": "<urn:uuid:9a4c4718-1541-4ff9-b189-b66d8a74f431>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 191,
+    "id": "39509deffefaf78b52311b4930b9f2b0",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 192,
+    "id": "<urn:uuid:08941d13-35d9-491b-abde-bbbb6ff4f5ad>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 193,
+    "id": "<urn:uuid:291a1909-7424-4d23-be8c-0bc474ff205a>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 194,
+    "id": "<urn:uuid:fe4561ad-8bde-4a3e-9e0d-927e5a6a20ee>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 195,
+    "id": "487626afd79642088abf85711e250dc2",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 196,
+    "id": "<urn:uuid:504cb365-a181-45d0-ab80-425db47aa06d>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 197,
+    "id": "<urn:uuid:18b1515b-eed9-4a21-8552-6121c45be630>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 198,
+    "id": "<urn:uuid:28b21f09-c9de-4b3b-ab2d-727abb10f04d>",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 199,
+    "id": "0c7ff0660b5de2c0949a4d261efebd05",
+    "reason": null,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   }
+  ],
+  "low_share150": [
+   {
+    "n": 0,
+    "id": "<urn:uuid:b93e00f8-1e7c-4770-bc72-2257664d5b44>",
+    "share": 0.0099,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 1,
+    "id": "<urn:uuid:47add40d-bbc0-4c5d-acb8-55c1cfa9aaa4>",
+    "share": 0.0068,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 2,
+    "id": "<urn:uuid:6530e30f-8a89-42fd-bd5f-992fa6b61956>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 3,
+    "id": "<urn:uuid:d3259f26-c3ee-4f96-bd02-5d84caf251b8>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 4,
+    "id": "<urn:uuid:66da0b7e-a2b3-4c83-8448-1a4ae66e2052>",
+    "share": 0.0098,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 5,
+    "id": "<urn:uuid:3a1e1a88-2c19-4b18-a24b-2450e9f41308>",
+    "share": 0.0056,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 6,
+    "id": "<urn:uuid:dbfa9947-08fe-43cd-9c14-d51d93424ee0>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 7,
+    "id": "<urn:uuid:75d3451d-25eb-4573-a687-111c51d9ecff>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 8,
+    "id": "<urn:uuid:51be5f3e-b355-49fa-8339-7db2e69198e4>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 9,
+    "id": "<urn:uuid:162067b6-0118-4f96-b47a-edecdf7bfd45>",
+    "share": 0.0068,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 10,
+    "id": "<urn:uuid:b24e3be0-e8ee-43bb-ab0c-4246dd7ae1e9>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 11,
+    "id": "<urn:uuid:16361071-cae0-4ddb-a09c-69bb2b7e0752>",
+    "share": 0.0094,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 12,
+    "id": "<urn:uuid:efbb437d-f0e3-4842-ade5-21568fe2a3e5>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 13,
+    "id": "<urn:uuid:eae46781-906e-449c-81ab-f6416dffb66b>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 14,
+    "id": "<urn:uuid:0a980676-fbf7-426b-90c2-63d911df5bbc>",
+    "share": 0.0092,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 15,
+    "id": "<urn:uuid:dd414e3a-2e64-4d00-85d2-3a0b461dd949>",
+    "share": 0.0058,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 16,
+    "id": "<urn:uuid:93f37884-b082-464a-8b1c-cec51a435a05>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 17,
+    "id": "<urn:uuid:b684f5dd-8b96-4bac-aac1-f966cf27441a>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 18,
+    "id": "<urn:uuid:ebc8ccf2-cc72-4df9-a5ad-53f06db76518>",
+    "share": 0.0081,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 19,
+    "id": "<urn:uuid:d5ca7b0c-17fc-452d-96c2-b62273bb8711>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 20,
+    "id": "<urn:uuid:2ca22f5d-f74e-4a39-aa76-00eda07fecce>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 21,
+    "id": "<urn:uuid:e744603f-b952-403f-81d9-7048c926e34c>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 22,
+    "id": "<urn:uuid:dbd86040-cf67-4ac1-8480-d3ef6c552eae>",
+    "share": 0.0081,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 23,
+    "id": "<urn:uuid:ac8c9d75-4e1b-450f-a585-8a517e58531d>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 24,
+    "id": "<urn:uuid:94c64ec5-c0a3-4efb-8eb2-17a7ea702c40>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 25,
+    "id": "<urn:uuid:2190e346-0f94-4303-b659-ee22c6fb39d1>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 26,
+    "id": "<urn:uuid:665db4c4-6a2e-4626-96c6-cb119fd91e08>",
+    "share": 0.0096,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 27,
+    "id": "<urn:uuid:d0308a5c-54ef-4afc-a328-b3b2a235973d>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 28,
+    "id": "<urn:uuid:354945d3-d655-4810-8838-16f1ecdf2783>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 29,
+    "id": "<urn:uuid:fa47e4ad-3876-460a-9a60-25c61aa5ad12>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 30,
+    "id": "<urn:uuid:017ad2bf-bd6b-48b5-83db-6461842d5cdd>",
+    "share": 0.0091,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 31,
+    "id": "<urn:uuid:f5c387d0-c959-4066-b2a4-1ee967542331>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 32,
+    "id": "<urn:uuid:64ddb0db-ae67-497d-b4c3-f0d13ba9fb26>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 33,
+    "id": "<urn:uuid:4955a9a9-2cfb-4b15-8ed6-d072e49e490e>",
+    "share": 0.0059,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 34,
+    "id": "<urn:uuid:b373d401-c443-4617-9439-196cf517686e>",
+    "share": 0.0086,
+    "labels": {
+     "A": {
+      "label": "not_romanian",
+      "language": "en"
+     },
+     "B": {
+      "label": "not_romanian",
+      "language": "en"
+     }
+    }
+   },
+   {
+    "n": 35,
+    "id": "<urn:uuid:90c36a4e-7ff5-4ba3-953f-2963bcd52e4e>",
+    "share": 0.0022,
+    "labels": {
+     "A": {
+      "label": "not_romanian",
+      "language": "rmy-boyash"
+     },
+     "B": {
+      "label": "not_romanian",
+      "language": "Boyash (Ludar Romanian dialect)"
+     }
+    }
+   },
+   {
+    "n": 36,
+    "id": "<urn:uuid:e2d558cc-e858-4943-849c-440c33f6bdd6>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 37,
+    "id": "<urn:uuid:6483182c-5104-4ec6-9c80-fbd4b1538d64>",
+    "share": 0.0072,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 38,
+    "id": "<urn:uuid:27ebdc91-01d2-45e6-bd25-82463c299ab5>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 39,
+    "id": "<urn:uuid:250e142a-9953-42c9-b8c7-bed5043632df>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 40,
+    "id": "<urn:uuid:295d39d2-c418-428a-a5ab-e3d91f30af50>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 41,
+    "id": "<urn:uuid:069c162b-88cb-4b51-a31e-48bf82c5e879>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 42,
+    "id": "<urn:uuid:3299413f-aaa4-45b3-a750-86349f8bde20>",
+    "share": 0.0096,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 43,
+    "id": "<urn:uuid:913ed44d-31ff-442b-a53a-27773e014a5e>",
+    "share": 0.0093,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 44,
+    "id": "<urn:uuid:e35174b1-39d9-4d3d-9c9f-a24fdbcccd67>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 45,
+    "id": "<urn:uuid:967e64bd-e3aa-4c77-b410-f5586b24b748>",
+    "share": 0.0084,
+    "labels": {
+     "A": {
+      "label": "not_romanian",
+      "language": "en"
+     },
+     "B": {
+      "label": "not_romanian",
+      "language": "en"
+     }
+    }
+   },
+   {
+    "n": 46,
+    "id": "<urn:uuid:063027cc-9903-4c23-a010-6e4172f0faf4>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 47,
+    "id": "<urn:uuid:cc844d60-9295-4b6e-8b89-9320763a8f12>",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 48,
+    "id": "3f74264599cd1e64a9e0cafea695d1d3",
+    "share": 0.0083,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 49,
+    "id": "e1e1fc9aee6ce2289a3fe3f087ce616f",
+    "share": 0.0076,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 50,
+    "id": "1c857f3d9c51cb8c23f6b42714a59a1b",
+    "share": 0.008,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 51,
+    "id": "1570e99884be8b08cd19deb66affad5f",
+    "share": 0.0044,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 52,
+    "id": "f85857522db226f6672601e1e1862157",
+    "share": 0.0095,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 53,
+    "id": "18346dff4463dbed4a978a14fbcc01e3",
+    "share": 0.0078,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 54,
+    "id": "79af4964bcd60224dd1a9465af8e33f1",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 55,
+    "id": "09e12e6816afc8c0296ac11cf0857ee2",
+    "share": 0.0087,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 56,
+    "id": "1645acf4ddb522da4d02b3489814e7ee",
+    "share": 0.0088,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 57,
+    "id": "9977ed3121dc6388590197fd2515b01f",
+    "share": 0.0096,
+    "labels": {
+     "A": {
+      "label": "mixed",
+      "language": "mixed"
+     },
+     "B": {
+      "label": "mixed",
+      "language": "mixed"
+     }
+    }
+   },
+   {
+    "n": 58,
+    "id": "bdc7d9a63ec9d042f5cb3676d31e8116",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 59,
+    "id": "a298568e94f9434f0d64466023579eed",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 60,
+    "id": "811b49ff99e76e6d9c2fbcc03ff98123",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 61,
+    "id": "765647237dcb9b93b73d86f2e2e19b17",
+    "share": 0.0088,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 62,
+    "id": "effb31d3d99136cd78496f738861d8d3",
+    "share": 0.0088,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 63,
+    "id": "5124e7b9d5a9705bb8eb294611b53897",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 64,
+    "id": "90928337ee8d85351a123699d2aa72bc",
+    "share": 0.0092,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 65,
+    "id": "3c7b295852a50ed6862d4d112a74e8ac",
+    "share": 0.0096,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 66,
+    "id": "5201b9e4afa3e31d976e659ebfa9b259",
+    "share": 0.0,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 67,
+    "id": "3c83d202421eaa236d727906a109994d",
+    "share": 0.0081,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 68,
+    "id": "5bca7ce138abab659d7ee61d4d67302c",
+    "share": 0.008,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 69,
+    "id": "<urn:uuid:8052dfa6-4ab2-42fc-9f55-1563fe7adfb2>",
+    "share": 0.0169,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 70,
+    "id": "<urn:uuid:e096a7bf-3d75-4814-8a99-550b82f0e341>",
+    "share": 0.0192,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 71,
+    "id": "<urn:uuid:caf8351f-6991-427f-aae6-19bc236230bb>",
+    "share": 0.0144,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 72,
+    "id": "e124924ef58c568b9381346e4d358986",
+    "share": 0.0106,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 73,
+    "id": "<urn:uuid:2420dc19-2a78-46bd-8cd1-fc8896200a88>",
+    "share": 0.0169,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 74,
+    "id": "<urn:uuid:8ebeb037-0f6c-4fa6-be48-05eb53307927>",
+    "share": 0.0162,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 75,
+    "id": "<urn:uuid:ab1191ac-6878-45f9-8ce9-808cf2e8e265>",
+    "share": 0.0164,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 76,
+    "id": "<urn:uuid:057289ad-cfb2-4d86-ad64-c277e2a1d44e>",
+    "share": 0.0116,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 77,
+    "id": "<urn:uuid:d0db1fb2-5c2c-4ff5-9837-53b446ca5cfe>",
+    "share": 0.011,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 78,
+    "id": "<urn:uuid:9b43756e-19f7-44a8-8b9d-3ca985f1d5a6>",
+    "share": 0.0164,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 79,
+    "id": "<urn:uuid:e96f2773-c109-43fb-8ba9-2fe7c13eab85>",
+    "share": 0.0196,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 80,
+    "id": "<urn:uuid:0810f9ad-66f7-4e81-a501-29f00fe7ba34>",
+    "share": 0.0113,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 81,
+    "id": "<urn:uuid:60547a5e-2ffa-4bf3-a6bb-cebac4703f1b>",
+    "share": 0.0196,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 82,
+    "id": "<urn:uuid:9be7261b-9bcb-4cc5-9988-464aabd4cb89>",
+    "share": 0.0154,
+    "labels": {
+     "A": {
+      "label": "mixed",
+      "language": "mixed"
+     },
+     "B": {
+      "label": "mixed",
+      "language": "mixed"
+     }
+    }
+   },
+   {
+    "n": 83,
+    "id": "<urn:uuid:5bb5b336-1618-4ce9-9764-3eba8930c253>",
+    "share": 0.019,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 84,
+    "id": "<urn:uuid:547044de-35d9-4ab1-a4a4-5df4824c3402>",
+    "share": 0.0194,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 85,
+    "id": "<urn:uuid:e4e4a5b8-184a-4954-a1bd-b5934bf5dd60>",
+    "share": 0.0149,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 86,
+    "id": "<urn:uuid:ee755760-3614-4a59-9d1a-6d21df07a007>",
+    "share": 0.0132,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 87,
+    "id": "<urn:uuid:d857ce21-b7a6-4d78-8e31-184dbf55d5fe>",
+    "share": 0.012,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 88,
+    "id": "<urn:uuid:a2646378-aae6-4aa0-b9a0-3a9d84f984a8>",
+    "share": 0.012,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 89,
+    "id": "<urn:uuid:01cd1941-731e-435f-b35a-793ac4b1f652>",
+    "share": 0.0152,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 90,
+    "id": "<urn:uuid:00826109-a126-42a3-a37c-2787da3c2d7f>",
+    "share": 0.0128,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 91,
+    "id": "<urn:uuid:2a183c3f-e206-4f7f-b4a3-aca024a752ac>",
+    "share": 0.0163,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 92,
+    "id": "<urn:uuid:0daa679c-6af6-4643-86f0-3f7b0d8b5f80>",
+    "share": 0.0169,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 93,
+    "id": "<urn:uuid:488d0768-08fd-4903-b226-aa9e021ca31f>",
+    "share": 0.0141,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 94,
+    "id": "<urn:uuid:e76dbb04-563f-4854-a8c6-c3b7c7a9ac3f>",
+    "share": 0.0164,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 95,
+    "id": "<urn:uuid:27d0ccff-1c00-4b04-9754-2bc135fb306c>",
+    "share": 0.0189,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 96,
+    "id": "<urn:uuid:d89523bc-e27f-4041-b0ac-3c7a733fdadf>",
+    "share": 0.0192,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 97,
+    "id": "dacd71d539de9ec1ba188964a2d22f72",
+    "share": 0.0131,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 98,
+    "id": "652a9cc853bd7c3d86f5ca5b5b9f63fb",
+    "share": 0.011,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 99,
+    "id": "<urn:uuid:f361fc99-c5d1-414f-9c49-aa27fc4d1fd5>",
+    "share": 0.0168,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 100,
+    "id": "d95d2be22731fcdb6b8b85d31c3e4b6e",
+    "share": 0.0115,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 101,
+    "id": "a653b09f2fc34bcf5d1c8e86ddab11fc",
+    "share": 0.0199,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 102,
+    "id": "f2a7bac0378af5af02e084c84f180aa5",
+    "share": 0.0125,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 103,
+    "id": "<urn:uuid:8ff31c3e-e4e4-4ad5-bb94-084ab9f07cf1>",
+    "share": 0.0192,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 104,
+    "id": "<urn:uuid:e75fc4ab-426f-4786-8d99-fce2bbc52acb>",
+    "share": 0.0185,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 105,
+    "id": "<urn:uuid:6c277da0-3b83-4614-8a21-6cfe88dc557b>",
+    "share": 0.0154,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 106,
+    "id": "<urn:uuid:bb68fa2f-7be6-43ee-8ec8-6389886f027e>",
+    "share": 0.0196,
+    "labels": {
+     "A": {
+      "label": "mixed",
+      "language": "mixed"
+     },
+     "B": {
+      "label": "mixed",
+      "language": "mixed"
+     }
+    }
+   },
+   {
+    "n": 107,
+    "id": "<urn:uuid:eb7e23fb-64f8-4740-929f-ea6890165acf>",
+    "share": 0.016,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 108,
+    "id": "1673a89d9cfe21eb9d55ccffa4b13b45",
+    "share": 0.0196,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 109,
+    "id": "<urn:uuid:64e5c27d-8ddb-48ee-b67a-edb48fb673ca>",
+    "share": 0.0146,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 110,
+    "id": "<urn:uuid:82204655-7ddb-45da-81c3-1550648ec273>",
+    "share": 0.018,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 111,
+    "id": "<urn:uuid:fab2af61-4ac6-4f1b-9216-abadabce5c89>",
+    "share": 0.0149,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 112,
+    "id": "<urn:uuid:e8507df5-7041-416e-9e0a-3a83fc205cde>",
+    "share": 0.0141,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 113,
+    "id": "<urn:uuid:b7428e21-2077-4d2c-bfe7-8d33680e51bd>",
+    "share": 0.0109,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 114,
+    "id": "<urn:uuid:0972f6e4-9eaf-4451-8651-770526c26c8a>",
+    "share": 0.0198,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 115,
+    "id": "<urn:uuid:3ac23356-6dcc-4a52-b609-f5d54cedf4ab>",
+    "share": 0.0141,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 116,
+    "id": "<urn:uuid:911eaa10-0b12-4eeb-8476-1e9e5323188f>",
+    "share": 0.0189,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 117,
+    "id": "<urn:uuid:efeac63b-2277-49ae-8cfa-a92d3d135614>",
+    "share": 0.0149,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 118,
+    "id": "<urn:uuid:a5610e60-81fd-4078-8bf9-a74d9ae027e6>",
+    "share": 0.0172,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 119,
+    "id": "<urn:uuid:a2b94231-47f6-49ed-b30f-d3c1afc0742f>",
+    "share": 0.011,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 120,
+    "id": "<urn:uuid:75ca2114-896e-400b-87a3-dbc2716fb4b9>",
+    "share": 0.0126,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 121,
+    "id": "ab97b73e68eaa5826aec99fcb8e8abc4",
+    "share": 0.0196,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 122,
+    "id": "<urn:uuid:b3f69794-6c8e-42e9-b16d-da3a3fcf1486>",
+    "share": 0.0196,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 123,
+    "id": "<urn:uuid:2a825676-fee3-4564-89ae-ea73738baa61>",
+    "share": 0.0156,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 124,
+    "id": "631d4641f870f1983db96b53bbe5f89f",
+    "share": 0.0199,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 125,
+    "id": "da179b6bdccb3ee8c7f8a8570d1fc275",
+    "share": 0.016,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 126,
+    "id": "<urn:uuid:a7cedfbd-3f83-4983-85e1-b9524a78de72>",
+    "share": 0.011,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 127,
+    "id": "<urn:uuid:3a721950-f871-4130-a427-a99f13c1a3fa>",
+    "share": 0.01,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 128,
+    "id": "<urn:uuid:c2203a5f-5406-4ced-9f50-46a3ca41c781>",
+    "share": 0.0169,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 129,
+    "id": "<urn:uuid:bf0527be-38c2-4def-b590-335ebbd18ec5>",
+    "share": 0.0121,
+    "labels": {
+     "A": {
+      "label": "mixed",
+      "language": "mixed"
+     },
+     "B": {
+      "label": "mixed",
+      "language": "mixed"
+     }
+    }
+   },
+   {
+    "n": 130,
+    "id": "<urn:uuid:90ae224c-e918-4eeb-8aec-909952a0e2ec>",
+    "share": 0.0179,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 131,
+    "id": "<urn:uuid:c70c16f9-5db9-4ca9-a520-0d042098e98d>",
+    "share": 0.0179,
+    "labels": {
+     "A": {
+      "label": "mixed",
+      "language": "mixed"
+     },
+     "B": {
+      "label": "mixed",
+      "language": "mixed"
+     }
+    }
+   },
+   {
+    "n": 132,
+    "id": "<urn:uuid:6f8998ee-5d84-442a-be73-e44c3d41a886>",
+    "share": 0.0145,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 133,
+    "id": "<urn:uuid:0093a776-770d-417d-a8ee-ecbd9af6e899>",
+    "share": 0.0168,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 134,
+    "id": "<urn:uuid:0fc28ab1-b98c-4f28-8d00-1a31fbab8fab>",
+    "share": 0.0106,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 135,
+    "id": "<urn:uuid:cfcfeaec-17c8-44f4-8a7c-886be39fc26f>",
+    "share": 0.0172,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 136,
+    "id": "<urn:uuid:826fa221-2117-406e-b240-e3dceca0ed16>",
+    "share": 0.0147,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 137,
+    "id": "<urn:uuid:09d0fe50-7eda-4852-83f7-f039bcbff031>",
+    "share": 0.0179,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 138,
+    "id": "<urn:uuid:85d5cdc4-a360-47dc-8e32-f5dc3a6e1976>",
+    "share": 0.0119,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 139,
+    "id": "73fc59a2a8dbcc89f3e727df7f46256d",
+    "share": 0.0139,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 140,
+    "id": "<urn:uuid:f73900c6-dcb7-48a4-b672-520873d94d16>",
+    "share": 0.0145,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 141,
+    "id": "<urn:uuid:bf26e614-f17c-4004-bd3c-d1fbccdac467>",
+    "share": 0.0172,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 142,
+    "id": "<urn:uuid:fbfb182f-7d94-4839-8d9d-dc732afaccbe>",
+    "share": 0.0149,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 143,
+    "id": "<urn:uuid:b6a1d97e-91bd-4472-918b-77695988122c>",
+    "share": 0.0187,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 144,
+    "id": "f7a879e96661c9e8ceacdb1f38b04a55",
+    "share": 0.0188,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 145,
+    "id": "<urn:uuid:936b4487-66dd-458e-839d-7f5d38d16782>",
+    "share": 0.0145,
+    "labels": {
+     "A": {
+      "label": "mixed",
+      "language": "mixed"
+     },
+     "B": {
+      "label": "mixed",
+      "language": "mixed"
+     }
+    }
+   },
+   {
+    "n": 146,
+    "id": "<urn:uuid:564c704c-e5d4-4844-86eb-9efef23d1089>",
+    "share": 0.0153,
+    "labels": {
+     "A": {
+      "label": "mixed",
+      "language": "mixed"
+     },
+     "B": {
+      "label": "mixed",
+      "language": "mixed"
+     }
+    }
+   },
+   {
+    "n": 147,
+    "id": "<urn:uuid:cab4eacb-cf4b-42ab-b9e4-bee2979c28ab>",
+    "share": 0.0167,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 148,
+    "id": "<urn:uuid:7bb7eaab-0ef3-4278-981d-805983b896b3>",
+    "share": 0.0139,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   },
+   {
+    "n": 149,
+    "id": "<urn:uuid:581f24f0-6e23-45ad-8165-a741293db101>",
+    "share": 0.0137,
+    "labels": {
+     "A": {
+      "label": "romanian",
+      "language": "ro"
+     },
+     "B": {
+      "label": "romanian",
+      "language": "ro"
+     }
+    }
+   }
+  ]
+ }
+}

@@ -2,9 +2,11 @@
 
 Per domain: characters and bytes per token, round-trip failures and diacritics kept. Against each
 baseline: token reduction 1 - tokens(candidate) / tokens(baseline), with a 95% paired-bootstrap interval
-over documents. A candidate passes when, on the curated set (Wikipedia, legal text and books pooled),
-its reduction is at least the gate (20%) against every baseline, and it has no round-trip failure and
-keeps every diacritic. Web text is reported, not gated.
+over documents. A candidate passes when
+- on the curated set (Wikipedia, legal text and books pooled, token-weighted) its point reduction is at
+  least the gate (20%) against every baseline, with all three curated domains present; and
+- it round-trips every document and keeps every diacritic on every held-out domain, curated or not.
+Web and English text are not gated for token reduction; they are reported.
 """
 
 from __future__ import annotations
@@ -90,8 +92,14 @@ def gate_report(
     """Score every tokenizer on every domain; compare candidates with baselines; decide pass or fail.
 
     `domains` maps a domain name to its texts, already normalised with `rai.text.normalize`: our
-    tokenizers normalise, so raw cedilla text would count as a round-trip failure.
+    tokenizers normalise, so raw cedilla text would count as a round-trip failure. ValueError if a name
+    is given in two roles (it would be compared with itself) or a domain is named "curated".
     """
+    names = [*candidates, *baselines, *references]
+    if dup := sorted({n for n in names if names.count(n) > 1}):
+        raise ValueError(f"tokenizers given in two roles (candidate, baseline, reference): {dup}")
+    if "curated" in domains:
+        raise ValueError('"curated" is the pooled wiki+legal+books set; name the domain otherwise')
     every = {**candidates, **baselines, **references}
     counts = {name: {d: count(tok, texts) for d, texts in domains.items()} for name, tok in every.items()}
     for name in every:
@@ -108,13 +116,17 @@ def gate_report(
             }
             entry["vs"] = vs
             reasons = []
-            if "curated" not in counts[name]:
-                reasons.append("no curated domain (wiki, legal, books) given")
+            if not baselines:
+                reasons.append("no baselines given")
+            if missing := [d for d in CURATED if d not in domains]:
+                reasons.append(f"curated set incomplete: missing {', '.join(missing)}")
             for b in baselines:
                 r = vs[b].get("curated")
                 if r is not None and r["reduction"] < gate:
-                    reasons.append(f"curated reduction vs {b} is {r['reduction']:.1%}, below {gate:.0%}")
+                    reasons.append(f"curated reduction vs {b} is {r['reduction']:.2%}, below {gate:.0%}")
             for d, c in counts[name].items():
+                if d == "curated":  # repeats its parts
+                    continue
                 if c.roundtrip_failures:
                     reasons.append(f"{c.roundtrip_failures} round-trip failures on {d}")
                 if c.dia_out != c.dia_in:
@@ -129,21 +141,38 @@ def render_markdown(report: dict) -> str:
     toks = report["tokenizers"]
     domains = list(next(iter(toks.values()))["domains"]) if toks else []
     curated = set(report["curated_domains"]) | {"curated"}
-    intro = (f"# Tokenizer gate report\n\nGate: at least {report['gate']:.0%} fewer tokens than each baseline on "
-             f"the curated set ({', '.join(report['curated_domains']) or 'none'}). Other domains are not gated.\n")
-    lines = [intro]
-    lines += ["## Characters per token\n", "| tokenizer | role | " + " | ".join(
-        d + ("" if d in curated else " (not gated)") for d in domains) + " |",
-        "|---|---|" + "---:|" * len(domains)]
-    for name, e in sorted(toks.items(), key=lambda kv: kv[1]["role"]):
+    lines = [
+        "# Tokenizer gate report\n",
+        (f"Gate: at least {report['gate']:.0%} fewer tokens than each baseline on the curated set "
+        f"({', '.join(report['curated_domains']) or 'none'}), and no round-trip failure or lost diacritic on any "
+        "domain. Domains marked (not gated) are reported for token reduction only.\n"),
+    ]
+    if report.get("not_for_gate"):
+        lines.append(f"**Not for the gate:** {'; '.join(report['not_for_gate'])}.\n")
+    head = [d + ("" if d in curated else " (not gated)") for d in domains]
+    lines += ["## Characters per token\n", "| tokenizer | role |" + "".join(f" {h} |" for h in head),
+              "|---|---|" + "---:|" * len(domains)]
+    order = {"candidate": 0, "baseline": 1, "reference": 2}
+    ranked = sorted(toks.items(), key=lambda kv: (order[kv[1]["role"]], kv[0]))
+    for name, e in ranked:
         lines.append(f"| {name} | {e['role']} | " + " | ".join(
             f"{e['domains'][d]['chars_per_token']:.3f}" for d in domains) + " |")
+    lines += ["\n## Counts and checks\n",
+              "| tokenizer | domain | docs | tokens | bytes/token | round-trip failures | diacritics kept |",
+              "|---|---|---:|---:|---:|---:|---:|"]
+    for name, e in ranked:
+        for d in domains:
+            r = e["domains"][d]
+            lines.append(f"| {name} | {d} | {r['docs']:,} | {r['tokens']:,} | {r['bytes_per_token']:.3f} "
+                         f"| {r['roundtrip_failures']} | {r['diacritics_kept']:.4f} |")
     lines.append("\n## Token reduction against baselines (95% paired-bootstrap interval)\n")
-    for name, e in toks.items():
+    if not any(e["role"] == "candidate" for e in toks.values()):
+        lines.append("No candidates scored.\n")
+    for name, e in ranked:
         if e["role"] != "candidate":
             continue
         verdict = "**pass**" if e["pass"] else "**fail**: " + "; ".join(e["fail_reasons"])
-        lines += [f"### {name}: {verdict}\n", "| vs | " + " | ".join(domains) + " |", "|---|" + "---:|" * len(domains)]
+        lines += [f"### {name}: {verdict}\n", "| vs |" + "".join(f" {d} |" for d in domains), "|---|" + "---:|" * len(domains)]
         for b, rows in e["vs"].items():
             role = toks[b]["role"]
             lines.append(f"| {b}{' (reference)' if role == 'reference' else ''} | " + " | ".join(

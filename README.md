@@ -176,7 +176,7 @@ uv run python data/pipeline.py configs/smoke.yaml
 ```
 
 ```bash
-uv run python tokenizer/train.py --ro "outputs/smoke/capped/*.parquet" --vocab-size 2000 --min-frequency 1 --out outputs/smoke/tokenizers
+uv run python tokenizer/train.py --ro "outputs/smoke/capped/*.parquet" --vocab-size 2000 --min-frequency 1 --no-heldout --out outputs/smoke/tokenizers
 ```
 
 ```bash
@@ -242,12 +242,13 @@ Then the gate report against Llama 3, Gemma 3 and EuroLLM-9B (the default baseli
 paired-bootstrap intervals; web and English are reported, not gated.
 
 ```bash
-uv run python tokenizer/chars_per_token.py --domain "wiki=eval/tokenizer/wiki.jsonl" "books=eval/tokenizer/books.jsonl" "legal=artifacts/heldout/legal.jsonl" "web=artifacts/heldout/web.jsonl" "en=artifacts/heldout/en.jsonl" --tokenizer artifacts/tokenizers/bpe-*-ro* --json reports/tokenizer/gate.json --markdown reports/tokenizer/gate.md
+uv run python tokenizer/chars_per_token.py --domain "wiki=eval/tokenizer/wiki.jsonl" "books=eval/tokenizer/books.jsonl" "legal=artifacts/heldout/legal.jsonl" "web=artifacts/heldout/web.jsonl" "en=artifacts/heldout/en.jsonl" --tokenizer "artifacts/tokenizers/bpe-*-ro*" --json reports/tokenizer/gate.json --markdown reports/tokenizer/gate.md
 ```
 
-`--ro-share` defaults to 0.475. Keep `--max-chars` (default 1e9) above the Romanian and fetched
-characters together, or the sample is cut short: the script stops if the Romanian share is more than one point off. Without `--other` the tokenizer
-trains on Romanian only. The 128 special tokens (chat, tools, reasoning, code infilling, vision placeholders and
+`--ro-share` defaults to 0.475. All shares use one character budget, `--max-chars` (default 1e9) or
+less: the script lowers it to the largest budget every share can fill and records it in each manifest.
+Exactly one of `--heldout DIR...` and `--no-heldout` (smoke runs only) is required. Without `--other`
+the tokenizer trains on Romanian only and is named `...-ro100`. The 128 special tokens (chat, tools, reasoning, code infilling, vision placeholders and
 a reserved block) have fixed IDs pinned by `tests/test_tokenizer.py`: changing them after the freeze breaks
 every checkpoint.
 

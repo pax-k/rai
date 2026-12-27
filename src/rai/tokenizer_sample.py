@@ -1,19 +1,21 @@
 """Tokenizer training sample and held-out set (ADR 0002; specs/001-tokenizer-candidates).
 
-- `romanian_reject_reason`: script, language-ID and stop-word checks on the Romanian part of the sample.
-  It never changes text and never looks at diacritics.
-- `build_heldout`: a deterministic held-out set per domain, with licences and a manifest.
-- `HeldoutExcluder`: keeps held-out text out of the sample (13-word n-grams, as in ADR 0001).
-- `build_sample`: the mixed training sample, with counts for the candidate's manifest.
+- `romanian_reject_reason`: script, language-ID and function-word checks on the Romanian part of the
+  sample. It never changes text and never looks at diacritics.
+- `build_heldout`: a deterministic held-out set per domain, with licences, attribution and a manifest.
+- `HeldoutExcluder`: keeps held-out text out of the sample (word sequences, as in ADR 0001).
+- `prepare_parts` / `sample_texts`: filter and exclude once, then draw the mixed sample for each share.
 """
 
 from __future__ import annotations
 
+import datetime as _dt
 import gzip
 import hashlib
-import itertools
 import json
+import shutil
 import subprocess
+import tempfile
 import unicodedata
 from collections import Counter
 from collections.abc import Iterable, Iterator
@@ -22,7 +24,7 @@ from pathlib import Path
 
 from rai.io import expand
 from rai.steps import Decontaminator, stable_fraction
-from rai.text import ngram_words, normalize
+from rai.text import mask_cnp, ngram_words, normalize
 
 # --- Reading ----------------------------------------------------------------
 
@@ -32,26 +34,63 @@ class Doc:
     id: str
     text: str
     metadata: dict = field(default_factory=dict)
+    source: str = ""  # the file it came from
+    extra: dict = field(default_factory=dict)  # url, title when the file has them
+
+
+EXTRA_FIELDS = ("url", "title")
+
+
+ROOT = Path(__file__).resolve().parents[2]
+
+
+def _rel(path: str) -> str:
+    """The path relative to the repository root when it is inside it, else absolute; never cwd-dependent."""
+    p = Path(path).resolve()
+    try:
+        return p.relative_to(ROOT).as_posix()
+    except ValueError:
+        return p.as_posix()
+
+
+def _doc_id(rid, rel: str, i: int) -> str:
+    """The record's own ID, or "<path>:<index>" when it has none (0 and False are IDs; None and "" are not)."""
+    return f"{rel}:{i}" if rid is None or rid == "" else str(rid)
+
+
+def expand_each(patterns: list[str]) -> list[str]:
+    """Like rai.io.expand, but every pattern must match something (FileNotFoundError names the one that does not)."""
+    files: list[str] = []
+    for p in patterns:
+        try:
+            files.extend(expand([p]))
+        except FileNotFoundError:
+            raise FileNotFoundError(f"no files match {p!r}") from None
+    return files
 
 
 def iter_docs(patterns: list[str], text_key: str = "text") -> Iterator[Doc]:
-    """Documents with their ID and metadata from .parquet, .jsonl(.gz) or .txt files, in sorted file order.
+    """Documents with ID, metadata, source file and url/title from .parquet, .jsonl(.gz) or .txt files.
 
-    An ID missing from the record becomes "<file name>:<index>". A .txt file gives one document per
-    blank-line block.
+    Files are read in sorted order. An ID missing from the record becomes "<path>:<index>", the path
+    relative to the repository root, so IDs do not depend on the working directory and two files with the
+    same name in different directories give different IDs. A .txt file gives one
+    document per blank-line block.
     """
     for path in expand(patterns):
-        name = Path(path).name
+        rel = _rel(path)
         if path.endswith(".parquet"):
             import pyarrow.parquet as pq
 
             pf = pq.ParquetFile(path)
-            cols = [c for c in (text_key, "id", "metadata") if c in pf.schema_arrow.names]
+            names = pf.schema_arrow.names
+            cols = [c for c in (text_key, "id", "metadata", *EXTRA_FIELDS) if c in names]
             i = 0
             for batch in pf.iter_batches(columns=cols, batch_size=1024):
                 for row in batch.to_pylist():
                     if row.get(text_key):
-                        yield Doc(str(row.get("id") or f"{name}:{i}"), row[text_key], row.get("metadata") or {})
+                        yield Doc(_doc_id(row.get("id"), rel, i), row[text_key], row.get("metadata") or {}, rel,
+                                  {k: row[k] for k in EXTRA_FIELDS if row.get(k)})
                     i += 1
         elif path.endswith((".jsonl", ".jsonl.gz", ".json.gz")):
             opener = gzip.open if path.endswith(".gz") else open
@@ -60,14 +99,15 @@ def iter_docs(patterns: list[str], text_key: str = "text") -> Iterator[Doc]:
                     if line.strip():
                         rec = json.loads(line)
                         if rec.get(text_key):
-                            yield Doc(str(rec.get("id") or f"{name}:{i}"), rec[text_key], rec.get("metadata") or {})
+                            yield Doc(_doc_id(rec.get("id"), rel, i), rec[text_key], rec.get("metadata") or {},
+                                      rel, {k: rec[k] for k in EXTRA_FIELDS if rec.get(k)})
         else:
             with open(path, encoding="utf-8") as f:
                 for i, block in enumerate(b for b in f.read().split("\n\n") if b.strip()):
-                    yield Doc(f"{name}:{i}", block)
+                    yield Doc(f"{rel}:{i}", block, {}, rel)
 
 
-def file_sha256(path: str) -> str:
+def file_sha256(path: str | Path) -> str:
     h = hashlib.sha256()
     with open(path, "rb") as f:
         for chunk in iter(lambda: f.read(1 << 20), b""):
@@ -85,49 +125,67 @@ def git_commit() -> str:
         return "unknown"
 
 
+def sibling_manifest(path: str) -> dict | None:
+    """The manifest.json next to a data file (fetch_other and the held-out builder write one), if any."""
+    p = Path(path).parent / "manifest.json"
+    return json.loads(p.read_text()) if p.is_file() else None
+
+
 # --- Script and language filter (research R2) -------------------------------
 
-# Function words frequent in Romanian and rare elsewhere; "a", "o", "de", "la" are left out because
-# Hungarian, Italian, Spanish and French use them too. Diacritic-free spellings are included, so
-# diacritic-free Romanian is kept.
+# Function words frequent in Romanian and rare in the languages that leak into Romanian web data
+# (German, Hungarian) and the Romance and Germanic languages near it. Words are compared with diacritics
+# stripped, on both sides, so a diacritic-free Romanian text scores exactly as the same text with
+# diacritics (FR-004). That rules out și, să, că and în, whose stripped forms si, sa, ca and in are
+# common Italian, Spanish or English words, as well as a, o, de, la, se, nu, mai, al, au, fi, cu, este.
 RO_FILTER_WORDS = frozenset(
-    ["și", "si", "să", "sa", "că", "ca", "în", "in", "din", "cu", "pe", "care", "pentru", "mai", "este", "sunt", "nu", "se", "fost", "sau", "lui", "ale", "al", "unei", "unui", "acest", "această", "aceasta", "prin", "după", "dupa", "între", "intre", "într", "intr", "fi", "au", "iar"]
+    ["din", "pe", "care", "pentru", "sunt", "fost", "sau", "lui", "ale", "unei", "unui", "acest", "aceasta", "dupa", "intre", "intr", "iar", "prin"]
 )
 
 
+def _strip_marks(word: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", word) if not unicodedata.combining(c))
+
+
 def non_latin_share(text: str) -> float:
-    """Share of letters that are not Latin script (Cyrillic, Greek, CJK ...); 0.0 when there are none."""
+    """Share of letters that are not Latin script (Cyrillic, Greek, CJK ...); 0.0 when there are none.
+
+    Fullwidth and other compatibility Latin letters count as Latin.
+    """
     letters = latin = 0
     for ch in text:
         if ch.isalpha():
             letters += 1
-            latin += unicodedata.name(ch, "").startswith("LATIN")
+            latin += "LATIN" in unicodedata.name(ch, "") or ch in "ªº"
     return (letters - latin) / letters if letters else 0.0
 
 
 def stop_word_share(text: str) -> tuple[float, int]:
-    """Share of words in RO_FILTER_WORDS, and the number of words."""
+    """Share of words in RO_FILTER_WORDS (compared without diacritics), and the number of words."""
     words = ngram_words(text)
     if not words:
         return 0.0, 0
-    return sum(w in RO_FILTER_WORDS for w in words) / len(words), len(words)
+    return sum(_strip_marks(w) in RO_FILTER_WORDS for w in words) / len(words), len(words)
 
 
 @dataclass(frozen=True)
 class FilterSettings:
     max_non_latin: float = 0.05
     min_lid_score: float = 0.80
-    min_stop_share: float = 0.08
+    min_stop_share: float = 0.01
     min_words_for_stop: int = 20
+
+
+REASONS = ("non_latin", "lid", "stop_words")
 
 
 def romanian_reject_reason(text: str, metadata: dict | None = None, s: FilterSettings = FilterSettings()) -> str | None:
     """Why a document of the Romanian part is not Romanian enough for the sample, or None to keep it.
 
-    Reasons: "non_latin" (letters in another script above `max_non_latin`), "lid" (datatrove language
-    metadata present and not Romanian, or its score below `min_lid_score`), "stop_words" (documents of
-    at least `min_words_for_stop` words whose share of Romanian function words is below
-    `min_stop_share`). Diacritics play no part, and the text is not changed.
+    Reasons: "non_latin" (letters in another script above `max_non_latin`, 5% by default), "lid"
+    (datatrove language metadata present and not Romanian, or its score below `min_lid_score`),
+    "stop_words" (documents of at least `min_words_for_stop` words whose share of Romanian function
+    words is below `min_stop_share`). Diacritics play no part, and the text is not changed.
     """
     if non_latin_share(text) > s.max_non_latin:
         return "non_latin"
@@ -150,55 +208,138 @@ class HeldoutError(ValueError):
     pass
 
 
-def select_heldout(docs: Iterable[Doc], domain: str, fraction: float, max_chars: int) -> list[Doc]:
-    """Documents with stable_fraction(domain:id) < fraction, in input order, up to max_chars; normalised."""
-    out, used = [], 0
+def _matches_where(doc: Doc, where: dict | None, exclude: dict | None) -> bool:
+    """`where` / `exclude` map a metadata key to a value or list of values."""
+
+    def hit(cond: dict) -> bool:
+        for k, v in cond.items():
+            vals = v if isinstance(v, list) else [v]
+            if doc.metadata.get(k) in vals:
+                return True
+        return False
+
+    if where and not all(doc.metadata.get(k) in (v if isinstance(v, list) else [v]) for k, v in where.items()):
+        return False
+    return not (exclude and hit(exclude))
+
+
+def select_heldout(docs: Iterable[Doc], domain: str, fraction: float, max_chars: int,
+                   where: dict | None = None, exclude: dict | None = None) -> tuple[list[Doc], int]:
+    """Held-out documents for one domain, independent of file order, and the number of CNPs masked.
+
+    Every document passing `where`/`exclude` with stable_fraction(domain:id) < fraction is a candidate;
+    candidates are taken in order of that hash until max_chars is reached (a soft limit: the
+    last document is taken whole, so a domain can exceed it by one document). Texts are normalised, then CNP-masked.
+    """
+    cands = []
     for d in docs:
+        if not _matches_where(d, where, exclude):
+            continue
+        key = stable_fraction(f"{domain}:{d.id}")
+        if key < fraction:
+            cands.append((key, d))
+    cands.sort(key=lambda kd: (kd[0], kd[1].id))
+    out, used, masked = [], 0, 0
+    for _, d in cands:
         if used >= max_chars:
             break
-        if stable_fraction(f"{domain}:{d.id}") < fraction:
-            text = normalize(d.text)
-            out.append(Doc(d.id, text))
-            used += len(text)
-    return out
+        text, n = mask_cnp(normalize(d.text))
+        masked += n
+        out.append(Doc(d.id, text, {}, d.source, d.extra))
+        used += len(text)
+    return out, masked
 
 
-def build_heldout(cfg: dict, out_public: Path, out_private: Path) -> dict[str, dict]:
-    """Write <domain>.jsonl and manifest.json to out_public (domains with commit: true) or out_private.
+def build_heldout(cfg: dict, out_public: Path, out_private: Path, created: str | None = None) -> dict[str, dict]:
+    """Write <domain>.jsonl to out_public (domains with commit: true) or out_private, and manifest.json.
 
-    Raises HeldoutError for a domain without a licence or below min_chars.
+    All domains are selected and checked first; nothing is written if any fails (no licence, a duplicate
+    ID, fewer than min_chars characters). Each directory is written to a temporary directory and moved
+    into place. The manifest describes every domain, public and private, and is written to both
+    directories. Domains with `enabled: false` are skipped and listed as such.
     """
     fraction = float(cfg.get("fraction", 0.02))
     min_chars, max_chars = int(float(cfg.get("min_chars", 1e6))), int(float(cfg.get("max_chars", 5e6)))
-    manifests: dict[Path, dict] = {}
-    summary: dict[str, dict] = {}
-    for domain, d in cfg["domains"].items():
-        if not d.get("licence"):
-            raise HeldoutError(f"held-out domain {domain!r} has no licence")
-        files = expand(d["files"])
-        docs = select_heldout(iter_docs(files, d.get("text_key", "text")), domain, fraction, max_chars)
+    if Path(out_public).resolve() == Path(out_private).resolve():
+        raise HeldoutError("the public and private held-out directories must differ")
+    if not isinstance(cfg, dict) or not isinstance(cfg.get("domains"), dict) or not cfg["domains"]:
+        raise HeldoutError("the config has no domains")
+    enabled = {k: d for k, d in cfg["domains"].items() if d.get("enabled", True)}
+    for domain, d in enabled.items():  # check every domain before reading any file
+        for key in ("source", "licence", "files"):
+            if not d.get(key):
+                raise HeldoutError(f"held-out domain {domain!r} has no {key}")
+    selected: dict[str, tuple[dict, list[Doc], dict]] = {}
+    skipped = {k: d.get("reason", "disabled in config") for k, d in cfg["domains"].items() if k not in enabled}
+    for domain, d in enabled.items():
+        try:
+            files = expand_each(list(d["files"]))
+        except FileNotFoundError as e:
+            raise HeldoutError(f"held-out domain {domain!r}: {e}") from e
+        frac = float(d.get("fraction", fraction))
+        dmin = int(float(d.get("min_chars", min_chars)))
+        dmax = int(float(d.get("max_chars", max_chars)))
+        docs, masked = select_heldout(iter_docs(files, d.get("text_key", "text")), domain, frac, dmax,
+                                      d.get("where"), d.get("exclude"))
+        ids = Counter(x.id for x in docs)
+        if dup := [i for i, c in ids.items() if c > 1]:
+            raise HeldoutError(f"held-out domain {domain!r} has duplicate document IDs, e.g. {dup[:3]}")
         chars = sum(len(x.text) for x in docs)
-        if chars < min_chars:
-            raise HeldoutError(f"held-out domain {domain!r} has {chars:,} characters, below min_chars {min_chars:,}")
-        out = out_public if d.get("commit") else out_private
-        out.mkdir(parents=True, exist_ok=True)
-        path = out / f"{domain}.jsonl"
-        with open(path, "w", encoding="utf-8") as f:
-            for x in docs:
-                rec = {"id": x.id, "domain": domain, "source": d["source"], "licence": d["licence"], "text": x.text}
-                f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+        if chars < dmin:
+            raise HeldoutError(f"held-out domain {domain!r} has {chars:,} characters, below min_chars {dmin:,}")
         entry = {
-            "source": d["source"], "licence": d["licence"], "committed": bool(d.get("commit")),
-            "files": {p: file_sha256(p) for p in files}, "docs": len(docs), "chars": chars, "path": str(path),
+            "source": d["source"], "licence": d["licence"], "verified": bool(d.get("verified", False)),
+            "committed": bool(d.get("commit")), "fraction": frac, "where": d.get("where"),
+            "exclude": d.get("exclude"), "files": {_rel(p): file_sha256(p) for p in files},
+            "docs": len(docs), "chars": chars, "cnp_masked": masked,
+            "path": str((out_public if d.get("commit") else out_private) / f"{domain}.jsonl"),
         }
-        summary[domain] = entry
-        manifests.setdefault(out, {})[domain] = entry
-    for out, domains in manifests.items():
-        (out / "manifest.json").write_text(json.dumps({
-            "commit": git_commit(), "fraction": fraction, "min_chars": min_chars, "max_chars": max_chars,
-            "domains": domains,
-        }, indent=2, ensure_ascii=False) + "\n")
-    return summary
+        selected[domain] = (d, docs, entry)
+
+    manifest = {
+        "created": created or _dt.datetime.now(_dt.UTC).isoformat(timespec="seconds"),
+        "commit": git_commit(), "fraction": fraction, "min_chars": min_chars, "max_chars": max_chars,
+        "domains": {k: v[2] for k, v in selected.items()}, "skipped": skipped,
+    }
+    # Write both directories to temporary ones first, then swap them in; on any failure the previous
+    # held-out set is restored, so the two directories never hold manifests from different builds.
+    staged: list[tuple[Path, Path]] = []
+    swapped: list[tuple[Path, Path | None]] = []
+    try:
+        for out, public in ((Path(out_public), True), (Path(out_private), False)):
+            mine = {k: v for k, v in selected.items() if bool(v[0].get("commit")) == public}
+            out.parent.mkdir(parents=True, exist_ok=True)
+            tmp = Path(tempfile.mkdtemp(prefix=f".{out.name}-new-", dir=out.parent))
+            staged.append((out, tmp))
+            for domain, (d, docs, _) in mine.items():
+                with open(tmp / f"{domain}.jsonl", "w", encoding="utf-8") as f:
+                    for x in docs:
+                        rec = {"id": x.id, "domain": domain, "source": d["source"], "licence": d["licence"],
+                               **x.extra, "text": x.text}
+                        f.write(json.dumps(rec, ensure_ascii=False) + "\n")
+            (tmp / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+            tmp.chmod(0o755 if public else 0o700)  # mkdtemp makes 0o700; the committed set is readable
+        for out, tmp in staged:
+            backup = None
+            if out.exists():
+                backup = Path(tempfile.mkdtemp(prefix=f".{out.name}-old-", dir=out.parent))
+                backup.rmdir()
+                out.rename(backup)
+            swapped.append((out, backup))
+            tmp.rename(out)
+    except BaseException:
+        for out, backup in reversed(swapped):
+            if backup is not None:
+                if out.exists():
+                    shutil.rmtree(out, ignore_errors=True)
+                backup.rename(out)
+        for _, tmp in staged:
+            shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    for _, backup in swapped:
+        if backup is not None:
+            shutil.rmtree(backup, ignore_errors=True)
+    return manifest["domains"]
 
 
 # --- Excluding held-out text from the sample (research R4) -------------------
@@ -210,7 +351,7 @@ class HeldoutExcluder:
     A held-out text of `n` (13) words or more matches on any shared `n`-word sequence; one of `min_words`
     (6) to `n` words matches as a whole word sequence anywhere in the document; a shorter one only when
     the document's words equal it, so a two-word held-out snippet does not remove every document that
-    uses those words.
+    uses those words. Words are compared after normalisation and case folding.
     """
 
     def __init__(self, heldout_texts: Iterable[str], n: int = 13, min_words: int = 6):
@@ -224,12 +365,34 @@ class HeldoutExcluder:
         return bool(self._short) and " ".join(ngram_words(text)) in self._short
 
 
-def heldout_texts(dirs: list[str | Path]) -> list[str]:
-    texts = []
-    for d in dirs:
-        for p in sorted(Path(d).glob("*.jsonl")):
+def heldout_texts(dirs: list[str | Path]) -> tuple[list[str], dict]:
+    """Texts of every <domain>.jsonl in the held-out dirs, and {dir: {manifest, files}} for the manifest.
+
+    Errors (HeldoutError): a directory without the manifest.json tokenizer/heldout.py writes; directories
+    whose manifests differ (from different builds); a domain the manifest lists that none of the
+    directories holds, so passing only the public directory cannot leave web text in the sample.
+    """
+    texts, record, manifests, present = [], {}, {}, set()
+    for d in map(Path, dirs):
+        m = d / "manifest.json"
+        if not m.is_file():
+            raise HeldoutError(f"{d} has no manifest.json; build it with tokenizer/heldout.py")
+        manifests[str(d)] = json.loads(m.read_text())
+        present |= {p.stem for p in d.glob("*.jsonl")}
+    if len({json.dumps(v, sort_keys=True) for v in manifests.values()}) > 1:
+        raise HeldoutError(f"the held-out directories {list(manifests)} come from different builds (manifests differ)")
+    wanted = set(next(iter(manifests.values()), {}).get("domains", {})) if manifests else set()
+    if missing := sorted(wanted - present):
+        raise HeldoutError(f"held-out domains {missing} are in the manifest but not in {list(manifests)}; "
+                           "give every directory tokenizer/heldout.py wrote")
+    for d in map(Path, dirs):
+        m = d / "manifest.json"
+        files = sorted(d.glob("*.jsonl"))
+        for p in files:
             texts.extend(doc.text for doc in iter_docs([str(p)]))
-    return texts
+        record[str(d)] = {"manifest": str(m), "manifest_sha256": file_sha256(m),
+                          "files": {_rel(str(p)): file_sha256(p) for p in files}}
+    return texts, record
 
 
 # --- The training sample ------------------------------------------------------
@@ -240,65 +403,140 @@ class SampleError(ValueError):
 
 
 @dataclass
-class SampleStats:
-    chars: Counter = field(default_factory=Counter)  # "ro", "other"
-    filter: Counter = field(default_factory=Counter)  # "kept", "non_latin", "lid", "stop_words"
-    heldout_dropped: int = 0
+class PartStats:
+    docs: int = 0
+    chars: int = 0
+    by_source: Counter = field(default_factory=Counter)  # chars kept per source file
+    dropped_docs: Counter = field(default_factory=Counter)  # reason -> documents
+    dropped_chars: Counter = field(default_factory=Counter)  # reason -> characters
+
+    def as_dict(self) -> dict:
+        return {"docs": self.docs, "chars": self.chars, "by_source": dict(self.by_source),
+                "dropped_docs": dict(self.dropped_docs), "dropped_chars": dict(self.dropped_chars)}
 
 
-def _take(docs: Iterator[Doc], budget: int, part: str, stats: SampleStats, keep) -> Iterator[str]:
-    for d in docs:
-        if stats.chars[part] >= budget:
-            return
-        if not keep(d):
+@dataclass
+class Parts:
+    """The filtered, held-out-free Romanian and other texts, cached once and reused for every candidate."""
+
+    dir: Path
+    ro: PartStats
+    other: PartStats | None
+
+    def path(self, part: str) -> Path:
+        return self.dir / f"{part}.jsonl"
+
+
+def prepare_parts(ro: list[str], other: list[str] | None, settings: FilterSettings = FilterSettings(),
+                  excluder: HeldoutExcluder | None = None, workdir: Path | None = None) -> Parts:
+    """Read every file once: drop held-out text from both parts and filter the Romanian part.
+
+    Kept texts are written unchanged, in input order, to <workdir>/ro.jsonl and other.jsonl.
+    """
+    d = Path(workdir or tempfile.mkdtemp(prefix="rai-sample-"))
+    d.mkdir(parents=True, exist_ok=True)
+
+    def run(patterns: list[str], part: str, filt: bool) -> PartStats:
+        st = PartStats()
+        with open(d / f"{part}.jsonl", "w", encoding="utf-8") as f:
+            for doc in iter_docs(patterns):
+                reason = "heldout" if excluder is not None and excluder(doc.text) else None
+                if reason is None and filt:
+                    reason = romanian_reject_reason(doc.text, doc.metadata, settings)
+                if reason:
+                    st.dropped_docs[reason] += 1
+                    st.dropped_chars[reason] += len(doc.text)
+                    continue
+                st.docs += 1
+                st.chars += len(doc.text)
+                st.by_source[doc.source] += len(doc.text)
+                f.write(json.dumps({"s": doc.source, "t": doc.text}, ensure_ascii=False) + "\n")
+        return st
+
+    ro_stats = run(ro, "ro", True)
+    other_stats = run(other, "other", False) if other else None
+    return Parts(d, ro_stats, other_stats)
+
+
+def common_budget(parts: Parts, shares: list[float], max_chars: int) -> int:
+    """The largest character budget, at most max_chars, that every share can fill from the cached parts.
+
+    The same budget is used for every share so that the arms differ only in their Romanian share.
+    """
+    budget = max_chars
+    for s in shares:
+        if parts.other is None:
+            budget = min(budget, parts.ro.chars)
             continue
-        stats.chars[part] += len(d.text)
-        yield d.text
+        if s > 0:
+            budget = min(budget, int(parts.ro.chars / s))
+        if s < 1:
+            budget = min(budget, int(parts.other.chars / (1 - s)))
+    return budget
 
 
-def build_sample(
-    ro: list[str], other: list[str] | None, ro_share: float, max_chars: int,
-    settings: FilterSettings = FilterSettings(), excluder: HeldoutExcluder | None = None,
-    stats: SampleStats | None = None,
-) -> Iterator[str]:
-    """Texts for tokenizer training: `ro_share` of `max_chars` from filtered Romanian, the rest from `other`.
+@dataclass
+class SampleStats:
+    chars: Counter = field(default_factory=Counter)  # part -> characters used
+    by_source: Counter = field(default_factory=Counter)  # source file -> characters used
+    skipped_overshoot: int = 0
 
-    The two parts are interleaved so a truncated run still sees both. Held-out text is dropped from both
-    parts. After the iterator is exhausted, `stats` holds the counts; SampleError if the Romanian share
-    by characters is more than one point off `ro_share` (a part ran out).
+
+def _take(path: Path, budget: int, part: str, stats: SampleStats) -> Iterator[str]:
+    """Texts from a cached part up to `budget` characters. A text that would overshoot is skipped, so a
+    part never exceeds its budget; scanning stops once less than 0.1% of the budget is left."""
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            left = budget - stats.chars[part]
+            if left <= budget * 0.001:
+                return
+            rec = json.loads(line)
+            t = rec["t"]
+            if len(t) > left:
+                stats.skipped_overshoot += 1
+                continue
+            stats.chars[part] += len(t)
+            stats.by_source[rec["s"]] += len(t)
+            yield t
+
+
+def sample_texts(parts: Parts, ro_share: float, max_chars: int, stats: SampleStats | None = None,
+                 tolerance: float = 0.01) -> Iterator[str]:
+    """Texts for tokenizer training: `ro_share` of `max_chars` from the Romanian part, the rest from other.
+
+    The two parts are interleaved so a truncated run still sees both. After the iterator is exhausted,
+    `stats` holds the counts; SampleError if the Romanian share by characters is more than `tolerance`
+    off `ro_share` (a part ran out: lower max_chars, see common_budget, or add files).
     """
     stats = stats if stats is not None else SampleStats()
-    ro_budget = int(max_chars * (ro_share if other else 1.0))
-
-    def not_heldout(d: Doc) -> bool:
-        if excluder is not None and excluder(d.text):
-            stats.heldout_dropped += 1
-            return False
-        return True
-
-    def keep_ro(d: Doc) -> bool:
-        if not not_heldout(d):
-            return False
-        reason = romanian_reject_reason(d.text, d.metadata, settings)
-        stats.filter[reason or "kept"] += 1
-        return reason is None
-
-    ro_iter = _take(iter_docs(ro), ro_budget, "ro", stats, keep_ro)
-    if not other:
-        yield from ro_iter
+    if max_chars <= 0:
+        raise SampleError(f"the character budget is {max_chars:,}: a part has no text after filtering "
+                          f"({parts.ro.chars:,} Romanian, {parts.other.chars if parts.other else 0:,} other characters)")
+    if parts.other is None:
+        yield from _take(parts.path("ro"), max_chars, "ro", stats)
+        if stats.chars["ro"] == 0:
+            raise SampleError("the sample is empty: no Romanian text is left after filtering")
         return
-    other_budget = max_chars - ro_budget
-    other_iter = _take(iter_docs(other), other_budget, "other", stats, not_heldout)
-    for a, b in itertools.zip_longest(ro_iter, other_iter):
+    ro_budget = int(max_chars * ro_share)
+    ro_iter = _take(parts.path("ro"), ro_budget, "ro", stats)
+    other_iter = _take(parts.path("other"), max_chars - ro_budget, "other", stats)
+    for a, b in _zip_longest(ro_iter, other_iter):
         if a is not None:
             yield a
         if b is not None:
             yield b
     total = stats.chars["ro"] + stats.chars["other"]
     actual = stats.chars["ro"] / total if total else 0.0
-    if abs(actual - ro_share) > 0.01:
+    if abs(actual - ro_share) > tolerance:
         raise SampleError(
             f"the sample is {actual:.1%} Romanian by characters, not {ro_share:.1%}: "
-            f"{stats.chars['ro']:,} Romanian and {stats.chars['other']:,} other characters for "
-            f"--max-chars {max_chars:,}; lower --max-chars or add files"
+            f"{stats.chars['ro']:,} Romanian and {stats.chars['other']:,} other characters for a budget of "
+            f"{max_chars:,} (available after filtering: {parts.ro.chars:,} Romanian, "
+            f"{parts.other.chars:,} other); lower --max-chars or add files"
         )
+
+
+def _zip_longest(a: Iterator[str], b: Iterator[str]) -> Iterator[tuple[str | None, str | None]]:
+    import itertools
+
+    return itertools.zip_longest(a, b)

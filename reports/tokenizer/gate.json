@@ -1,0 +1,1959 @@
+{
+  "gate": 0.2,
+  "curated_domains": [
+    "wiki",
+    "books"
+  ],
+  "tokenizers": {
+    "artifacts/tokenizers/bpe-128k-ro48": {
+      "role": "candidate",
+      "domains": {
+        "wiki": {
+          "docs": 2759,
+          "chars": 5021630,
+          "tokens": 1289550,
+          "chars_per_token": 3.894094839285022,
+          "bytes_per_token": 4.07495095188244,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "books": {
+          "docs": 237,
+          "chars": 2051739,
+          "tokens": 506823,
+          "chars_per_token": 4.048235774619542,
+          "bytes_per_token": 4.355198955059262,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "web": {
+          "docs": 570,
+          "chars": 2089884,
+          "tokens": 450655,
+          "chars_per_token": 4.637436620030844,
+          "bytes_per_token": 4.798220368130832,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "en": {
+          "docs": 230,
+          "chars": 1001867,
+          "tokens": 214708,
+          "chars_per_token": 4.666183840378561,
+          "bytes_per_token": 4.688944985748086,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "curated": {
+          "docs": 2996,
+          "chars": 7073369,
+          "tokens": 1796373,
+          "chars_per_token": 3.937583675550679,
+          "bytes_per_token": 4.15401923765276,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        }
+      },
+      "vs": {
+        "meta-llama/Meta-Llama-3-8B": {
+          "wiki": {
+            "reduction": 0.26665612709360276,
+            "lo": 0.2539723880856435,
+            "hi": 0.27830705084903684
+          },
+          "books": {
+            "reduction": 0.3651364493848316,
+            "lo": 0.3419359235375795,
+            "hi": 0.3835394127500732
+          },
+          "web": {
+            "reduction": 0.3546851216225698,
+            "lo": 0.3392073799393541,
+            "hi": 0.367841596002743
+          },
+          "en": {
+            "reduction": -0.019849996912539414,
+            "lo": -0.02778140762616621,
+            "hi": -0.012446207746084514
+          },
+          "curated": {
+            "reduction": 0.29740531999358566,
+            "lo": 0.2809129276615542,
+            "hi": 0.31335668895301316
+          }
+        },
+        "google/gemma-3-4b-pt": {
+          "wiki": {
+            "reduction": 0.20342387819621888,
+            "lo": 0.195782936349031,
+            "hi": 0.21039052457799878
+          },
+          "books": {
+            "reduction": 0.27104775657436764,
+            "lo": 0.2596275968232623,
+            "hi": 0.2803666565335381
+          },
+          "web": {
+            "reduction": 0.27087799456056594,
+            "lo": 0.2603878278394225,
+            "hi": 0.2798668009337667
+          },
+          "en": {
+            "reduction": 0.0018780914128454507,
+            "lo": -0.0014796493010313938,
+            "hi": 0.0047986611564602155
+          },
+          "curated": {
+            "reduction": 0.22374123973377602,
+            "lo": 0.21481553097332973,
+            "hi": 0.23182100171516085
+          }
+        },
+        "utter-project/EuroLLM-9B": {
+          "wiki": {
+            "reduction": 0.19880437294816133,
+            "lo": 0.19177585548502762,
+            "hi": 0.20536022001412713
+          },
+          "books": {
+            "reduction": 0.2672982342515302,
+            "lo": 0.25921505881901397,
+            "hi": 0.27769662921348315
+          },
+          "web": {
+            "reduction": 0.265903881959501,
+            "lo": 0.2573326018064347,
+            "hi": 0.27320455093066687
+          },
+          "en": {
+            "reduction": 0.07105896197843653,
+            "lo": 0.0655679657275251,
+            "hi": 0.07662904468046672
+          },
+          "curated": {
+            "reduction": 0.2193925040738729,
+            "lo": 0.21179336597704868,
+            "hi": 0.22621098133982243
+          }
+        }
+      },
+      "pass": false,
+      "fail_reasons": [
+        "curated set incomplete: missing legal"
+      ]
+    },
+    "artifacts/tokenizers/bpe-128k-ro70": {
+      "role": "candidate",
+      "domains": {
+        "wiki": {
+          "docs": 2759,
+          "chars": 5021630,
+          "tokens": 1283651,
+          "chars_per_token": 3.9119900969967696,
+          "bytes_per_token": 4.093677331299551,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "books": {
+          "docs": 237,
+          "chars": 2051739,
+          "tokens": 498571,
+          "chars_per_token": 4.115239354073943,
+          "bytes_per_token": 4.427283175315051,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "web": {
+          "docs": 570,
+          "chars": 2089884,
+          "tokens": 445204,
+          "chars_per_token": 4.694216583858187,
+          "bytes_per_token": 4.8569689400814005,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "en": {
+          "docs": 230,
+          "chars": 1001867,
+          "tokens": 222807,
+          "chars_per_token": 4.496568779257384,
+          "bytes_per_token": 4.518502560512013,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "curated": {
+          "docs": 2996,
+          "chars": 7073369,
+          "tokens": 1782222,
+          "chars_per_token": 3.968848437512274,
+          "bytes_per_token": 4.187002517082608,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        }
+      },
+      "vs": {
+        "meta-llama/Meta-Llama-3-8B": {
+          "wiki": {
+            "reduction": 0.27001078221071717,
+            "lo": 0.2570081226095684,
+            "hi": 0.28201333385755123
+          },
+          "books": {
+            "reduction": 0.3754731823659243,
+            "lo": 0.3526720597654379,
+            "hi": 0.39290497143950365
+          },
+          "web": {
+            "reduction": 0.36249067443355687,
+            "lo": 0.34717149970421746,
+            "hi": 0.3758195642210036
+          },
+          "en": {
+            "reduction": -0.058319756423105495,
+            "lo": -0.0668031680316803,
+            "hi": -0.05088361693180299
+          },
+          "curated": {
+            "reduction": 0.30294003762559796,
+            "lo": 0.28591158331723276,
+            "hi": 0.3191959504091815
+          }
+        },
+        "google/gemma-3-4b-pt": {
+          "wiki": {
+            "reduction": 0.20706778695704275,
+            "lo": 0.1987919558052743,
+            "hi": 0.21449596676223337
+          },
+          "books": {
+            "reduction": 0.28291642455657895,
+            "lo": 0.27136469992611034,
+            "hi": 0.29311649421998154
+          },
+          "web": {
+            "reduction": 0.27969725552882396,
+            "lo": 0.26943374087978256,
+            "hi": 0.2890389250711818
+          },
+          "en": {
+            "reduction": -0.03577206292535973,
+            "lo": -0.04003714786915702,
+            "hi": -0.031839781450200944
+          },
+          "curated": {
+            "reduction": 0.22985624909793778,
+            "lo": 0.2202568122986095,
+            "hi": 0.23836175578065566
+          }
+        },
+        "utter-project/EuroLLM-9B": {
+          "wiki": {
+            "reduction": 0.20246941346925695,
+            "lo": 0.19483103645712274,
+            "hi": 0.20936248895724108
+          },
+          "books": {
+            "reduction": 0.2792279512749415,
+            "lo": 0.2704571152174218,
+            "hi": 0.29085615245336904
+          },
+          "web": {
+            "reduction": 0.2747833084374913,
+            "lo": 0.2660655562822065,
+            "hi": 0.2824035920316008
+          },
+          "en": {
+            "reduction": 0.036018379108042176,
+            "lo": 0.030807682363314548,
+            "hi": 0.041148646559757585
+          },
+          "curated": {
+            "reduction": 0.22554177077675175,
+            "lo": 0.21707183339315883,
+            "hi": 0.2328058126057323
+          }
+        }
+      },
+      "pass": false,
+      "fail_reasons": [
+        "curated set incomplete: missing legal"
+      ]
+    },
+    "artifacts/tokenizers/bpe-64k-ro48": {
+      "role": "candidate",
+      "domains": {
+        "wiki": {
+          "docs": 2759,
+          "chars": 5021630,
+          "tokens": 1377292,
+          "chars_per_token": 3.6460169666272657,
+          "bytes_per_token": 3.8153514287456836,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "books": {
+          "docs": 237,
+          "chars": 2051739,
+          "tokens": 539291,
+          "chars_per_token": 3.804511849817631,
+          "bytes_per_token": 4.092994320320569,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "web": {
+          "docs": 570,
+          "chars": 2089884,
+          "tokens": 477648,
+          "chars_per_token": 4.375364284996483,
+          "bytes_per_token": 4.527061769336415,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "en": {
+          "docs": 230,
+          "chars": 1001867,
+          "tokens": 224154,
+          "chars_per_token": 4.469547721655648,
+          "bytes_per_token": 4.491349697083256,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "curated": {
+          "docs": 2996,
+          "chars": 7073369,
+          "tokens": 1916583,
+          "chars_per_token": 3.6906144946501143,
+          "bytes_per_token": 3.8934750021261797,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        }
+      },
+      "vs": {
+        "meta-llama/Meta-Llama-3-8B": {
+          "wiki": {
+            "reduction": 0.21675883106277571,
+            "lo": 0.20279664345906434,
+            "hi": 0.22909835222366115
+          },
+          "books": {
+            "reduction": 0.3244659396380891,
+            "lo": 0.29749775287551194,
+            "hi": 0.3477399054184218
+          },
+          "web": {
+            "reduction": 0.3160325281485332,
+            "lo": 0.30067158230625635,
+            "hi": 0.32920948181703513
+          },
+          "en": {
+            "reduction": -0.06471792484645822,
+            "lo": -0.07355838696965722,
+            "hi": -0.05692759250271551
+          },
+          "curated": {
+            "reduction": 0.25038896732987326,
+            "lo": 0.23240318338011912,
+            "hi": 0.2681619608365955
+          }
+        },
+        "google/gemma-3-4b-pt": {
+          "wiki": {
+            "reduction": 0.14922421003344322,
+            "lo": 0.14090686572655176,
+            "hi": 0.15647316835707936
+          },
+          "books": {
+            "reduction": 0.2243497546298161,
+            "lo": 0.21082550148757284,
+            "hi": 0.23528950833360096
+          },
+          "web": {
+            "reduction": 0.22720558375223876,
+            "lo": 0.21727394668201738,
+            "hi": 0.2356592890677398
+          },
+          "en": {
+            "reduction": -0.04203391721521821,
+            "lo": -0.0471274134162698,
+            "hi": -0.03774706157203056
+          },
+          "curated": {
+            "reduction": 0.1717954213699937,
+            "lo": 0.1616836725654135,
+            "hi": 0.18149619460489907
+          }
+        },
+        "utter-project/EuroLLM-9B": {
+          "wiki": {
+            "reduction": 0.14429039000156563,
+            "lo": 0.1366353464528678,
+            "hi": 0.1510666809051544
+          },
+          "books": {
+            "reduction": 0.22036003111094404,
+            "lo": 0.2108270654864003,
+            "hi": 0.22961917189594583
+          },
+          "web": {
+            "reduction": 0.22193353543218586,
+            "lo": 0.21391021887678663,
+            "hi": 0.22886321040126323
+          },
+          "en": {
+            "reduction": 0.03019054047038061,
+            "lo": 0.024740613312239312,
+            "hi": 0.03540211040044228
+          },
+          "curated": {
+            "reduction": 0.16715567626290062,
+            "lo": 0.15849250697337114,
+            "hi": 0.17534406075290554
+          }
+        }
+      },
+      "pass": false,
+      "fail_reasons": [
+        "curated reduction vs google/gemma-3-4b-pt is 17.18%, below 20%",
+        "curated reduction vs utter-project/EuroLLM-9B is 16.72%, below 20%",
+        "curated set incomplete: missing legal"
+      ]
+    },
+    "artifacts/tokenizers/bpe-64k-ro70": {
+      "role": "candidate",
+      "domains": {
+        "wiki": {
+          "docs": 2759,
+          "chars": 5021630,
+          "tokens": 1367068,
+          "chars_per_token": 3.673284723217865,
+          "bytes_per_token": 3.8438856004236803,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "books": {
+          "docs": 237,
+          "chars": 2051739,
+          "tokens": 528350,
+          "chars_per_token": 3.883295164190404,
+          "bytes_per_token": 4.177751490489259,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "web": {
+          "docs": 570,
+          "chars": 2089884,
+          "tokens": 469307,
+          "chars_per_token": 4.453127696795488,
+          "bytes_per_token": 4.607521302686727,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "en": {
+          "docs": 230,
+          "chars": 1001867,
+          "tokens": 237363,
+          "chars_per_token": 4.220822116336581,
+          "bytes_per_token": 4.241410834881595,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "curated": {
+          "docs": 2996,
+          "chars": 7073369,
+          "tokens": 1895418,
+          "chars_per_token": 3.7318253809977535,
+          "bytes_per_token": 3.9369511105202126,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        }
+      },
+      "vs": {
+        "meta-llama/Meta-Llama-3-8B": {
+          "wiki": {
+            "reduction": 0.2225730358292407,
+            "lo": 0.20830978458761584,
+            "hi": 0.23559948067311143
+          },
+          "books": {
+            "reduction": 0.3381710045370391,
+            "lo": 0.3122801897332944,
+            "hi": 0.36002129405158256
+          },
+          "web": {
+            "reduction": 0.32797641293966195,
+            "lo": 0.3132870326977887,
+            "hi": 0.34156126237436824
+          },
+          "en": {
+            "reduction": -0.12745987488659516,
+            "lo": -0.13665166642004745,
+            "hi": -0.1187515809546047
+          },
+          "curated": {
+            "reduction": 0.258666989991278,
+            "lo": 0.24013249616331012,
+            "hi": 0.2771425105021308
+          }
+        },
+        "google/gemma-3-4b-pt": {
+          "wiki": {
+            "reduction": 0.15553974201694276,
+            "lo": 0.1463439723475689,
+            "hi": 0.16363047360277228
+          },
+          "books": {
+            "reduction": 0.24008595147826184,
+            "lo": 0.22656619066460437,
+            "hi": 0.25117896688528174
+          },
+          "web": {
+            "reduction": 0.24070062241234536,
+            "lo": 0.23129496973534103,
+            "hi": 0.24975103781780372
+          },
+          "en": {
+            "reduction": -0.10343913868124521,
+            "lo": -0.10977408879022255,
+            "hi": -0.0979037663404132
+          },
+          "curated": {
+            "reduction": 0.18094135969184255,
+            "lo": 0.16976633118950124,
+            "hi": 0.19125008761477535
+          }
+        },
+        "utter-project/EuroLLM-9B": {
+          "wiki": {
+            "reduction": 0.15064254702609203,
+            "lo": 0.14219159855789698,
+            "hi": 0.15822752660185624
+          },
+          "books": {
+            "reduction": 0.23617717046542086,
+            "lo": 0.22702239501598798,
+            "hi": 0.2464652458565766
+          },
+          "web": {
+            "reduction": 0.23552063802857515,
+            "lo": 0.22778619825730684,
+            "hi": 0.24247786277935068
+          },
+          "en": {
+            "reduction": -0.02695862104771307,
+            "lo": -0.03281814125187621,
+            "hi": -0.021226106453329674
+          },
+          "curated": {
+            "reduction": 0.17635285171102666,
+            "lo": 0.16660106766027294,
+            "hi": 0.1853410733687112
+          }
+        }
+      },
+      "pass": false,
+      "fail_reasons": [
+        "curated reduction vs google/gemma-3-4b-pt is 18.09%, below 20%",
+        "curated reduction vs utter-project/EuroLLM-9B is 17.64%, below 20%",
+        "curated set incomplete: missing legal"
+      ]
+    },
+    "artifacts/tokenizers/bpe-96k-ro48": {
+      "role": "candidate",
+      "domains": {
+        "wiki": {
+          "docs": 2759,
+          "chars": 5021630,
+          "tokens": 1322815,
+          "chars_per_token": 3.7961695323987104,
+          "bytes_per_token": 3.972477632926751,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "books": {
+          "docs": 237,
+          "chars": 2051739,
+          "tokens": 518687,
+          "chars_per_token": 3.955639913859418,
+          "bytes_per_token": 4.255581882715394,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "web": {
+          "docs": 570,
+          "chars": 2089884,
+          "tokens": 460413,
+          "chars_per_token": 4.539150719028351,
+          "bytes_per_token": 4.696526813969197,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "en": {
+          "docs": 230,
+          "chars": 1001867,
+          "tokens": 218096,
+          "chars_per_token": 4.593697270926564,
+          "bytes_per_token": 4.616104834568263,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "curated": {
+          "docs": 2996,
+          "chars": 7073369,
+          "tokens": 1841502,
+          "chars_per_token": 3.841086786764283,
+          "bytes_per_token": 4.052218243585942,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        }
+      },
+      "vs": {
+        "meta-llama/Meta-Llama-3-8B": {
+          "wiki": {
+            "reduction": 0.2477389203685969,
+            "lo": 0.23450920280462073,
+            "hi": 0.2598711228671353
+          },
+          "books": {
+            "reduction": 0.3502752036156018,
+            "lo": 0.3256458223473756,
+            "hi": 0.37003739852230233
+          },
+          "web": {
+            "reduction": 0.3407121654072677,
+            "lo": 0.32528688424961005,
+            "hi": 0.35390546527843236
+          },
+          "en": {
+            "reduction": -0.03594279172940551,
+            "lo": -0.04449761417240605,
+            "hi": -0.028322178629125228
+          },
+          "curated": {
+            "reduction": 0.27975453404099704,
+            "lo": 0.26258069223929026,
+            "hi": 0.29659716380852275
+          }
+        },
+        "google/gemma-3-4b-pt": {
+          "wiki": {
+            "reduction": 0.18287554374481896,
+            "lo": 0.17486454458089884,
+            "hi": 0.19005756059025591
+          },
+          "books": {
+            "reduction": 0.25398402936387854,
+            "lo": 0.24245108377270064,
+            "hi": 0.2632272359216896
+          },
+          "web": {
+            "reduction": 0.2550903687069128,
+            "lo": 0.24475449034542485,
+            "hi": 0.26386193269188185
+          },
+          "en": {
+            "reduction": -0.01387184350477888,
+            "lo": -0.0176926878965471,
+            "hi": -0.010392811123177692
+          },
+          "curated": {
+            "reduction": 0.2042398435359628,
+            "lo": 0.1947489504854779,
+            "hi": 0.21284448791924016
+          }
+        },
+        "utter-project/EuroLLM-9B": {
+          "wiki": {
+            "reduction": 0.1781368745697507,
+            "lo": 0.1706750030071561,
+            "hi": 0.18486654089694976
+          },
+          "books": {
+            "reduction": 0.25014673609765825,
+            "lo": 0.2417996168150569,
+            "hi": 0.25978574889195927
+          },
+          "web": {
+            "reduction": 0.2500085520067895,
+            "lo": 0.24150155314929533,
+            "hi": 0.25704198739320083
+          },
+          "en": {
+            "reduction": 0.05640067147777028,
+            "lo": 0.050969559094355965,
+            "hi": 0.061859933460959415
+          },
+          "curated": {
+            "reduction": 0.19978185768604018,
+            "lo": 0.19187515024978508,
+            "hi": 0.20714064955535727
+          }
+        }
+      },
+      "pass": false,
+      "fail_reasons": [
+        "curated reduction vs utter-project/EuroLLM-9B is 19.98%, below 20%",
+        "curated set incomplete: missing legal"
+      ]
+    },
+    "artifacts/tokenizers/bpe-96k-ro70": {
+      "role": "candidate",
+      "domains": {
+        "wiki": {
+          "docs": 2759,
+          "chars": 5021630,
+          "tokens": 1314394,
+          "chars_per_token": 3.8204906595739176,
+          "bytes_per_token": 3.9979283228620948,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "books": {
+          "docs": 237,
+          "chars": 2051739,
+          "tokens": 508889,
+          "chars_per_token": 4.031800648078461,
+          "bytes_per_token": 4.337517611895718,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "web": {
+          "docs": 570,
+          "chars": 2089884,
+          "tokens": 453880,
+          "chars_per_token": 4.604485767163127,
+          "bytes_per_token": 4.764127082048119,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "en": {
+          "docs": 230,
+          "chars": 1001867,
+          "tokens": 228162,
+          "chars_per_token": 4.391033563871284,
+          "bytes_per_token": 4.41245255564029,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "curated": {
+          "docs": 2996,
+          "chars": 7073369,
+          "tokens": 1823283,
+          "chars_per_token": 3.879468519149249,
+          "bytes_per_token": 4.092709689060887,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        }
+      },
+      "vs": {
+        "meta-llama/Meta-Llama-3-8B": {
+          "wiki": {
+            "reduction": 0.2525277914893327,
+            "lo": 0.2389009810487447,
+            "hi": 0.26501877496479864
+          },
+          "books": {
+            "reduction": 0.36254850823857154,
+            "lo": 0.33872613743813407,
+            "hi": 0.3813343876694193
+          },
+          "web": {
+            "reduction": 0.3500670868004393,
+            "lo": 0.3347097673571279,
+            "hi": 0.36361396510137045
+          },
+          "en": {
+            "reduction": -0.08375568211505313,
+            "lo": -0.09249725926327335,
+            "hi": -0.07562302775305452
+          },
+          "curated": {
+            "reduction": 0.2868803216558392,
+            "lo": 0.2692171626525043,
+            "hi": 0.3039324223903911
+          }
+        },
+        "google/gemma-3-4b-pt": {
+          "wiki": {
+            "reduction": 0.18807733314554753,
+            "lo": 0.17951920432670276,
+            "hi": 0.19568870860244436
+          },
+          "books": {
+            "reduction": 0.2680762747455687,
+            "lo": 0.25640976795817394,
+            "hi": 0.27765722787879443
+          },
+          "web": {
+            "reduction": 0.2656602149563405,
+            "lo": 0.25528969000354274,
+            "hi": 0.27502831147773044
+          },
+          "en": {
+            "reduction": -0.06066607162780313,
+            "lo": -0.06546573347738271,
+            "hi": -0.05628234479308958
+          },
+          "curated": {
+            "reduction": 0.21211273984051104,
+            "lo": 0.20194953954125672,
+            "hi": 0.22165915195992736
+          }
+        },
+        "utter-project/EuroLLM-9B": {
+          "wiki": {
+            "reduction": 0.18336883019411854,
+            "lo": 0.17533671478006463,
+            "hi": 0.19055919425384016
+          },
+          "books": {
+            "reduction": 0.2643114679681604,
+            "lo": 0.2558099368631138,
+            "hi": 0.2748856535893862
+          },
+          "web": {
+            "reduction": 0.26065050636024967,
+            "lo": 0.25206149262210265,
+            "hi": 0.26806824922116157
+          },
+          "en": {
+            "reduction": 0.012849800114220433,
+            "lo": 0.007461856266549938,
+            "hi": 0.01812006119555909
+          },
+          "curated": {
+            "reduction": 0.2076988593155894,
+            "lo": 0.19899620055095413,
+            "hi": 0.21572015883059725
+          }
+        }
+      },
+      "pass": false,
+      "fail_reasons": [
+        "curated set incomplete: missing legal"
+      ]
+    },
+    "meta-llama/Meta-Llama-3-8B": {
+      "role": "baseline",
+      "domains": {
+        "wiki": {
+          "docs": 2759,
+          "chars": 5021630,
+          "tokens": 1758452,
+          "chars_per_token": 2.8557105909060922,
+          "bytes_per_token": 2.988340312957078,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "books": {
+          "docs": 237,
+          "chars": 2051739,
+          "tokens": 798318,
+          "chars_per_token": 2.5700773376023087,
+          "bytes_per_token": 2.764957072244394,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "web": {
+          "docs": 570,
+          "chars": 2089884,
+          "tokens": 698349,
+          "chars_per_token": 2.992606848438245,
+          "bytes_per_token": 3.096362993288456,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "en": {
+          "docs": 230,
+          "chars": 1001867,
+          "tokens": 210529,
+          "chars_per_token": 4.7588075752034165,
+          "bytes_per_token": 4.7820205292382525,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "curated": {
+          "docs": 2996,
+          "chars": 7073369,
+          "tokens": 2556770,
+          "chars_per_token": 2.76652534252201,
+          "bytes_per_token": 2.9185918170191294,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        }
+      }
+    },
+    "google/gemma-3-4b-pt": {
+      "role": "baseline",
+      "domains": {
+        "wiki": {
+          "docs": 2759,
+          "chars": 5021630,
+          "tokens": 1618866,
+          "chars_per_token": 3.101942965013781,
+          "bytes_per_token": 3.24600862579114,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "books": {
+          "docs": 237,
+          "chars": 2051739,
+          "tokens": 695276,
+          "chars_per_token": 2.950970549824818,
+          "bytes_per_token": 3.1747320488554185,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "web": {
+          "docs": 570,
+          "chars": 2089884,
+          "tokens": 618079,
+          "chars_per_token": 3.38125708849516,
+          "bytes_per_token": 3.4984880573518917,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "en": {
+          "docs": 230,
+          "chars": 1001867,
+          "tokens": 215112,
+          "chars_per_token": 4.657420320577188,
+          "bytes_per_token": 4.680138718435048,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "curated": {
+          "docs": 2996,
+          "chars": 7073369,
+          "tokens": 2314142,
+          "chars_per_token": 3.0565838224274913,
+          "bytes_per_token": 3.2245938235423757,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        }
+      }
+    },
+    "utter-project/EuroLLM-9B": {
+      "role": "baseline",
+      "domains": {
+        "wiki": {
+          "docs": 2759,
+          "chars": 5021630,
+          "tokens": 1609532,
+          "chars_per_token": 3.119931756560292,
+          "bytes_per_token": 3.264832883098938,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "books": {
+          "docs": 237,
+          "chars": 2051739,
+          "tokens": 691718,
+          "chars_per_token": 2.9661495002298626,
+          "bytes_per_token": 3.1910619645578113,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "web": {
+          "docs": 570,
+          "chars": 2089884,
+          "tokens": 613891,
+          "chars_per_token": 3.4043242204234954,
+          "bytes_per_token": 3.522354945747698,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "en": {
+          "docs": 230,
+          "chars": 1001867,
+          "tokens": 231132,
+          "chars_per_token": 4.334609660280705,
+          "bytes_per_token": 4.355753422286832,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        },
+        "curated": {
+          "docs": 2996,
+          "chars": 7073369,
+          "tokens": 2301250,
+          "chars_per_token": 3.0737073329712112,
+          "bytes_per_token": 3.24265855513308,
+          "roundtrip_failures": 0,
+          "diacritics_kept": 1.0
+        }
+      }
+    }
+  },
+  "not_for_gate": [],
+  "baseline_sources": {
+    "meta-llama/Meta-Llama-3-8B": {
+      "source": "NousResearch/Meta-Llama-3-8B",
+      "revision": "315b20096dc791d381d514deb5f8bd9c8d6d3061",
+      "tokenizer_sha256": "e134af98b985517b4f068e3755ae90d4e9cd2d45d328325dc503f1c6b2d06cc7",
+      "verified_copy_of": {
+        "official": "meta-llama/Meta-Llama-3-8B",
+        "identical": true,
+        "official_revision": "8cde5ca8380496c9a6cc7ef3a8b46a0372a1d920",
+        "copy_revision": "315b20096dc791d381d514deb5f8bd9c8d6d3061",
+        "files": {
+          "special_tokens_map.json": true,
+          "tokenizer.json": true,
+          "tokenizer_config.json": true
+        }
+      }
+    },
+    "google/gemma-3-4b-pt": {
+      "source": "axolotl-mirrors/gemma-3-4b-pt",
+      "revision": "8b15dff57cf732924410f7ba4121a34d2ff1b787",
+      "tokenizer_sha256": "7d4046bf0505a327dd5a0abbb427ecd4fc82f99c2ceaa170bc61ecde12809b0c",
+      "verified_copy_of": {
+        "official": "google/gemma-3-4b-pt",
+        "identical": true,
+        "official_revision": "cc012e0a6d0787b4adcc0fa2c4da74402494554d",
+        "copy_revision": "8b15dff57cf732924410f7ba4121a34d2ff1b787",
+        "files": {
+          "added_tokens.json": true,
+          "special_tokens_map.json": true,
+          "tokenizer.json": true,
+          "tokenizer.model": true,
+          "tokenizer_config.json": true
+        }
+      }
+    },
+    "utter-project/EuroLLM-9B": {
+      "source": "utter-project/EuroLLM-9B",
+      "revision": "1abc0071caf6ec97e963109ccad5867b7891452a",
+      "tokenizer_sha256": "a25fe2b15ebf63338f3a9bda8655ea6ffbb7eafe719fdd891f42a0e468aae982"
+    }
+  },
+  "reference_sources": {},
+  "commit": "1045d216fe89fcfc7a8835605e1ba5d620514606-dirty",
+  "inputs": {
+    "domains": [
+      "wiki=eval/tokenizer/wiki.jsonl",
+      "books=eval/tokenizer/books.jsonl",
+      "web=artifacts/heldout/web.jsonl",
+      "en=artifacts/heldout/en.jsonl"
+    ],
+    "texts": null,
+    "files": {
+      "wiki": {
+        "eval/tokenizer/wiki.jsonl": "150a3b81dacaa004abadf8c3b01b52e562c6dd5fe5650e11d65e1bee4d478513"
+      },
+      "books": {
+        "eval/tokenizer/books.jsonl": "36eb010aaf046fea9a20b5fffcf9fda0ea7387aff5ec6f2dd95619817890b281"
+      },
+      "web": {
+        "artifacts/heldout/web.jsonl": "15e1132aef31a1c831a5000304f2b04b48fc89b3ffd9ffe048d77136e637d4e0"
+      },
+      "en": {
+        "artifacts/heldout/en.jsonl": "89e52e27c40b7ef9f31062988deeef32afd2272d3a4a2b6eee240e7aaf6b3ee8"
+      }
+    },
+    "max_docs": null,
+    "resamples": 1000
+  },
+  "manifests": {
+    "heldout": {
+      "eval/tokenizer/manifest.json": {
+        "created": "2026-12-27T20:52:22+00:00",
+        "commit": "1045d216fe89fcfc7a8835605e1ba5d620514606-dirty",
+        "fraction": 0.02,
+        "min_chars": 1000000,
+        "max_chars": 5000000,
+        "domains": {
+          "wiki": {
+            "source": "wikimedia/wikipedia 20231101.ro",
+            "licence": "CC BY-SA 4.0",
+            "verified": false,
+            "committed": true,
+            "fraction": 0.02,
+            "where": null,
+            "exclude": null,
+            "files": {
+              "corpora/wikipedia/20231101.ro/train-00000-of-00002.parquet": "3caae45c692dfa9b205225d2700ab756922700e522c9824aefeb43a075ce653a",
+              "corpora/wikipedia/20231101.ro/train-00001-of-00002.parquet": "c8ee8de1caeac0abd6895db203c740fec4e699f54a3734239a4ec23bceaad565"
+            },
+            "docs": 2759,
+            "chars": 5021630,
+            "cnp_masked": 0,
+            "path": "eval/tokenizer/wiki.jsonl"
+          },
+          "books": {
+            "source": "wikimedia/wikisource 20231201.ro",
+            "licence": "CC BY-SA 4.0 (public-domain works)",
+            "verified": false,
+            "committed": true,
+            "fraction": 0.02,
+            "where": null,
+            "exclude": null,
+            "files": {
+              "corpora/wikisource/20231201.ro/train-00000-of-00001.parquet": "eb52fd71543a52bd0f90f2be18354ae09f8cef441e6d9affb5dc75127d693a40"
+            },
+            "docs": 237,
+            "chars": 2051739,
+            "cnp_masked": 0,
+            "path": "eval/tokenizer/books.jsonl"
+          },
+          "web": {
+            "source": "pipeline sample output (FineWeb-2, HPLT 2)",
+            "licence": "per source (ADR 0001)",
+            "verified": false,
+            "committed": false,
+            "fraction": 0.02,
+            "where": null,
+            "exclude": {
+              "source": "institutional"
+            },
+            "files": {
+              "outputs/sample/filtered/000_00000.parquet": "c2c3083261ebe1a5eee564626aa6ef537c44983f46966dabfe107264a2fb6b88",
+              "outputs/sample/filtered/000_00001.parquet": "310489c62571e0ea4017ff2120d288e532136fa0c12c715de058c501f4ec5daf"
+            },
+            "docs": 570,
+            "chars": 2089884,
+            "cnp_masked": 0,
+            "path": "artifacts/heldout/web.jsonl"
+          },
+          "en": {
+            "source": "data/fetch_other.py en_edu held-out split (FineWeb-Edu)",
+            "licence": "ODC-By 1.0",
+            "verified": false,
+            "committed": false,
+            "fraction": 1.0,
+            "where": null,
+            "exclude": null,
+            "files": {
+              "corpora/other/en_edu/heldout.jsonl": "8737e4b8c974f9805c3ce3ede6255c13cab61f8c78229971476114ca395de50b"
+            },
+            "docs": 230,
+            "chars": 1001867,
+            "cnp_masked": 0,
+            "path": "artifacts/heldout/en.jsonl"
+          }
+        },
+        "skipped": {
+          "legal": "no institutional source in the local sample (tasks T030)"
+        }
+      },
+      "artifacts/heldout/manifest.json": {
+        "created": "2026-12-27T20:52:22+00:00",
+        "commit": "1045d216fe89fcfc7a8835605e1ba5d620514606-dirty",
+        "fraction": 0.02,
+        "min_chars": 1000000,
+        "max_chars": 5000000,
+        "domains": {
+          "wiki": {
+            "source": "wikimedia/wikipedia 20231101.ro",
+            "licence": "CC BY-SA 4.0",
+            "verified": false,
+            "committed": true,
+            "fraction": 0.02,
+            "where": null,
+            "exclude": null,
+            "files": {
+              "corpora/wikipedia/20231101.ro/train-00000-of-00002.parquet": "3caae45c692dfa9b205225d2700ab756922700e522c9824aefeb43a075ce653a",
+              "corpora/wikipedia/20231101.ro/train-00001-of-00002.parquet": "c8ee8de1caeac0abd6895db203c740fec4e699f54a3734239a4ec23bceaad565"
+            },
+            "docs": 2759,
+            "chars": 5021630,
+            "cnp_masked": 0,
+            "path": "eval/tokenizer/wiki.jsonl"
+          },
+          "books": {
+            "source": "wikimedia/wikisource 20231201.ro",
+            "licence": "CC BY-SA 4.0 (public-domain works)",
+            "verified": false,
+            "committed": true,
+            "fraction": 0.02,
+            "where": null,
+            "exclude": null,
+            "files": {
+              "corpora/wikisource/20231201.ro/train-00000-of-00001.parquet": "eb52fd71543a52bd0f90f2be18354ae09f8cef441e6d9affb5dc75127d693a40"
+            },
+            "docs": 237,
+            "chars": 2051739,
+            "cnp_masked": 0,
+            "path": "eval/tokenizer/books.jsonl"
+          },
+          "web": {
+            "source": "pipeline sample output (FineWeb-2, HPLT 2)",
+            "licence": "per source (ADR 0001)",
+            "verified": false,
+            "committed": false,
+            "fraction": 0.02,
+            "where": null,
+            "exclude": {
+              "source": "institutional"
+            },
+            "files": {
+              "outputs/sample/filtered/000_00000.parquet": "c2c3083261ebe1a5eee564626aa6ef537c44983f46966dabfe107264a2fb6b88",
+              "outputs/sample/filtered/000_00001.parquet": "310489c62571e0ea4017ff2120d288e532136fa0c12c715de058c501f4ec5daf"
+            },
+            "docs": 570,
+            "chars": 2089884,
+            "cnp_masked": 0,
+            "path": "artifacts/heldout/web.jsonl"
+          },
+          "en": {
+            "source": "data/fetch_other.py en_edu held-out split (FineWeb-Edu)",
+            "licence": "ODC-By 1.0",
+            "verified": false,
+            "committed": false,
+            "fraction": 1.0,
+            "where": null,
+            "exclude": null,
+            "files": {
+              "corpora/other/en_edu/heldout.jsonl": "8737e4b8c974f9805c3ce3ede6255c13cab61f8c78229971476114ca395de50b"
+            },
+            "docs": 230,
+            "chars": 1001867,
+            "cnp_masked": 0,
+            "path": "artifacts/heldout/en.jsonl"
+          }
+        },
+        "skipped": {
+          "legal": "no institutional source in the local sample (tasks T030)"
+        }
+      }
+    },
+    "candidates": {
+      "artifacts/tokenizers/bpe-128k-ro48": {
+        "name": "bpe-128k-ro48",
+        "vocab_size": 128000,
+        "vocab_size_requested": 128000,
+        "ro_share": 0.475,
+        "min_frequency": 2,
+        "max_chars": 2000000000,
+        "budget_chars": 136668308,
+        "seed": null,
+        "commit": "1045d216fe89fcfc7a8835605e1ba5d620514606-dirty",
+        "sources": {
+          "ro": {
+            "outputs/sample/filtered/000_00000.parquet": {
+              "sha256": "c2c3083261ebe1a5eee564626aa6ef537c44983f46966dabfe107264a2fb6b88",
+              "licence": "per source, see ADR 0001",
+              "verified": false,
+              "dataset": null
+            },
+            "outputs/sample/filtered/000_00001.parquet": {
+              "sha256": "310489c62571e0ea4017ff2120d288e532136fa0c12c715de058c501f4ec5daf",
+              "licence": "per source, see ADR 0001",
+              "verified": false,
+              "dataset": null
+            }
+          },
+          "other": {
+            "corpora/other/code/train.parquet": {
+              "sha256": "c680823f74afd5373e06044a47808c208a1f2001ca7c08d6edca8fda698cb7e4",
+              "licence": "per file; permissive only (MIT, Apache-2.0, BSD, ISC, ...)",
+              "verified": false,
+              "dataset": "parquet"
+            },
+            "corpora/other/en_edu/train.parquet": {
+              "sha256": "8d1aa1eff971b11342d411111465934f750046046eda09956466d149e106c37d",
+              "licence": "ODC-By 1.0",
+              "verified": false,
+              "dataset": "HuggingFaceFW/fineweb-edu"
+            },
+            "corpora/other/maths/train.parquet": {
+              "sha256": "d3c57c8791b92b7d3df1b5bfcf842408b0f4e884c3b1f1e8e73c788dcf68b1a6",
+              "licence": "ODC-By 1.0",
+              "verified": false,
+              "dataset": "HuggingFaceTB/finemath"
+            }
+          }
+        },
+        "chars": {
+          "ro": 64854436,
+          "other": 71684338
+        },
+        "chars_by_source": {
+          "outputs/sample/filtered/000_00000.parquet": 57407356,
+          "corpora/other/code/train.parquet": 30511456,
+          "corpora/other/en_edu/train.parquet": 41172882,
+          "outputs/sample/filtered/000_00001.parquet": 7447080
+        },
+        "skipped_overshoot": 0,
+        "filter": {
+          "settings": {
+            "max_non_latin": 0.05,
+            "min_lid_score": 0.8,
+            "min_stop_share": 0.01,
+            "min_words_for_stop": 20
+          },
+          "ro": {
+            "docs": 27114,
+            "chars": 95667816,
+            "by_source": {
+              "outputs/sample/filtered/000_00000.parquet": 57407356,
+              "outputs/sample/filtered/000_00001.parquet": 38260460
+            },
+            "dropped_docs": {
+              "lid": 2,
+              "heldout": 1805,
+              "stop_words": 66,
+              "non_latin": 102
+            },
+            "dropped_chars": {
+              "lid": 8828,
+              "heldout": 6084740,
+              "stop_words": 49795,
+              "non_latin": 655129
+            }
+          },
+          "other": {
+            "docs": 18623,
+            "chars": 106661136,
+            "by_source": {
+              "corpora/other/code/train.parquet": 30511456,
+              "corpora/other/en_edu/train.parquet": 60789099,
+              "corpora/other/maths/train.parquet": 15360581
+            },
+            "dropped_docs": {
+              "heldout": 40
+            },
+            "dropped_chars": {
+              "heldout": 242023
+            }
+          }
+        },
+        "heldout": {
+          "dirs": {
+            "eval/tokenizer": {
+              "manifest": "eval/tokenizer/manifest.json",
+              "manifest_sha256": "5b3ea0db7f767860fb0600e6054fd3ee938f79871b139d6a31b26e96e87693b2",
+              "files": {
+                "eval/tokenizer/books.jsonl": "36eb010aaf046fea9a20b5fffcf9fda0ea7387aff5ec6f2dd95619817890b281",
+                "eval/tokenizer/wiki.jsonl": "150a3b81dacaa004abadf8c3b01b52e562c6dd5fe5650e11d65e1bee4d478513"
+              }
+            },
+            "artifacts/heldout": {
+              "manifest": "artifacts/heldout/manifest.json",
+              "manifest_sha256": "5b3ea0db7f767860fb0600e6054fd3ee938f79871b139d6a31b26e96e87693b2",
+              "files": {
+                "artifacts/heldout/en.jsonl": "89e52e27c40b7ef9f31062988deeef32afd2272d3a4a2b6eee240e7aaf6b3ee8",
+                "artifacts/heldout/web.jsonl": "15e1132aef31a1c831a5000304f2b04b48fc89b3ffd9ffe048d77136e637d4e0"
+              }
+            }
+          }
+        },
+        "special_tokens": 128,
+        "tokenizer_sha256": "9225ae62c42ab28a16deb5cdd1021312e6c26d67d99ac874243307dd32a31984"
+      },
+      "artifacts/tokenizers/bpe-128k-ro70": {
+        "name": "bpe-128k-ro70",
+        "vocab_size": 128000,
+        "vocab_size_requested": 128000,
+        "ro_share": 0.7,
+        "min_frequency": 2,
+        "max_chars": 2000000000,
+        "budget_chars": 136668308,
+        "seed": null,
+        "commit": "1045d216fe89fcfc7a8835605e1ba5d620514606-dirty",
+        "sources": {
+          "ro": {
+            "outputs/sample/filtered/000_00000.parquet": {
+              "sha256": "c2c3083261ebe1a5eee564626aa6ef537c44983f46966dabfe107264a2fb6b88",
+              "licence": "per source, see ADR 0001",
+              "verified": false,
+              "dataset": null
+            },
+            "outputs/sample/filtered/000_00001.parquet": {
+              "sha256": "310489c62571e0ea4017ff2120d288e532136fa0c12c715de058c501f4ec5daf",
+              "licence": "per source, see ADR 0001",
+              "verified": false,
+              "dataset": null
+            }
+          },
+          "other": {
+            "corpora/other/code/train.parquet": {
+              "sha256": "c680823f74afd5373e06044a47808c208a1f2001ca7c08d6edca8fda698cb7e4",
+              "licence": "per file; permissive only (MIT, Apache-2.0, BSD, ISC, ...)",
+              "verified": false,
+              "dataset": "parquet"
+            },
+            "corpora/other/en_edu/train.parquet": {
+              "sha256": "8d1aa1eff971b11342d411111465934f750046046eda09956466d149e106c37d",
+              "licence": "ODC-By 1.0",
+              "verified": false,
+              "dataset": "HuggingFaceFW/fineweb-edu"
+            },
+            "corpora/other/maths/train.parquet": {
+              "sha256": "d3c57c8791b92b7d3df1b5bfcf842408b0f4e884c3b1f1e8e73c788dcf68b1a6",
+              "licence": "ODC-By 1.0",
+              "verified": false,
+              "dataset": "HuggingFaceTB/finemath"
+            }
+          }
+        },
+        "chars": {
+          "ro": 95573890,
+          "other": 40966086
+        },
+        "chars_by_source": {
+          "outputs/sample/filtered/000_00000.parquet": 57407356,
+          "corpora/other/code/train.parquet": 30511456,
+          "corpora/other/en_edu/train.parquet": 10454630,
+          "outputs/sample/filtered/000_00001.parquet": 38166534
+        },
+        "skipped_overshoot": 0,
+        "filter": {
+          "settings": {
+            "max_non_latin": 0.05,
+            "min_lid_score": 0.8,
+            "min_stop_share": 0.01,
+            "min_words_for_stop": 20
+          },
+          "ro": {
+            "docs": 27114,
+            "chars": 95667816,
+            "by_source": {
+              "outputs/sample/filtered/000_00000.parquet": 57407356,
+              "outputs/sample/filtered/000_00001.parquet": 38260460
+            },
+            "dropped_docs": {
+              "lid": 2,
+              "heldout": 1805,
+              "stop_words": 66,
+              "non_latin": 102
+            },
+            "dropped_chars": {
+              "lid": 8828,
+              "heldout": 6084740,
+              "stop_words": 49795,
+              "non_latin": 655129
+            }
+          },
+          "other": {
+            "docs": 18623,
+            "chars": 106661136,
+            "by_source": {
+              "corpora/other/code/train.parquet": 30511456,
+              "corpora/other/en_edu/train.parquet": 60789099,
+              "corpora/other/maths/train.parquet": 15360581
+            },
+            "dropped_docs": {
+              "heldout": 40
+            },
+            "dropped_chars": {
+              "heldout": 242023
+            }
+          }
+        },
+        "heldout": {
+          "dirs": {
+            "eval/tokenizer": {
+              "manifest": "eval/tokenizer/manifest.json",
+              "manifest_sha256": "5b3ea0db7f767860fb0600e6054fd3ee938f79871b139d6a31b26e96e87693b2",
+              "files": {
+                "eval/tokenizer/books.jsonl": "36eb010aaf046fea9a20b5fffcf9fda0ea7387aff5ec6f2dd95619817890b281",
+                "eval/tokenizer/wiki.jsonl": "150a3b81dacaa004abadf8c3b01b52e562c6dd5fe5650e11d65e1bee4d478513"
+              }
+            },
+            "artifacts/heldout": {
+              "manifest": "artifacts/heldout/manifest.json",
+              "manifest_sha256": "5b3ea0db7f767860fb0600e6054fd3ee938f79871b139d6a31b26e96e87693b2",
+              "files": {
+                "artifacts/heldout/en.jsonl": "89e52e27c40b7ef9f31062988deeef32afd2272d3a4a2b6eee240e7aaf6b3ee8",
+                "artifacts/heldout/web.jsonl": "15e1132aef31a1c831a5000304f2b04b48fc89b3ffd9ffe048d77136e637d4e0"
+              }
+            }
+          }
+        },
+        "special_tokens": 128,
+        "tokenizer_sha256": "f18fe66d98373376dd466106dd0e4984a6d666e3c43e2706ca9cdf851a9dbf65"
+      },
+      "artifacts/tokenizers/bpe-64k-ro48": {
+        "name": "bpe-64k-ro48",
+        "vocab_size": 64000,
+        "vocab_size_requested": 64000,
+        "ro_share": 0.475,
+        "min_frequency": 2,
+        "max_chars": 2000000000,
+        "budget_chars": 136668308,
+        "seed": null,
+        "commit": "1045d216fe89fcfc7a8835605e1ba5d620514606-dirty",
+        "sources": {
+          "ro": {
+            "outputs/sample/filtered/000_00000.parquet": {
+              "sha256": "c2c3083261ebe1a5eee564626aa6ef537c44983f46966dabfe107264a2fb6b88",
+              "licence": "per source, see ADR 0001",
+              "verified": false,
+              "dataset": null
+            },
+            "outputs/sample/filtered/000_00001.parquet": {
+              "sha256": "310489c62571e0ea4017ff2120d288e532136fa0c12c715de058c501f4ec5daf",
+              "licence": "per source, see ADR 0001",
+              "verified": false,
+              "dataset": null
+            }
+          },
+          "other": {
+            "corpora/other/code/train.parquet": {
+              "sha256": "c680823f74afd5373e06044a47808c208a1f2001ca7c08d6edca8fda698cb7e4",
+              "licence": "per file; permissive only (MIT, Apache-2.0, BSD, ISC, ...)",
+              "verified": false,
+              "dataset": "parquet"
+            },
+            "corpora/other/en_edu/train.parquet": {
+              "sha256": "8d1aa1eff971b11342d411111465934f750046046eda09956466d149e106c37d",
+              "licence": "ODC-By 1.0",
+              "verified": false,
+              "dataset": "HuggingFaceFW/fineweb-edu"
+            },
+            "corpora/other/maths/train.parquet": {
+              "sha256": "d3c57c8791b92b7d3df1b5bfcf842408b0f4e884c3b1f1e8e73c788dcf68b1a6",
+              "licence": "ODC-By 1.0",
+              "verified": false,
+              "dataset": "HuggingFaceTB/finemath"
+            }
+          }
+        },
+        "chars": {
+          "ro": 64854436,
+          "other": 71684338
+        },
+        "chars_by_source": {
+          "outputs/sample/filtered/000_00000.parquet": 57407356,
+          "corpora/other/code/train.parquet": 30511456,
+          "corpora/other/en_edu/train.parquet": 41172882,
+          "outputs/sample/filtered/000_00001.parquet": 7447080
+        },
+        "skipped_overshoot": 0,
+        "filter": {
+          "settings": {
+            "max_non_latin": 0.05,
+            "min_lid_score": 0.8,
+            "min_stop_share": 0.01,
+            "min_words_for_stop": 20
+          },
+          "ro": {
+            "docs": 27114,
+            "chars": 95667816,
+            "by_source": {
+              "outputs/sample/filtered/000_00000.parquet": 57407356,
+              "outputs/sample/filtered/000_00001.parquet": 38260460
+            },
+            "dropped_docs": {
+              "lid": 2,
+              "heldout": 1805,
+              "stop_words": 66,
+              "non_latin": 102
+            },
+            "dropped_chars": {
+              "lid": 8828,
+              "heldout": 6084740,
+              "stop_words": 49795,
+              "non_latin": 655129
+            }
+          },
+          "other": {
+            "docs": 18623,
+            "chars": 106661136,
+            "by_source": {
+              "corpora/other/code/train.parquet": 30511456,
+              "corpora/other/en_edu/train.parquet": 60789099,
+              "corpora/other/maths/train.parquet": 15360581
+            },
+            "dropped_docs": {
+              "heldout": 40
+            },
+            "dropped_chars": {
+              "heldout": 242023
+            }
+          }
+        },
+        "heldout": {
+          "dirs": {
+            "eval/tokenizer": {
+              "manifest": "eval/tokenizer/manifest.json",
+              "manifest_sha256": "5b3ea0db7f767860fb0600e6054fd3ee938f79871b139d6a31b26e96e87693b2",
+              "files": {
+                "eval/tokenizer/books.jsonl": "36eb010aaf046fea9a20b5fffcf9fda0ea7387aff5ec6f2dd95619817890b281",
+                "eval/tokenizer/wiki.jsonl": "150a3b81dacaa004abadf8c3b01b52e562c6dd5fe5650e11d65e1bee4d478513"
+              }
+            },
+            "artifacts/heldout": {
+              "manifest": "artifacts/heldout/manifest.json",
+              "manifest_sha256": "5b3ea0db7f767860fb0600e6054fd3ee938f79871b139d6a31b26e96e87693b2",
+              "files": {
+                "artifacts/heldout/en.jsonl": "89e52e27c40b7ef9f31062988deeef32afd2272d3a4a2b6eee240e7aaf6b3ee8",
+                "artifacts/heldout/web.jsonl": "15e1132aef31a1c831a5000304f2b04b48fc89b3ffd9ffe048d77136e637d4e0"
+              }
+            }
+          }
+        },
+        "special_tokens": 128,
+        "tokenizer_sha256": "9aff4a69876c3ddaf83dfd508b8f36b0c2fd8fc4ec0e8e2d3551d72754611497"
+      },
+      "artifacts/tokenizers/bpe-64k-ro70": {
+        "name": "bpe-64k-ro70",
+        "vocab_size": 64000,
+        "vocab_size_requested": 64000,
+        "ro_share": 0.7,
+        "min_frequency": 2,
+        "max_chars": 2000000000,
+        "budget_chars": 136668308,
+        "seed": null,
+        "commit": "1045d216fe89fcfc7a8835605e1ba5d620514606-dirty",
+        "sources": {
+          "ro": {
+            "outputs/sample/filtered/000_00000.parquet": {
+              "sha256": "c2c3083261ebe1a5eee564626aa6ef537c44983f46966dabfe107264a2fb6b88",
+              "licence": "per source, see ADR 0001",
+              "verified": false,
+              "dataset": null
+            },
+            "outputs/sample/filtered/000_00001.parquet": {
+              "sha256": "310489c62571e0ea4017ff2120d288e532136fa0c12c715de058c501f4ec5daf",
+              "licence": "per source, see ADR 0001",
+              "verified": false,
+              "dataset": null
+            }
+          },
+          "other": {
+            "corpora/other/code/train.parquet": {
+              "sha256": "c680823f74afd5373e06044a47808c208a1f2001ca7c08d6edca8fda698cb7e4",
+              "licence": "per file; permissive only (MIT, Apache-2.0, BSD, ISC, ...)",
+              "verified": false,
+              "dataset": "parquet"
+            },
+            "corpora/other/en_edu/train.parquet": {
+              "sha256": "8d1aa1eff971b11342d411111465934f750046046eda09956466d149e106c37d",
+              "licence": "ODC-By 1.0",
+              "verified": false,
+              "dataset": "HuggingFaceFW/fineweb-edu"
+            },
+            "corpora/other/maths/train.parquet": {
+              "sha256": "d3c57c8791b92b7d3df1b5bfcf842408b0f4e884c3b1f1e8e73c788dcf68b1a6",
+              "licence": "ODC-By 1.0",
+              "verified": false,
+              "dataset": "HuggingFaceTB/finemath"
+            }
+          }
+        },
+        "chars": {
+          "ro": 95573890,
+          "other": 40966086
+        },
+        "chars_by_source": {
+          "outputs/sample/filtered/000_00000.parquet": 57407356,
+          "corpora/other/code/train.parquet": 30511456,
+          "corpora/other/en_edu/train.parquet": 10454630,
+          "outputs/sample/filtered/000_00001.parquet": 38166534
+        },
+        "skipped_overshoot": 0,
+        "filter": {
+          "settings": {
+            "max_non_latin": 0.05,
+            "min_lid_score": 0.8,
+            "min_stop_share": 0.01,
+            "min_words_for_stop": 20
+          },
+          "ro": {
+            "docs": 27114,
+            "chars": 95667816,
+            "by_source": {
+              "outputs/sample/filtered/000_00000.parquet": 57407356,
+              "outputs/sample/filtered/000_00001.parquet": 38260460
+            },
+            "dropped_docs": {
+              "lid": 2,
+              "heldout": 1805,
+              "stop_words": 66,
+              "non_latin": 102
+            },
+            "dropped_chars": {
+              "lid": 8828,
+              "heldout": 6084740,
+              "stop_words": 49795,
+              "non_latin": 655129
+            }
+          },
+          "other": {
+            "docs": 18623,
+            "chars": 106661136,
+            "by_source": {
+              "corpora/other/code/train.parquet": 30511456,
+              "corpora/other/en_edu/train.parquet": 60789099,
+              "corpora/other/maths/train.parquet": 15360581
+            },
+            "dropped_docs": {
+              "heldout": 40
+            },
+            "dropped_chars": {
+              "heldout": 242023
+            }
+          }
+        },
+        "heldout": {
+          "dirs": {
+            "eval/tokenizer": {
+              "manifest": "eval/tokenizer/manifest.json",
+              "manifest_sha256": "5b3ea0db7f767860fb0600e6054fd3ee938f79871b139d6a31b26e96e87693b2",
+              "files": {
+                "eval/tokenizer/books.jsonl": "36eb010aaf046fea9a20b5fffcf9fda0ea7387aff5ec6f2dd95619817890b281",
+                "eval/tokenizer/wiki.jsonl": "150a3b81dacaa004abadf8c3b01b52e562c6dd5fe5650e11d65e1bee4d478513"
+              }
+            },
+            "artifacts/heldout": {
+              "manifest": "artifacts/heldout/manifest.json",
+              "manifest_sha256": "5b3ea0db7f767860fb0600e6054fd3ee938f79871b139d6a31b26e96e87693b2",
+              "files": {
+                "artifacts/heldout/en.jsonl": "89e52e27c40b7ef9f31062988deeef32afd2272d3a4a2b6eee240e7aaf6b3ee8",
+                "artifacts/heldout/web.jsonl": "15e1132aef31a1c831a5000304f2b04b48fc89b3ffd9ffe048d77136e637d4e0"
+              }
+            }
+          }
+        },
+        "special_tokens": 128,
+        "tokenizer_sha256": "fb6cf1939ac5add5555aa5e050814d96f8ebbd345791d52b1e5de1e3c982009e"
+      },
+      "artifacts/tokenizers/bpe-96k-ro48": {
+        "name": "bpe-96k-ro48",
+        "vocab_size": 96000,
+        "vocab_size_requested": 96000,
+        "ro_share": 0.475,
+        "min_frequency": 2,
+        "max_chars": 2000000000,
+        "budget_chars": 136668308,
+        "seed": null,
+        "commit": "1045d216fe89fcfc7a8835605e1ba5d620514606-dirty",
+        "sources": {
+          "ro": {
+            "outputs/sample/filtered/000_00000.parquet": {
+              "sha256": "c2c3083261ebe1a5eee564626aa6ef537c44983f46966dabfe107264a2fb6b88",
+              "licence": "per source, see ADR 0001",
+              "verified": false,
+              "dataset": null
+            },
+            "outputs/sample/filtered/000_00001.parquet": {
+              "sha256": "310489c62571e0ea4017ff2120d288e532136fa0c12c715de058c501f4ec5daf",
+              "licence": "per source, see ADR 0001",
+              "verified": false,
+              "dataset": null
+            }
+          },
+          "other": {
+            "corpora/other/code/train.parquet": {
+              "sha256": "c680823f74afd5373e06044a47808c208a1f2001ca7c08d6edca8fda698cb7e4",
+              "licence": "per file; permissive only (MIT, Apache-2.0, BSD, ISC, ...)",
+              "verified": false,
+              "dataset": "parquet"
+            },
+            "corpora/other/en_edu/train.parquet": {
+              "sha256": "8d1aa1eff971b11342d411111465934f750046046eda09956466d149e106c37d",
+              "licence": "ODC-By 1.0",
+              "verified": false,
+              "dataset": "HuggingFaceFW/fineweb-edu"
+            },
+            "corpora/other/maths/train.parquet": {
+              "sha256": "d3c57c8791b92b7d3df1b5bfcf842408b0f4e884c3b1f1e8e73c788dcf68b1a6",
+              "licence": "ODC-By 1.0",
+              "verified": false,
+              "dataset": "HuggingFaceTB/finemath"
+            }
+          }
+        },
+        "chars": {
+          "ro": 64854436,
+          "other": 71684338
+        },
+        "chars_by_source": {
+          "outputs/sample/filtered/000_00000.parquet": 57407356,
+          "corpora/other/code/train.parquet": 30511456,
+          "corpora/other/en_edu/train.parquet": 41172882,
+          "outputs/sample/filtered/000_00001.parquet": 7447080
+        },
+        "skipped_overshoot": 0,
+        "filter": {
+          "settings": {
+            "max_non_latin": 0.05,
+            "min_lid_score": 0.8,
+            "min_stop_share": 0.01,
+            "min_words_for_stop": 20
+          },
+          "ro": {
+            "docs": 27114,
+            "chars": 95667816,
+            "by_source": {
+              "outputs/sample/filtered/000_00000.parquet": 57407356,
+              "outputs/sample/filtered/000_00001.parquet": 38260460
+            },
+            "dropped_docs": {
+              "lid": 2,
+              "heldout": 1805,
+              "stop_words": 66,
+              "non_latin": 102
+            },
+            "dropped_chars": {
+              "lid": 8828,
+              "heldout": 6084740,
+              "stop_words": 49795,
+              "non_latin": 655129
+            }
+          },
+          "other": {
+            "docs": 18623,
+            "chars": 106661136,
+            "by_source": {
+              "corpora/other/code/train.parquet": 30511456,
+              "corpora/other/en_edu/train.parquet": 60789099,
+              "corpora/other/maths/train.parquet": 15360581
+            },
+            "dropped_docs": {
+              "heldout": 40
+            },
+            "dropped_chars": {
+              "heldout": 242023
+            }
+          }
+        },
+        "heldout": {
+          "dirs": {
+            "eval/tokenizer": {
+              "manifest": "eval/tokenizer/manifest.json",
+              "manifest_sha256": "5b3ea0db7f767860fb0600e6054fd3ee938f79871b139d6a31b26e96e87693b2",
+              "files": {
+                "eval/tokenizer/books.jsonl": "36eb010aaf046fea9a20b5fffcf9fda0ea7387aff5ec6f2dd95619817890b281",
+                "eval/tokenizer/wiki.jsonl": "150a3b81dacaa004abadf8c3b01b52e562c6dd5fe5650e11d65e1bee4d478513"
+              }
+            },
+            "artifacts/heldout": {
+              "manifest": "artifacts/heldout/manifest.json",
+              "manifest_sha256": "5b3ea0db7f767860fb0600e6054fd3ee938f79871b139d6a31b26e96e87693b2",
+              "files": {
+                "artifacts/heldout/en.jsonl": "89e52e27c40b7ef9f31062988deeef32afd2272d3a4a2b6eee240e7aaf6b3ee8",
+                "artifacts/heldout/web.jsonl": "15e1132aef31a1c831a5000304f2b04b48fc89b3ffd9ffe048d77136e637d4e0"
+              }
+            }
+          }
+        },
+        "special_tokens": 128,
+        "tokenizer_sha256": "13d82522a257c14b5e0dc2bdf7ca74ba791ed6b97209a7890dd5a8f18434b845"
+      },
+      "artifacts/tokenizers/bpe-96k-ro70": {
+        "name": "bpe-96k-ro70",
+        "vocab_size": 96000,
+        "vocab_size_requested": 96000,
+        "ro_share": 0.7,
+        "min_frequency": 2,
+        "max_chars": 2000000000,
+        "budget_chars": 136668308,
+        "seed": null,
+        "commit": "1045d216fe89fcfc7a8835605e1ba5d620514606-dirty",
+        "sources": {
+          "ro": {
+            "outputs/sample/filtered/000_00000.parquet": {
+              "sha256": "c2c3083261ebe1a5eee564626aa6ef537c44983f46966dabfe107264a2fb6b88",
+              "licence": "per source, see ADR 0001",
+              "verified": false,
+              "dataset": null
+            },
+            "outputs/sample/filtered/000_00001.parquet": {
+              "sha256": "310489c62571e0ea4017ff2120d288e532136fa0c12c715de058c501f4ec5daf",
+              "licence": "per source, see ADR 0001",
+              "verified": false,
+              "dataset": null
+            }
+          },
+          "other": {
+            "corpora/other/code/train.parquet": {
+              "sha256": "c680823f74afd5373e06044a47808c208a1f2001ca7c08d6edca8fda698cb7e4",
+              "licence": "per file; permissive only (MIT, Apache-2.0, BSD, ISC, ...)",
+              "verified": false,
+              "dataset": "parquet"
+            },
+            "corpora/other/en_edu/train.parquet": {
+              "sha256": "8d1aa1eff971b11342d411111465934f750046046eda09956466d149e106c37d",
+              "licence": "ODC-By 1.0",
+              "verified": false,
+              "dataset": "HuggingFaceFW/fineweb-edu"
+            },
+            "corpora/other/maths/train.parquet": {
+              "sha256": "d3c57c8791b92b7d3df1b5bfcf842408b0f4e884c3b1f1e8e73c788dcf68b1a6",
+              "licence": "ODC-By 1.0",
+              "verified": false,
+              "dataset": "HuggingFaceTB/finemath"
+            }
+          }
+        },
+        "chars": {
+          "ro": 95573890,
+          "other": 40966086
+        },
+        "chars_by_source": {
+          "outputs/sample/filtered/000_00000.parquet": 57407356,
+          "corpora/other/code/train.parquet": 30511456,
+          "corpora/other/en_edu/train.parquet": 10454630,
+          "outputs/sample/filtered/000_00001.parquet": 38166534
+        },
+        "skipped_overshoot": 0,
+        "filter": {
+          "settings": {
+            "max_non_latin": 0.05,
+            "min_lid_score": 0.8,
+            "min_stop_share": 0.01,
+            "min_words_for_stop": 20
+          },
+          "ro": {
+            "docs": 27114,
+            "chars": 95667816,
+            "by_source": {
+              "outputs/sample/filtered/000_00000.parquet": 57407356,
+              "outputs/sample/filtered/000_00001.parquet": 38260460
+            },
+            "dropped_docs": {
+              "lid": 2,
+              "heldout": 1805,
+              "stop_words": 66,
+              "non_latin": 102
+            },
+            "dropped_chars": {
+              "lid": 8828,
+              "heldout": 6084740,
+              "stop_words": 49795,
+              "non_latin": 655129
+            }
+          },
+          "other": {
+            "docs": 18623,
+            "chars": 106661136,
+            "by_source": {
+              "corpora/other/code/train.parquet": 30511456,
+              "corpora/other/en_edu/train.parquet": 60789099,
+              "corpora/other/maths/train.parquet": 15360581
+            },
+            "dropped_docs": {
+              "heldout": 40
+            },
+            "dropped_chars": {
+              "heldout": 242023
+            }
+          }
+        },
+        "heldout": {
+          "dirs": {
+            "eval/tokenizer": {
+              "manifest": "eval/tokenizer/manifest.json",
+              "manifest_sha256": "5b3ea0db7f767860fb0600e6054fd3ee938f79871b139d6a31b26e96e87693b2",
+              "files": {
+                "eval/tokenizer/books.jsonl": "36eb010aaf046fea9a20b5fffcf9fda0ea7387aff5ec6f2dd95619817890b281",
+                "eval/tokenizer/wiki.jsonl": "150a3b81dacaa004abadf8c3b01b52e562c6dd5fe5650e11d65e1bee4d478513"
+              }
+            },
+            "artifacts/heldout": {
+              "manifest": "artifacts/heldout/manifest.json",
+              "manifest_sha256": "5b3ea0db7f767860fb0600e6054fd3ee938f79871b139d6a31b26e96e87693b2",
+              "files": {
+                "artifacts/heldout/en.jsonl": "89e52e27c40b7ef9f31062988deeef32afd2272d3a4a2b6eee240e7aaf6b3ee8",
+                "artifacts/heldout/web.jsonl": "15e1132aef31a1c831a5000304f2b04b48fc89b3ffd9ffe048d77136e637d4e0"
+              }
+            }
+          }
+        },
+        "special_tokens": 128,
+        "tokenizer_sha256": "6325bbb566ab6ad91a879ea9351fa0c0fd325cdefb3d95aea36171d8214bfdfd"
+      }
+    }
+  }
+}

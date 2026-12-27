@@ -3,8 +3,9 @@
     uv run python tokenizer/heldout.py configs/tokenizer/heldout.yaml
 
 Domains with `commit: true` (Wikipedia, Wikisource) go to eval/tokenizer/, the rest to
-artifacts/heldout/; each directory gets a manifest.json. Fails if a domain has no licence or fewer
-than min_chars characters.
+artifacts/heldout/; both directories get the same manifest.json, describing every domain. Nothing is
+written if a domain has no source, licence or files, a glob that matches nothing, a duplicate ID or fewer than min_chars
+characters. Texts are normalised and CNP-masked; url and title are kept for attribution.
 """
 
 from __future__ import annotations
@@ -18,16 +19,16 @@ import yaml
 from rai.tokenizer_sample import HeldoutError, build_heldout
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("config", type=Path)
     ap.add_argument("--out-public", type=Path, default=Path("eval/tokenizer"))
     ap.add_argument("--out-private", type=Path, default=Path("artifacts/heldout"))
-    args = ap.parse_args()
-    cfg = yaml.safe_load(args.config.read_text())
+    args = ap.parse_args(argv)
     try:
+        cfg = yaml.safe_load(args.config.read_text())
         summary = build_heldout(cfg, args.out_public, args.out_private)
-    except (HeldoutError, FileNotFoundError) as e:
+    except (OSError, yaml.YAMLError, HeldoutError) as e:
         sys.exit(f"error: {e}")
     for domain, e in summary.items():
         print(f"{domain:6} {e['docs']:>7,} docs {e['chars']:>12,} chars -> {e['path']}")

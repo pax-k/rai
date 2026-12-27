@@ -1,0 +1,80 @@
+{
+  "created": "2026-12-27T20:52:22+00:00",
+  "commit": "1045d216fe89fcfc7a8835605e1ba5d620514606-dirty",
+  "fraction": 0.02,
+  "min_chars": 1000000,
+  "max_chars": 5000000,
+  "domains": {
+    "wiki": {
+      "source": "wikimedia/wikipedia 20231101.ro",
+      "licence": "CC BY-SA 4.0",
+      "verified": false,
+      "committed": true,
+      "fraction": 0.02,
+      "where": null,
+      "exclude": null,
+      "files": {
+        "corpora/wikipedia/20231101.ro/train-00000-of-00002.parquet": "3caae45c692dfa9b205225d2700ab756922700e522c9824aefeb43a075ce653a",
+        "corpora/wikipedia/20231101.ro/train-00001-of-00002.parquet": "c8ee8de1caeac0abd6895db203c740fec4e699f54a3734239a4ec23bceaad565"
+      },
+      "docs": 2759,
+      "chars": 5021630,
+      "cnp_masked": 0,
+      "path": "eval/tokenizer/wiki.jsonl"
+    },
+    "books": {
+      "source": "wikimedia/wikisource 20231201.ro",
+      "licence": "CC BY-SA 4.0 (public-domain works)",
+      "verified": false,
+      "committed": true,
+      "fraction": 0.02,
+      "where": null,
+      "exclude": null,
+      "files": {
+        "corpora/wikisource/20231201.ro/train-00000-of-00001.parquet": "eb52fd71543a52bd0f90f2be18354ae09f8cef441e6d9affb5dc75127d693a40"
+      },
+      "docs": 237,
+      "chars": 2051739,
+      "cnp_masked": 0,
+      "path": "eval/tokenizer/books.jsonl"
+    },
+    "web": {
+      "source": "pipeline sample output (FineWeb-2, HPLT 2)",
+      "licence": "per source (ADR 0001)",
+      "verified": false,
+      "committed": false,
+      "fraction": 0.02,
+      "where": null,
+      "exclude": {
+        "source": "institutional"
+      },
+      "files": {
+        "outputs/sample/filtered/000_00000.parquet": "c2c3083261ebe1a5eee564626aa6ef537c44983f46966dabfe107264a2fb6b88",
+        "outputs/sample/filtered/000_00001.parquet": "310489c62571e0ea4017ff2120d288e532136fa0c12c715de058c501f4ec5daf"
+      },
+      "docs": 570,
+      "chars": 2089884,
+      "cnp_masked": 0,
+      "path": "artifacts/heldout/web.jsonl"
+    },
+    "en": {
+      "source": "data/fetch_other.py en_edu held-out split (FineWeb-Edu)",
+      "licence": "ODC-By 1.0",
+      "verified": false,
+      "committed": false,
+      "fraction": 1.0,
+      "where": null,
+      "exclude": null,
+      "files": {
+        "corpora/other/en_edu/heldout.jsonl": "8737e4b8c974f9805c3ce3ede6255c13cab61f8c78229971476114ca395de50b"
+      },
+      "docs": 230,
+      "chars": 1001867,
+      "cnp_masked": 0,
+      "path": "artifacts/heldout/en.jsonl"
+    }
+  },
+  "skipped": {
+    "legal": "no institutional source in the local sample (tasks T030)"
+  }
+}

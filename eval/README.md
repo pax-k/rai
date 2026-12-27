@@ -6,8 +6,10 @@ fresh question set.
 
 `eval/tokenizer/` holds the committed part of the tokenizer's held-out set for
 `tokenizer/chars_per_token.py`: Wikipedia and Wikisource books (CC BY-SA), built by `tokenizer/heldout.py`
-and never used for tokenizer training. Legal, web and English held-out text stays in `artifacts/heldout/`. The April gate's tokenizer
-condition is measured on these; web text is reported separately and not gated (ADR 0006).
+and never used for tokenizer training. Legal, web and English held-out text stays in `artifacts/heldout/`. The April gate's 20% tokenizer
+condition is measured on Wikipedia, legal text and books pooled; web and English text are reported, not
+gated for token reduction, though a round-trip failure or lost diacritic on any domain fails a candidate (the 20% bar is ADR 0006's;
+the round-trip and diacritic conditions are specs/001-tokenizer-candidates, research R5).
 
 ## Running
 

@@ -1,0 +1,42 @@
+# Held-out set for the local sample run (specs/001-tokenizer-candidates, tasks T019).
+# Same as heldout.yaml, except:
+# - the local sample (outputs/sample/filtered) has no institutional source and no capped stage, so legal
+#   is disabled and web reads the filtered output (sources fineweb2 and hplt2);
+# - the gate report on this run therefore has no full curated set and cannot pass any candidate (T030).
+fraction: 0.02
+min_chars: 1000000
+max_chars: 5000000
+
+domains:
+  wiki:
+    source: wikimedia/wikipedia 20231101.ro
+    licence: CC BY-SA 4.0
+    verified: false
+    files: ["corpora/wikipedia/20231101.ro/*.parquet"]
+    commit: true
+  books:
+    source: wikimedia/wikisource 20231201.ro
+    licence: CC BY-SA 4.0 (public-domain works)
+    verified: false
+    files: ["corpora/wikisource/20231201.ro/*.parquet"]
+    commit: true
+  legal:
+    enabled: false
+    reason: no institutional source in the local sample (tasks T030)
+    source: institutional
+    licence: public-sector reuse; check per publisher
+    files: []
+  web:
+    source: pipeline sample output (FineWeb-2, HPLT 2)
+    licence: per source (ADR 0001)
+    verified: false
+    files: ["outputs/sample/filtered/*.parquet"]
+    exclude: {source: institutional}
+    commit: false
+  en:
+    source: data/fetch_other.py en_edu held-out split (FineWeb-Edu)
+    licence: ODC-By 1.0
+    verified: false
+    files: ["corpora/other/en_edu/heldout.jsonl"]
+    fraction: 1.0
+    commit: false

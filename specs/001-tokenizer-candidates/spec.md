@@ -40,7 +40,9 @@ chars-per-token gate report vs Llama 3, Gemma 3, EuroLLM-9B. Workstream: Tokeniz
   reported separately; English reported for the share comparison); token reduction against each
   baseline, with a 95% paired-bootstrap interval over documents, per domain; round-trip failures;
   diacritics kept.
-- **Pass / fail rule**: fixed now, quoted from ADR 0002 and ADR 0006: a candidate passes the gate if, on
+- **Pass / fail rule**: fixed now. The 20% bar is quoted from ADR 0002 and ADR 0006; the round-trip and
+  diacritic conditions below are added by this spec (research R5) until ADR 0002 records them (tasks
+  T029). A candidate passes the gate if, on
   the curated set (Wikipedia, legal text and books together), it needs at least 20% fewer tokens than
   **each** of Llama 3, Gemma 3 and EuroLLM-9B. Web text is not gated. Neurograf's 80k tokenizer is
   reported as a reference, not a target. Any round-trip failure or lost diacritic fails a candidate
@@ -133,7 +135,8 @@ fixtures, so a change that breaks one fails `uv run pytest`.
 **Why this priority**: the special-token IDs and the normaliser cannot be changed after the freeze; a
 broken rule found later costs every checkpoint.
 
-**Independent Test**: `uv run pytest tests/test_properties_tokenizer.py`, offline.
+**Independent Test**: `uv run pytest tests/test_properties_tokenizer.py tests/test_properties_candidates.py
+tests/test_properties_encode_raw.py tests/test_properties_tokenizer_sample.py`, offline.
 
 **Acceptance Scenarios**:
 
@@ -143,7 +146,10 @@ broken rule found later costs every checkpoint.
 ### Edge Cases
 
 - Romanian text: cedilla forms, decomposed diacritics, stacked marks, diacritic-free documents,
-  documents mixing Romanian with a quoted Cyrillic or Hungarian passage (kept if mostly Romanian).
+  documents mixing Romanian with a quoted Cyrillic passage (kept while other scripts are at most 5% of
+  the letters; a longer Cyrillic passage drops the document, so Cyrillic does not enter the vocabulary).
+- Romance and Germanic text that shares short words with Romanian (Italian, Spanish, Portuguese,
+  French, English): dropped by the function-word check.
 - Literal special-token strings in raw text (a page containing `<think>`): in the training sample they
   must be learned as ordinary text, not as the special token.
 - Digits: long numbers, CNP-shaped numbers (already masked upstream), dates.
@@ -160,8 +166,9 @@ broken rule found later costs every checkpoint.
 - **FR-002**: Training MUST use the tokenizer from `rai.tokenization` unchanged: its normaliser,
   pre-tokeniser, special tokens and chat template.
 - **FR-003**: The Romanian part of the sample MUST pass a script and language filter that drops
-  documents mostly in a non-Latin script or in a language other than Romanian; its thresholds are
-  settings, recorded in the manifest, with drop counts per reason.
+  documents in which more than 5% of the letters are in a non-Latin script, or that are in a language
+  other than Romanian; its thresholds are settings, recorded in the manifest, with document and
+  character drop counts per reason.
 - **FR-004**: The filter MUST NOT drop a document for missing diacritics, and MUST NOT change any text
   (constitution II).
 - **FR-005**: Each candidate MUST be written with a manifest (config, seed, sources and data versions,
@@ -172,7 +179,7 @@ broken rule found later costs every checkpoint.
 - **FR-007**: The training sample MUST exclude every held-out document and its near-duplicates, using
   the decontamination of ADR 0001.
 - **FR-008**: The gate report MUST score each candidate, the three baselines and the Neurograf reference
-  per domain; give token reduction against each baseline with 95% paired-bootstrap intervals over
+  (once its tokenizer is available as `tokenizer.json`; research R7) per domain; give token reduction against each baseline with 95% paired-bootstrap intervals over
   documents; mark pass or fail by the rule in this spec; and show web text apart, as not gated.
 - **FR-009**: The gate report MUST be written both as a table a reviewer can read and as machine-readable
   results, with the manifest of the held-out set and candidates it used.
@@ -186,7 +193,9 @@ broken rule found later costs every checkpoint.
 
 - **INV-001**: For every candidate, the 128 special tokens have IDs 0–127 in the order of
   `rai.tokenization.special_tokens()`.
-- **INV-002**: For every text, decoding a candidate's encoding gives `rai.text.normalize(text)`.
+- **INV-002**: For every text, decoding a candidate's encoding (with `encode_raw`) gives
+  `rai.text.normalize(text)`, for texts in which no letter carries more than `NORMALIZE_ROUNDS` (2)
+  cedilla marks, and for every text already passed through `rai.text.normalize`.
 - **INV-003**: For every text, the candidate never lowercases it and never removes, folds or adds a
   diacritic: the count of each Romanian diacritic after the round trip equals its count in the
   normalised text.
@@ -195,7 +204,9 @@ broken rule found later costs every checkpoint.
 - **INV-005**: For every run of digits, each digit is its own token.
 - **INV-006**: For every document, the script and language filter keeps or drops it without changing
   its text, and a document kept once is kept again (the filter is deterministic).
-- **INV-007**: For every held-out document, it is not in the training sample.
+- **INV-007**: For every held-out document of at least 6 words, no training-sample document contains
+  its word sequence (13-word sequences for longer texts, ADR 0001); a shorter held-out document is
+  excluded only where a sample document equals it.
 
 ### Data and licences *(include if the work adds or changes a source)*
 

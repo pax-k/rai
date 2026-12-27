@@ -1,9 +1,11 @@
 # Held-out set for the tokenizer gate (ADR 0002; specs/001-tokenizer-candidates).
-# Curated set = wiki + legal + books; web and en are reported, not gated.
-# Download the Romanian dumps first, e.g.
+# Curated set = wiki + legal + books; web and en are reported, not gated for token reduction.
+# Download the Romanian dumps first:
 #   uv run hf download wikimedia/wikipedia --repo-type dataset --include "20231101.ro/*" --local-dir corpora/wikipedia
 #   uv run hf download wikimedia/wikisource --repo-type dataset --include "20231201.ro/*" --local-dir corpora/wikisource
-fraction: 0.02            # share of each source's documents considered (stable hash of the document ID)
+# Selection: documents whose stable hash of "<domain>:<id>" is below `fraction`, taken in hash order up to
+# max_chars, so the set does not depend on file order. Per-domain fraction/min_chars/max_chars override.
+fraction: 0.02
 min_chars: 1000000        # building fails below this per domain
 max_chars: 5000000
 
@@ -11,25 +13,33 @@ domains:
   wiki:
     source: wikimedia/wikipedia 20231101.ro
     licence: CC BY-SA 4.0
+    verified: false
     files: ["corpora/wikipedia/20231101.ro/*.parquet"]
     commit: true            # written to eval/tokenizer/
   books:
     source: wikimedia/wikisource 20231201.ro
     licence: CC BY-SA 4.0 (public-domain works)
+    verified: false
     files: ["corpora/wikisource/20231201.ro/*.parquet"]
     commit: true
   legal:
-    source: institutional (configs/mix/prototype.yaml)
+    source: institutional (configs/mix/prototype.yaml ro_institutional)
     licence: public-sector reuse; check per publisher
-    files: ["outputs/sample/capped/**/institutional*.parquet"]
+    verified: false
+    files: ["outputs/sample/capped/*.parquet"]
+    where: {source: institutional}        # metadata.source written by the pipeline's prepare stage
     commit: false           # written to artifacts/heldout/ (ADR 0007)
   web:
     source: pipeline output (FineWeb-2, HPLT, CulturaX, FuLG)
     licence: per source (ADR 0001)
-    files: ["outputs/sample/capped/**/*.parquet"]
+    verified: false
+    files: ["outputs/sample/capped/*.parquet"]
+    exclude: {source: institutional}
     commit: false
   en:
-    source: data/fetch_other.py (English)
+    source: data/fetch_other.py en_edu held-out split (FineWeb-Edu)
     licence: ODC-By 1.0
-    files: ["corpora/other/en*.parquet"]
+    verified: false
+    files: ["corpora/other/en_edu/heldout.jsonl"]
+    fraction: 1.0           # fetch_other already holds this split out of train.parquet
     commit: false

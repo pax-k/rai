@@ -1,6 +1,7 @@
 # Research: Tokenizer candidates and the tokenizer gate report
 
-Date: 2026-12-27. Checked against `tokenizers` 0.23.3, `datatrove` 0.11.0 in `uv.lock`.
+Date: 2026-12-27. Checked against `tokenizers` 0.23.3, `datatrove` 0.11.0 in `uv.lock`. Revised the same
+day after `/speckit-analyze` and `/speckit-converge` (tasks.md, Phase 8).
 
 ## R1. Literal special-token strings (INV-004)
 
@@ -9,69 +10,124 @@ Date: 2026-12-27. Checked against `tokenizers` 0.23.3, `datatrove` 0.11.0 in `uv
   True` encodes it as ordinary bytes and decodes back to the same text. The flag is **not** saved in
   `tokenizer.json`. Training learns `<think>` as ordinary text whether or not the flag is set.
 - **Decision**: every place that encodes raw text (the gate report now; pretraining tokenization later)
-  sets `encode_special_tokens = True` through one helper, `rai.tokenization.encode_raw`. The flag is
-  never saved, because chat templates need the special tokens matched.
+  goes through one helper, `rai.tokenization.encode_raw`, which sets the flag for that call only. The
+  flag is never saved, because chat templates need the special tokens matched.
 - **Alternatives**: escaping the strings in the text (changes the text, breaks constitution II);
   removing them (same).
 
 ## R2. Script and language filter for the Romanian part of the sample (FR-003, FR-004)
 
 - **Decision**: a pure function `rai.tokenizer_sample.romanian_reject_reason(text, metadata)` with three
-  checks, in order, each a setting:
-  1. `non_latin`: the share of letters that are not Latin script is above `max_non_latin` (default 0.05;
-     Romanian has none, so Cyrillic or Greek passages above 5% of letters drop the document).
+  checks, in order, each a setting recorded in the candidate manifest:
+  1. `non_latin`: more than `max_non_latin` (0.05) of the letters are not Latin script. Fullwidth and
+     other compatibility Latin letters count as Latin. Romanian needs no other script, so a Cyrillic line
+     inside a Romanian document drops it; a two-letter quote does not.
   2. `lid`: when the document carries datatrove's `language`/`language_score` metadata (GlotLID, from the
-     prepare stage), the language is not `ron` or the score is below `min_lid_score` (default 0.80,
-     stricter than the pipeline's 0.65, which lets mixed documents through).
-  3. `stop_words`: the share of words that are Romanian function words (`rai.steps.RO_STOP_WORDS`, plus
-     diacritic-free forms) is below `min_stop_share` (default 0.08) on documents of at least 20 words (fixture Romanian prose: 0.26–0.34; German and Hungarian: 0.0).
-     This catches German and Hungarian in Latin script without a model and runs offline.
-  Diacritics are not looked at, and the text is never changed.
+     prepare stage), the language is not `ron` or the score is below `min_lid_score` (0.80, stricter than
+     the pipeline's 0.65, which lets mixed documents through).
+  3. `stop_words`: on documents of at least `min_words_for_stop` (20) words, the share of words in
+     `RO_FILTER_WORDS` is below `min_stop_share` (0.01). The list holds Romanian function words whose
+     diacritic-free forms other languages do not use (din, pe, care, pentru, sunt, fost, sau, lui, ale,
+     unei, unui, acest, aceasta, după, între, într, iar, prin), and words are compared with diacritics
+     stripped on both sides, so a diacritic-free Romanian text scores exactly as the same text with
+     diacritics (FR-004). și, să, că and în are left out: stripped, they are the Italian, Spanish and
+     English si, sa, ca, in. On the fixtures, Romanian prose scores 0.068–0.18 (with or without
+     diacritics) and German, Hungarian, Italian, Spanish, Portuguese, French and English score 0.0.
+  Diacritics never decide a drop, and the text is never changed.
 - **Rationale**: the sample is built from pipeline output that already passed GlotLID at 0.65, so the
-  model is not rerun; the stricter score, the script share and the stop-word share are cheap and
-  deterministic. Thresholds are checked on 200 hand-labelled documents (SC-006) before the real run.
+  model is not rerun; the stricter score, the script share and the function-word share are cheap,
+  deterministic and offline. The review found the first word list (with si, sa, in, mai, este) kept
+  Italian, Spanish and English prose, and a property test found that a diacritic-free text could fail
+  where its diacritic form passed; both are fixed and tested.
+- **Threshold, from labelled real data** (SC-006, tasks T035; labelled by two independent AI agents per
+  document, not by people; they disagreed on 1 of 350): on 200 random documents of the local sample
+  (29,089 documents, all GlotLID `ron`), 199 are Romanian and 1 English. A threshold of 0.04 kept no
+  non-Romanian document but dropped 19 Romanian ones (diacritic-free, recipes, lists, ads) and 7% of the
+  sample. A further 150 documents below 0.02 were labelled: below 0.01, 65 of 69 are Romanian, the rest
+  two English documents (0.0084, 0.0086), one Boyash and one mixed; between 0.01 and 0.02, 6 of 81 are
+  mixed Romanian/English boilerplate. The threshold is 0.01: it drops 69 documents (0.24%), both English
+  ones among them, and on the 200-document sample keeps 181 documents, none non-Romanian. SC-006 asks for a manually checked sample, so it counts as
+  met only once a person confirms these labels (tasks T035; the IDs and labels are in
+  `reports/tokenizer/sc006_labels.json`, the texts in the sample).
+  The function-word check is a backstop; GlotLID at 0.80 and the script share do most of the work.
 - **Alternatives**: rerunning GlotLID per paragraph (slower, and needs the model download in tests);
   lingua (new dependency).
 
-## R3. Held-out sources and IDs (FR-006, FR-010)
+## R3. Held-out sources and selection (FR-006, FR-010)
 
-- **Decision**:
-  - Wikipedia: `wikimedia/wikipedia`, config `20231101.ro`, CC BY-SA 4.0.
-  - Books: `wikimedia/wikisource`, config `20231201.ro`, public-domain works, transcriptions CC BY-SA 4.0
-    (clarified in the spec).
-  - Legal: the institutional source in `configs/mix/prototype.yaml` (pipeline output, CNP-masked).
-  - Web: pipeline output (`outputs/sample/capped/`); English: the files `data/fetch_other.py` fetches.
-  The dump IDs are recorded in `configs/tokenizer/heldout.yaml`; the builder reads local files, so the
-  download is a separate, documented step (`huggingface-cli download ... --include "20231101.ro/*"`).
-- **Selection**: a document is held out when `stable_fraction(f"{domain}:{doc_id}") < fraction`, until the
-  domain reaches `min_chars` (default 1M characters) and at most `max_chars`. Deterministic, so a rebuild
-  from the same files gives the same set. Texts are normalised with `rai.text.normalize` before writing.
-- **Commit**: Wikipedia and Wikisource held-out texts and all manifests go in `eval/tokenizer/`; legal,
-  web and English texts stay in `artifacts/heldout/` (ADR 0007).
+- **Sources** (`configs/tokenizer/heldout.yaml`):
+  - Wikipedia: `wikimedia/wikipedia`, config `20231101.ro` (two parquet files, 467 MB), CC BY-SA 4.0.
+  - Books: `wikimedia/wikisource`, config `20231201.ro` (one parquet file, 81 MB, 12,921 works),
+    public-domain works, transcriptions CC BY-SA 4.0 (clarified in the spec). Romanian Wikisource also
+    holds legislation (e.g. *Constituția României (2003)*), which counts as books here unless the team
+    decides otherwise.
+  - Legal: the institutional source, selected from the pipeline output by `where: {source:
+    institutional}` on `metadata.source`; the pipeline merges sources into rank-named files, so a file
+    glob cannot select it. Not in the local sample run.
+  - Web: pipeline output with `exclude: {source: institutional}`.
+  - English: `corpora/other/en_edu/heldout.jsonl`, the split `data/fetch_other.py` already holds out of
+    `train.parquet` (about 1.0M characters), with `fraction: 1.0`.
+  Attribution: url and title are kept in each record. `verified: false` per domain until the licences
+  are checked; Romanian Wikipedia and Wikisource are added to `docs/decisions/sources.md`.
+- **Selection**: a document is a candidate when `stable_fraction(f"{domain}:{doc_id}") < fraction`
+  (default 0.02; per-domain override). Candidates are taken in order of that hash, not file order, up to
+  `max_chars` (5M); building fails below `min_chars` (1M), on a missing licence, on a duplicate ID, or
+  when a glob matches nothing, and then writes nothing (every domain is checked before any is written,
+  and each directory is moved into place). Texts are normalised, then CNP-masked (masking is a no-op on
+  pipeline text, already masked). Fallback IDs use the relative path, so equal file names in two
+  directories do not collide.
+- **Commit and manifest**: Wikipedia and Wikisource held-out texts go to `eval/tokenizer/` (committed);
+  legal, web and English to `artifacts/heldout/`. One manifest describing every domain (created, commit,
+  settings, per-domain source, licence, verified, files with SHA-256, counts, CNPs masked, skipped
+  domains) is written to both directories; the per-document record is each `<domain>.jsonl`.
 
 ## R4. Keeping held-out text out of the sample (FR-007, INV-007)
 
 - **Decision**: reuse `rai.steps.Decontaminator` (ADR 0001), fed with the held-out texts, on every
   document entering the sample, Romanian and other: a held-out text of 13 words or more matches on any
   shared 13-word sequence, one of 6–12 words as a whole word sequence anywhere, and one under 6 words only
-  when the document's words equal it. Drops are counted as `heldout` in the manifest. (A property test
-  found that matching 6–12-word texts only exactly let them through inside longer documents.)
+  when the document's words equal it. Words are normalised and case-folded. Drops are counted as
+  `heldout` (documents and characters) in the manifest.
+- **Limits**: a diacritic-free copy of a held-out text is not matched (the n-gram key keeps diacritics).
+  Web held-out text and the training input are the same pipeline output, so excluding the held-out web
+  documents also drops other documents that share a 13-word sequence with them (boilerplate). Both are
+  accepted for now and recorded here; the counts are in each candidate manifest.
 
 ## R5. Gate statistics (FR-008)
 
 - **Decision**: per domain and pair (candidate, baseline): reduction = 1 − tokens(candidate) /
   tokens(baseline), summed over documents. 95% interval by paired bootstrap over documents (1,000
   resamples, seed 0): the same resampled documents for both tokenizers. The curated set pools Wikipedia,
-  legal text and books. **Pass** when the point reduction is at least 0.20 against each of the three
-  baselines on the curated set, and the candidate has zero round-trip failures and keeps every
-  diacritic. The lower bound is reported next to it, not gated (ADR 0002 sets the bar on the point value).
+  legal text and books, token-weighted and not stratified.
+- **Pass** when, against each of the three baselines, the point reduction on the curated set is at least
+  0.20, all three curated domains are present, and the candidate round-trips every document and keeps
+  every diacritic on every domain (curated or not). The lower bound is reported, not gated. A report
+  with `--max-docs`, another `--gate` or other baselines is marked "not for the gate"; with no baselines
+  or an incomplete curated set, every candidate fails with that reason.
+- **Open**: ADR 0002 and ADR 0006 state the 20% bar only. The round-trip and diacritic conditions and
+  the point-estimate rule are this spec's reading; they should be added to ADR 0002's gate when the team
+  reviews it.
 - **Dependencies**: none new; the bootstrap is a few lines of standard-library code (`random.Random(0)`).
 
-## R6. Candidate names and reproducibility (FR-005, SC-001)
+## R6. Candidate names, budget and reproducibility (FR-001, FR-005, SC-001)
 
-- **Decision**: `artifacts/tokenizers/bpe-{size}k-ro{share×100:.0f}`, for example `bpe-64k-ro48` and
-  `bpe-64k-ro70`. BPE training in `tokenizers` is deterministic for a fixed input order, and the sample
-  order is fixed (sorted files, interleaving), so the manifest records `seed: null` and the input hashes;
-  a fixture test trains twice and compares vocabularies.
-- **Old candidates**: `bpe-64k`, `bpe-96k`, `bpe-128k` stay on disk but do not match the new names, so
-  nothing scores them by accident (FR-011).
+- **Names**: `artifacts/tokenizers/bpe-{size}k-ro{share×100:.0f}`, e.g. `bpe-64k-ro48`, `bpe-64k-ro70`;
+  `ro100` when there is no `--other`. Two requested candidates with the same name are an error.
+- **Budget**: the files are read, filtered and checked against the held-out set once, into a cache;
+  every candidate draws from it. All shares use one character budget: `--max-chars`, lowered to the
+  largest budget every share can fill (`common_budget`), so the arms differ only in their Romanian share.
+  A document that would overshoot a part's budget is skipped.
+- **Reproducibility**: BPE training in `tokenizers` is deterministic for a fixed input order, and the
+  sample order is fixed (sorted files, interleaving), so the manifest records `seed: null` and the input
+  hashes, licences, held-out manifest hash, filter settings and counts, characters per source file, and
+  the commit; a fixture test trains twice and compares vocabularies.
+- **Old candidates**: `bpe-64k`, `bpe-96k`, `bpe-128k` have no `manifest.json`, and the gate report
+  refuses candidates without one (FR-011).
+
+## R7. Neurograf reference (FR-008)
+
+- Neurograf's 80k tokenizer is published with its models, e.g. `Neurograf/Neurograf-160M-Base`, as
+  `tokenizer.pkl` (nanochat format) only. Unpickling a downloaded file runs code, so it is not loaded
+  here. It can be added with `--reference` once someone converts it to `tokenizer.json` with a reviewed,
+  non-executing reader (or asks the authors for a `tokenizer.json`). Until then the report has no
+  Neurograf row, and FR-008's reference is open (tasks T036).
