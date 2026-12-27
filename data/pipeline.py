@@ -45,7 +45,14 @@ from datatrove.pipeline.writers import ParquetWriter
 from datatrove.utils.hashing import HashConfig
 from datatrove.utils.typeshelper import Languages
 
-from rollm.steps import RO_STOP_WORDS, CNPMasker, DiacriticAnnotator, RomanianNormalizer, StandardMetadata
+from rollm.steps import (
+    RO_STOP_WORDS,
+    CNPMasker,
+    DiacriticAnnotator,
+    HeapsAnnotator,
+    RomanianNormalizer,
+    StandardMetadata,
+)
 
 LANG = Languages.romanian__latn  # "ron_Latn"
 
@@ -84,6 +91,7 @@ def stage_prepare(cfg: dict, out: Path) -> None:
             )
         steps += [
             DiacriticAnnotator(**cfg.get("diacritics", {})),
+            HeapsAnnotator(**cfg.get("heaps", {})),
             ParquetWriter(str(out / "prepared"), output_filename=f"{src['name']}_${{rank}}.parquet"),
         ]
         LocalPipelineExecutor(

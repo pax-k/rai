@@ -13,6 +13,10 @@ diacritics:
   threshold: 0.005        # below this share of letters = nearly diacritic-free
   min_letters: 200
 
+heaps:                    # expected distinct words = k * words**beta (Heaps' law)
+  k: 1.67                 # Neurograf's fit; TODO refit on ours with rollm.text.fit_heaps
+  beta: 0.82
+
 dedup:
   tasks: 4
   num_buckets: 14         # FineWeb settings

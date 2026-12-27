@@ -5,6 +5,7 @@ Shared by the data pipeline and the tokenizer so both see the same text.
 
 from __future__ import annotations
 
+import math
 import re
 import unicodedata
 
@@ -46,6 +47,81 @@ def diacritic_rate(text: str) -> float:
     """Share of letters that are Romanian diacritics (0.0 if no letters)."""
     d, n = diacritic_stats(text)
     return d / n if n else 0.0
+
+
+def cedilla_count(text: str) -> int:
+    """Number of cedilla ş/ţ/Ş/Ţ, decomposed forms included.
+
+    Count before `normalize`, which erases them. A source full of cedillas
+    comes from legacy encodings or keyboards, which is a signal about it.
+    """
+    return sum(ch in CEDILLA_TO_COMMA for ch in unicodedata.normalize("NFC", text))
+
+
+# ASCII names for each diacritic, used as metadata keys (one per letter, case folded).
+DIACRITIC_NAMES = {"ă": "a_breve", "â": "a_circ", "î": "i_circ", "ș": "s_comma", "ț": "t_comma"}
+
+
+def diacritic_letter_counts(text: str) -> tuple[dict[str, int], int]:
+    """Return ({name: count} for each diacritic, alphabetic letters).
+
+    Each letter counted apart, case folded, so a text with ă and î but no
+    ș and ț (a legacy-encoding pattern) shows up as such. Expects
+    normalised text: cedilla forms are not counted as ș/ț.
+    """
+    counts = dict.fromkeys(DIACRITIC_NAMES.values(), 0)
+    letters = 0
+    for ch in text:
+        if ch.isalpha():
+            letters += 1
+            name = DIACRITIC_NAMES.get(ch.lower())
+            if name:
+                counts[name] += 1
+    return counts, letters
+
+
+# --- Heaps' law: vocabulary size against length ----------------------------
+# A document of N words is expected to have about K * N**beta distinct words.
+# Defaults from Neurograf's Romanian corpus; refit them on ours with fit_heaps.
+HEAPS_K = 1.67
+HEAPS_BETA = 0.82
+_WORD_RE = re.compile(r"[^\W\d_]+")
+
+
+def word_counts(text: str) -> tuple[int, int]:
+    """Return (distinct words, words). Words are runs of letters, case folded."""
+    words = _WORD_RE.findall(text.casefold())
+    return len(set(words)), len(words)
+
+
+def heaps_surplus(unique: int, total: int, k: float = HEAPS_K, beta: float = HEAPS_BETA) -> float:
+    """log10(unique / (k * total**beta)); NaN for a document with no words.
+
+    Below 0: fewer distinct words than expected (repetition, boilerplate,
+    templates). Above 0: more (lists, keyword stuffing, broken OCR, mixed text).
+    """
+    if total <= 0:
+        return math.nan
+    return math.log10(unique / (k * total**beta))
+
+
+def fit_heaps(pairs: list[tuple[int, int]], min_words: int = 50) -> tuple[float, float]:
+    """Fit (k, beta) by least squares on log10(unique) = log10(k) + beta * log10(total).
+
+    `pairs` are (unique, total) per document; documents under `min_words` are
+    skipped, since short ones barely repeat any word and bend the fit.
+    """
+    pts = [(math.log10(t), math.log10(u)) for u, t in pairs if t >= min_words and u > 0]
+    if len(pts) < 2:
+        raise ValueError(f"need at least 2 documents with {min_words}+ words, got {len(pts)}")
+    n = len(pts)
+    mx = sum(x for x, _ in pts) / n
+    my = sum(y for _, y in pts) / n
+    sxx = sum((x - mx) ** 2 for x, _ in pts)
+    if sxx == 0:
+        raise ValueError("all documents have the same length; cannot fit beta")
+    beta = sum((x - mx) * (y - my) for x, y in pts) / sxx
+    return 10 ** (my - beta * mx), beta
 
 
 # --- CNP (cod numeric personal) -------------------------------------------

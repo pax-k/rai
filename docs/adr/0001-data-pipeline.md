@@ -7,7 +7,11 @@ Build the pipeline in Python on **datatrove**, the library behind FineWeb-2:
 
 1. **Prepare**, per source: read → NFC + cedilla ş/ţ → comma-below ș/ț → **mask CNPs** (personal
    numeric codes, matched only if date, county and checksum are valid, so case and phone numbers are
-   kept) → language ID with **GlotLID** (`ron_Latn`) → diacritic rate as metadata.
+   kept) → language ID with **GlotLID** (`ron_Latn`) → signals as metadata: diacritic rate, in total
+   and for each of ă, â, î, ș, ț apart; the cedilla count taken before normalising (legacy
+   encodings); and the Heaps'-law surplus, log10 of distinct words over k·words^β (repetitive
+   documents fall well below 0). k and β start from Neurograf's 1.67 and 0.82, to be refitted on our
+   corpus.
 2. **Deduplicate** with MinHash (14 buckets × 8 hashes, 5-grams) **across all sources together,
    before quality filtering**. Keep cluster ids and sizes for overlap measurement and rehydration.
 3. **Filter** with FineWeb-2-style heuristics (Gopher repetition, FineWeb quality, Gopher quality
