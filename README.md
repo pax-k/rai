@@ -124,7 +124,8 @@ ro-llm/
 ├── data/
 │   ├── pipeline.py           # prepare → dedup → filter → overlap, on datatrove
 │   ├── overlap.py            # cross-source overlap report (experiment 1)
-│   └── mix.py                # validate a mix, print token budgets per source
+│   ├── mix.py                # validate a mix, print token budgets per source
+│   └── fetch_other.py        # English, code and maths samples for the tokenizer
 ├── tokenizer/
 │   ├── train.py              # train BPE candidates
 │   └── chars_per_token.py    # compare tokenizers: chars per token, round trip, diacritics
@@ -137,7 +138,7 @@ ro-llm/
 ├── tools/costs.py            # H100-hours and costs → docs/inventory/cost-estimates.csv
 ├── notebooks/                # Colab front-ends to the scripts
 ├── tests/                    # pytest suite and offline fixtures
-├── corpora/                  # local corpora, not committed
+├── corpora/                  # local corpora (corpora/other/ from fetch_other.py), not committed
 └── docs/                     # strategy, plan, ADRs, decision log, inventory, diagrams
 ```
 
@@ -201,19 +202,34 @@ uv run python data/pipeline.py configs/sample.yaml --stages dedup filter overlap
 
 ### Tokenizer
 
+The tokenizer trains on a sample that is 47.5% Romanian by characters; the rest is English educational
+text, code and maths, in the `tokenizer_sample` shares of `configs/mix/prototype.yaml`. First fetch the
+non-Romanian part. `--ro-chars` is the number of Romanian characters you will train on (96.6M in the
+sample run), and the script sizes the others to match:
+
+```bash
+uv run python data/fetch_other.py --ro-chars 96.6e6
+```
+
+It streams FineWeb-Edu, FineMath and, until Stack-Edu's file contents are fetched, permissively licensed
+Python from codeparrot-clean, and writes `corpora/other/<name>/` with `train.parquet`, a held-out
+`heldout.jsonl` and a `manifest.json` that records the dataset, licence, seed and sizes. To set sizes
+directly, pass `--chars code=3e7` and so on.
+
 Train the three candidates, then compare them with a baseline. Put curated evaluation text (legal text and
 Wikipedia, never used for training) in `eval/tokenizer/`.
 
 ```bash
-uv run python tokenizer/train.py --ro "outputs/sample/filtered/*.parquet" --vocab-size 64000 96000 128000 --out artifacts/tokenizers
+uv run python tokenizer/train.py --ro "outputs/sample/filtered/*.parquet" --other "corpora/other/*/train.parquet" --vocab-size 64000 96000 128000 --out artifacts/tokenizers
 ```
 
 ```bash
 uv run python tokenizer/chars_per_token.py --texts "eval/tokenizer/**/*.txt" --tokenizer artifacts/tokenizers/bpe-64k artifacts/tokenizers/bpe-96k artifacts/tokenizers/bpe-128k meta-llama/Meta-Llama-3-8B
 ```
 
-For the 45–50% Romanian sample, pass the English, code and maths files with `--other`; `--ro-share`
-defaults to 0.475. The 128 special tokens (chat, tools, reasoning, code infilling, vision placeholders and
+`--ro-share` defaults to 0.475. Keep `--max-chars` (default 1e9) above the Romanian and fetched
+characters together, or the sample is cut short and the shares drift. Without `--other` the tokenizer
+trains on Romanian only. The 128 special tokens (chat, tools, reasoning, code infilling, vision placeholders and
 a reserved block) have fixed IDs pinned by `tests/test_tokenizer.py`: changing them after the freeze breaks
 every checkpoint.
 
