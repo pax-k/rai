@@ -1,7 +1,7 @@
 """Romanian data pipeline (ADR 0001), built on datatrove.
 
 Stages, in order:
-  prepare  per source: read -> normalise -> mask CNPs -> language ID -> diacritic annotation
+  prepare  per source: read -> standard metadata -> normalise -> mask CNPs -> language ID -> diacritic annotation
   dedup    MinHash across ALL sources together, before any quality filtering
   filter   FineWeb-2-style heuristics + PII masking; diacritics are not a cut
   overlap  cross-source overlap report (experiment 1)
@@ -45,7 +45,7 @@ from datatrove.pipeline.writers import ParquetWriter
 from datatrove.utils.hashing import HashConfig
 from datatrove.utils.typeshelper import Languages
 
-from rollm.steps import RO_STOP_WORDS, CNPMasker, DiacriticAnnotator, RomanianNormalizer
+from rollm.steps import RO_STOP_WORDS, CNPMasker, DiacriticAnnotator, RomanianNormalizer, StandardMetadata
 
 LANG = Languages.romanian__latn  # "ron_Latn"
 
@@ -71,7 +71,7 @@ def stage_prepare(cfg: dict, out: Path) -> None:
         if not src.get("enabled", True):
             print(f"skip disabled source {src['name']}")
             continue
-        steps = [make_reader(src), RomanianNormalizer(), CNPMasker()]
+        steps = [make_reader(src), StandardMetadata(), RomanianNormalizer(), CNPMasker()]
         if lid.get("enabled", True):
             steps.append(
                 LanguageFilter(

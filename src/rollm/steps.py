@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import ClassVar
+
 from datatrove.data import DocumentsPipeline
 from datatrove.pipeline.base import PipelineStep
 from datatrove.pipeline.formatters.base import BaseFormatter
@@ -71,4 +73,35 @@ class CNPMasker(PipelineStep):
             if n:
                 self.stat_update("docs_with_cnp")
                 self.stat_update("cnps_masked", value=n)
+            yield doc
+
+
+class StandardMetadata(PipelineStep):
+    """Reduce every source's metadata to one fixed set of string fields.
+
+    Sources carry their own fields (FineWeb-2: url, date, dump, its own
+    language scores; HPLT: u, ts, c, pii, ...), with types that vary from
+    document to document. Mixed in one Parquet file they break the schema,
+    and their language scores would be confused with ours. Keep only
+    provenance, as strings; our own steps add the rest later.
+    """
+
+    name = "🧾 Standard metadata"
+    type = "✂️ - FORMAT"
+
+    FIELDS: ClassVar[dict[str, tuple[str, ...]]] = {
+        "url": ("url", "u"),
+        "date": ("date", "ts", "timestamp"),
+        "crawl": ("dump", "crawl", "c"),
+    }
+
+    def run(self, data: DocumentsPipeline, rank: int = 0, world_size: int = 1) -> DocumentsPipeline:
+        for doc in data:
+            meta = doc.metadata
+            new = {"source": str(meta.get("source", ""))}
+            for field, aliases in self.FIELDS.items():
+                value = next((meta[a] for a in aliases if meta.get(a) is not None), "")
+                new[field] = str(value)
+            doc.metadata = new
+            self.stat_update("total")
             yield doc

@@ -46,7 +46,7 @@ def command(task: dict, model: str, out: Path, batch_size: str, kind: str) -> li
         "--output_path", str(out / task["name"]),
         "--seed", "1234",
     ]
-    if TASKS_DIR.is_dir() and any(TASKS_DIR.iterdir()):
+    if TASKS_DIR.is_dir() and any(TASKS_DIR.rglob("*.yaml")):
         cmd += ["--include_path", str(TASKS_DIR)]
     if kind == "instruct":
         cmd += ["--apply_chat_template"]
