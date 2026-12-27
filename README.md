@@ -1,54 +1,208 @@
 # ro-llm
 
-A Romanian language model from scratch: data pipeline, tokenizer, training and evaluation,
-all reproducible from this repository. The plan and resources start at [docs/README.md](docs/README.md);
-decisions are recorded in [docs/adr](docs/adr).
+A Romanian language model built from scratch, in the open: data pipeline, tokenizer, training and
+evaluation, all reproducible from this repository.
 
-## Layout
+The aim is a model Romania owns end to end: its corpus, its tokenizer, its training runs and its weights.
+The prototype phase, February to April 2027, trains 150M, 500M and 1B models on our own pipeline and
+tokenizer, scores them against existing Romanian models in one shared harness, and ends at the **April
+gate**: scale from scratch to 3B and about 8B, adapt a larger open model, or both.
 
-| Path | What |
-|---|---|
-| `data/` | datatrove pipeline (`pipeline.py`), cross-source overlap report (`overlap.py`), mix budgets (`mix.py`) |
-| `tokenizer/` | tokenizer training (`train.py`) and comparison (`chars_per_token.py`) |
-| `train/` | training configs and launch scripts (next) |
-| `eval/` | suites (`suites.yaml`) and runner (`run.py`) on lm-evaluation-harness; Romanian task configs go in `eval/tasks/` |
-| `configs/` | pipeline configs: `sample.yaml` (real sources, small slice), `smoke.yaml` (offline fixtures); training mixes in `mix/` |
-| `src/rollm/` | shared code: normalisation and CNP masking, datatrove steps, tokenizer definition, special tokens and chat template, mix validation |
-| `docs/` | strategy, prototype plan, decision log, resource inventory (CSV) and ADRs in `docs/adr/`; index in `docs/README.md` |
-| `notebooks/` | Colab front-ends to the scripts: offline smoke test (CPU) and baseline evaluation (GPU); see `notebooks/README.md` |
-| `tools/` | `costs.py`: H100-hour and cost estimates, written to `docs/inventory/cost-estimates.csv` |
+New here? Read [docs/overview.md](docs/overview.md) (the plain-English story), then
+[docs/strategy.md](docs/strategy.md) (the full case), then open the
+[smoke-test notebook](#google-colab) to run the pipeline without a local setup.
+
+## At a glance
+
+| | Proposal (for the team on 20 January 2027) | Record |
+|---|---|---|
+| Approach | Climb a "sovereignty ladder": own the data and evaluation, then the tokenizer and training, then a foundation model; continued pretraining of an open model is the yardstick | [strategy](docs/strategy.md) |
+| Data | FineWeb-2, HPLT, CulturaX, FuLG and institutional text, deduplicated across sources with datatrove; CNPs masked | [ADR 0001](docs/adr/0001-data-pipeline.md) |
+| Tokenizer | Our own byte-level BPE (64k, 96k or 128k); case and every diacritic kept; 128 special tokens with fixed IDs; ChatML template | [ADR 0002](docs/adr/0002-tokenizer.md) |
+| Evaluation | lm-evaluation-harness, same settings for every model; native Romanian sets plus a standard English suite | [ADR 0003](docs/adr/0003-evaluation.md) |
+| Training | nanotron for the prototype; Megatron Core or TorchTitan at scale; AdamW, warmup-stable-decay, µP, bf16 | [ADR 0004](docs/adr/0004-training-framework.md) |
+| Model | Dense Llama-style decoder (GQA, RoPE, RMSNorm, QK-norm, SwiGLU), 4k context; 150M → 500M → 1B at ~20 tokens per parameter | [ADR 0005](docs/adr/0005-architecture-and-size-ladder.md) |
+| Mix | 20B tokens, about 40% Romanian; the rest English educational text, code and maths | [ADR 0006](docs/adr/0006-prototype-mix-and-april-gate.md) |
+| Compute | ~315–510 H100-hours of planned prototype runs (~$2–4k with reruns); EuroHPC via UTCN for 3B and 8B | [cost-estimates.csv](docs/inventory/cost-estimates.csv) |
+| Releases | One Hugging Face organisation; Apache 2.0 | [ADR 0007](docs/adr/0007-hugging-face-hub.md) |
+
+## How the code fits together
+
+Solid boxes exist and run today; dashed boxes are still to write.
+
+```mermaid
+flowchart LR
+    SRC[("Romanian sources<br/>Hub datasets, local JSONL")]
+    subgraph PIPE["data/pipeline.py (datatrove)"]
+        direction TB
+        P["prepare, per source<br/>NFC, cedilla → comma-below, CNP masking,<br/>GlotLID, diacritic and Heaps signals"]
+        D["dedup<br/>MinHash across all sources"]
+        F["filter<br/>Gopher and FineWeb quality, PII"]
+        P --> D --> F
+    end
+    O["overlap.md<br/>data/overlap.py"]
+    TOK["tokenizer/train.py<br/>BPE 64k, 96k, 128k"]
+    CPT["tokenizer/chars_per_token.py<br/>compare with baselines"]
+    MIX["configs/mix/prototype.yaml<br/>checked by data/mix.py"]
+    TR["train/<br/>nanotron configs"]
+    EV["eval/run.py<br/>lm-evaluation-harness"]
+    SRC --> P
+    D --> O
+    F --> TOK --> CPT
+    F --> MIX
+    TOK --> TR
+    MIX --> TR
+    TR -->|"checkpoints"| EV
+    classDef todo fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:4 3,color:#374151
+    class TR todo
+```
+
+Shared code lives in `src/rollm/`: text normalisation and CNP masking (`text.py`), the custom datatrove
+steps (`steps.py`), the tokenizer definition, special tokens and chat template (`tokenization.py`), and mix
+validation (`mix.py`).
+
+## Roadmap
+
+```mermaid
+flowchart LR
+    P1["Team<br/>by 10 Jan"] --> P2["Strategy<br/>by 20 Jan"] --> P3["Resources<br/>by 31 Jan"]
+    P3 --> P4["Prototype<br/>Feb–Mar<br/>150M, 500M, 1B"] --> P5["Validation<br/>April"]
+    P5 --> G{"April gate:<br/>all four hold?"}
+    G -->|"yes"| A["A. Scale from scratch<br/>3B, then about 8B"]
+    G -->|"no"| B["B. Adapt a larger open model<br/>with our data and evaluation"]
+    G -->|"yes, with people for both"| C["C. Both"]
+    classDef gate fill:#fef3c7,stroke:#d97706,color:#78350f
+    class G gate
+```
+
+Direction A needs all four: the 1B is within 3 points of a same-size from-scratch baseline on the native
+Romanian suite; our tokenizer needs at least 20% fewer tokens than the baselines on curated Romanian; at
+least 30B Romanian tokens pass the quality bar; compute is allocated. The thresholds are owned by
+[ADR 0006](docs/adr/0006-prototype-mix-and-april-gate.md). More diagrams (sovereignty ladder, Gantt
+timeline, size ladder, consortium, capabilities by size) are in [docs/diagrams.md](docs/diagrams.md).
+
+## Status
+
+As of 27 December 2026. Nothing has been trained yet; the repository holds the pipeline, tokenizer,
+evaluation runner and plan the prototype needs.
+
+| Part | State | What is left |
+|---|---|---|
+| Data pipeline | Runs end to end: prepare, dedup, filter, overlap report | HTML and PDF extraction (trafilatura, docling); quality classifier; exact-substring dedup for legal boilerplate; CulturaX, FuLG and institutional sources are off in `configs/sample.yaml` |
+| Tokenizer | Training and comparison scripts work; special-token IDs pinned by tests | Choose the vocabulary size; add the curated texts in `eval/tokenizer/`; freeze |
+| Training mix | Shares and licences set in `configs/mix/prototype.yaml` | `available_tokens` from experiment 1; every licence still `verified: false` |
+| Training | Not started | nanotron configs, launch scripts and a run manifest under `train/` |
+| Evaluation | English suites run | All seven Romanian tasks are `todo` in `eval/suites.yaml` |
+| Cost model | `tools/costs.py` writes `cost-estimates.csv`, checked by tests | — |
+| Colab | Smoke-test and baseline-evaluation notebooks | — |
+| Tests | 37 passing (`uv run pytest`) | — |
+| Licence | No licence file yet | Apache 2.0 is proposed |
+
+First numbers, from a local sample run (not April-gate results):
+
+- **Overlap.** 20,000 documents each from FineWeb-2 and HPLT 2.0: 0.1% removed as near-duplicates, with
+  4 clusters shared across the two. A slice this small says little about overlap at full scale, which
+  is what experiment 1 measures.
+- **Tokenizer.** Romanian-only candidates scored on 1,500 held-out documents from that run: 4.59, 4.72
+  and 4.80 characters per token at 64k, 96k and 128k, against 3.40 for gpt-oss-20b, 2.99 for SmolLM3-3B
+  and 2.95 for Qwen2.5. They were trained without the non-Romanian share and scored on web text rather
+  than the curated set the gate uses, so the gap is overstated.
+
+Next: share the documents and contact partners by 10 January 2027, agree the strategy and gate thresholds
+on 20 January, finish the resource inventory and start the EuroHPC application by 31 January, and run the
+first 150M models in February. The experiments, in order, are in the
+[prototype plan](docs/plan/prototype-2027.md).
+
+## Project structure
+
+```text
+ro-llm/
+├── configs/
+│   ├── smoke.yaml            # offline pipeline run on tests/fixtures
+│   ├── sample.yaml           # small slice of the real sources
+│   └── mix/prototype.yaml    # 1B training mix, annealing stage, tokenizer sample
+├── data/
+│   ├── pipeline.py           # prepare → dedup → filter → overlap, on datatrove
+│   ├── overlap.py            # cross-source overlap report (experiment 1)
+│   └── mix.py                # validate a mix, print token budgets per source
+├── tokenizer/
+│   ├── train.py              # train BPE candidates
+│   └── chars_per_token.py    # compare tokenizers: chars per token, round trip, diacritics
+├── train/                    # nanotron configs and launch scripts (to write)
+├── eval/
+│   ├── suites.yaml           # Romanian and English suites
+│   ├── run.py                # runner on lm-evaluation-harness
+│   └── tasks/                # Romanian task configs (to add)
+├── src/rollm/                # shared code: text, datatrove steps, tokenizer, mix
+├── tools/costs.py            # H100-hours and costs → docs/inventory/cost-estimates.csv
+├── notebooks/                # Colab front-ends to the scripts
+├── tests/                    # pytest suite and offline fixtures
+├── corpora/                  # local corpora, not committed
+└── docs/                     # strategy, plan, ADRs, decision log, inventory, diagrams
+```
+
+`outputs/` (pipeline and evaluation runs), `artifacts/` (trained tokenizers) and `corpora/` are ignored by
+git.
 
 ## Setup
+
+Python 3.12 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
 uv sync
 ```
 
-No local machine? The [Colab notebooks](notebooks/README.md) clone the repo and run the same commands:
-[smoke.ipynb](notebooks/smoke.ipynb) (CPU) for the smoke test below, [eval_baseline.ipynb](notebooks/eval_baseline.ipynb)
-(GPU) for evaluation. Colab suits onboarding, evaluation and tokenizer work; training past toy size runs on the cluster.
+The `eval` extra adds lm-evaluation-harness and torch; `uv run --extra eval` installs it on first use.
+Gated datasets and models (CulturaX, Llama 3) need their terms accepted on the Hub and a login:
 
-## Offline smoke test (no downloads)
+```bash
+hf auth login
+```
+
+## Commands
+
+### Offline smoke test
+
+No downloads, CPU only, a few minutes. Start here.
 
 ```bash
 uv run python data/pipeline.py configs/smoke.yaml
+```
+
+```bash
 uv run python tokenizer/train.py --ro "outputs/smoke/filtered/*.parquet" --vocab-size 2000 --min-frequency 1 --out outputs/smoke/tokenizers
+```
+
+```bash
 uv run pytest
 ```
 
 The fixtures are a few paragraphs in many combinations, so near-duplicate removal is very high by design.
 
-## Sample run on real sources
+### Sample run on real sources
 
-Streams 20k documents each from FineWeb-2 and HPLT 2.0 (`ron_Latn`) and downloads the GlotLID model on first run.
+Streams 20,000 documents each from FineWeb-2 and HPLT 2.0 (`ron_Latn`) and downloads the GlotLID model on
+first run.
 
 ```bash
 uv run python data/pipeline.py configs/sample.yaml
+```
+
+```bash
 cat outputs/sample/overlap.md
 ```
 
-Then train the candidates and compare them. Put curated evaluation text in `eval/tokenizer/`.
-Llama 3 is gated: accept its licence on the Hub and run `hf auth login` first.
+Every stage writes Parquet under the config's `output_dir` and skips tasks already done. Run some stages
+only with `--stages`:
+
+```bash
+uv run python data/pipeline.py configs/sample.yaml --stages dedup filter overlap
+```
+
+### Tokenizer
+
+Train the three candidates, then compare them with a baseline. Put curated evaluation text (legal text and
+Wikipedia, never used for training) in `eval/tokenizer/`.
 
 ```bash
 uv run python tokenizer/train.py --ro "outputs/sample/filtered/*.parquet" --vocab-size 64000 96000 128000 --out artifacts/tokenizers
@@ -58,38 +212,109 @@ uv run python tokenizer/train.py --ro "outputs/sample/filtered/*.parquet" --voca
 uv run python tokenizer/chars_per_token.py --texts "eval/tokenizer/**/*.txt" --tokenizer artifacts/tokenizers/bpe-64k artifacts/tokenizers/bpe-96k artifacts/tokenizers/bpe-128k meta-llama/Meta-Llama-3-8B
 ```
 
-For the 45–50% Romanian tokenizer sample, pass the non-Romanian share with `--other` (`--ro-share` defaults to 0.475).
+For the 45–50% Romanian sample, pass the English, code and maths files with `--other`; `--ro-share`
+defaults to 0.475. The 128 special tokens (chat, tools, reasoning, code infilling, vision placeholders and
+a reserved block) have fixed IDs pinned by `tests/test_tokenizer.py`: changing them after the freeze breaks
+every checkpoint.
 
-## Training mix
-
-`configs/mix/prototype.yaml` sets the 1B mix (about 40% Romanian, the rest English educational text,
-code and maths), a later annealing stage, and the tokenizer sample (47.5% Romanian), with each source's licence.
+### Training mix
 
 ```bash
 uv run python data/mix.py configs/mix/prototype.yaml
 ```
 
-## Tokenizer special tokens
+Prints the Romanian share per stage and token budgets per source. Once a source has `available_tokens`, it
+also prints how many passes the mix makes over it and flags more than four.
 
-128 special tokens with fixed IDs: chat (ChatML), tools, reasoning, code infilling, vision placeholders
-and a reserved block. See ADR 0002. `tests/test_tokenizer.py` pins the IDs; changing them after the
-freeze breaks every checkpoint.
-
-## Evaluation
-
-Romanian and English suites, same harness and settings for every model (ADR 0003). Romanian tasks are
-still `todo` and are skipped until their configs are added.
+### Evaluation
 
 ```bash
-uv run python eval/run.py --model HuggingFaceTB/SmolLM3-3B --suite english_base --dry-run   # prints the commands
-uv run --extra eval python eval/run.py --model HuggingFaceTB/SmolLM3-3B --suite english_base      # installs lm-eval and torch, then runs
+uv run python eval/run.py --model HuggingFaceTB/SmolLM3-3B --suite english_base --dry-run
 ```
 
-`--limit N` caps each task at N examples for a quick check; such scores are not comparable and are never reported.
-A single GPU is enough for baselines up to about 8B: [notebooks/eval_baseline.ipynb](notebooks/eval_baseline.ipynb)
-runs this on Colab.
+```bash
+uv run --extra eval python eval/run.py --model HuggingFaceTB/SmolLM3-3B --suite english_base
+```
 
-## Scaling up
+`--dry-run` prints the lm-eval commands. `--kind instruct` applies the chat template and adds
+instruct-only tasks. `--limit N` caps each task at N examples to check that a model loads; such scores are
+not comparable and are never reported. HumanEval runs generated code, so run it on a disposable machine
+such as Colab. Results go to `outputs/eval/<model>/<task>/`. Details: [eval/README.md](eval/README.md).
 
-Each stage is a datatrove `LocalPipelineExecutor`. On the cluster, swap in `SlurmPipelineExecutor`
-and raise `tasks` in the config. The stages and outputs stay the same.
+### Cost estimates
+
+```bash
+uv run python tools/costs.py
+```
+
+```bash
+uv run pytest tests/test_costs.py
+```
+
+H100-hours are 6 × parameters × tokens at 40% of an H100's peak, before 20–50% for restarts. The CSV is
+the only place cost figures are set; the docs quote it.
+
+### Scaling up
+
+Each stage is a datatrove `LocalPipelineExecutor`. On the cluster, swap in `SlurmPipelineExecutor` and raise
+`tasks` in the config; the stages and outputs stay the same.
+
+## Google Colab
+
+The notebooks clone the repository, run `uv sync --frozen` and call the same commands as above, so nothing
+needs installing locally.
+
+| Notebook | Runtime | What it does |
+|---|---|---|
+| [smoke.ipynb](notebooks/smoke.ipynb) [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pax-k/ro-llm/blob/main/notebooks/smoke.ipynb) | CPU | Pipeline on the fixtures, a tiny tokenizer, the test suite |
+| [eval_baseline.ipynb](notebooks/eval_baseline.ipynb) [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pax-k/ro-llm/blob/main/notebooks/eval_baseline.ipynb) | GPU: T4 up to ~1.7B, L4 for 3B, A100 for 8B | Scores a Hub model or checkpoint with `eval/run.py` |
+
+- Set `REF` in the setup cell to run a branch or commit other than `main`.
+- Add a Hugging Face token as a Colab secret named `HF_TOKEN`, never in a cell.
+- The Colab disk is wiped when the session ends: use the Drive cell, or push results to the Hub.
+
+Colab suits onboarding, evaluation and tokenizer work. Training past toy size and full-corpus processing
+run on the cluster. More in [notebooks/README.md](notebooks/README.md).
+
+## Documentation
+
+`docs/` is the source of truth for the plan and every decision. Index: [docs/README.md](docs/README.md).
+
+| Document | What |
+|---|---|
+| [overview.md](docs/overview.md) | The story so far, in plain English |
+| [strategy.md](docs/strategy.md) | Full strategy: scaling, costs, capabilities, post-training, governance, risks |
+| [plan/prototype-2027.md](docs/plan/prototype-2027.md) | Prototype plan: six workstreams, eight experiments, the April validation |
+| [adr/](docs/adr/README.md) | One architecture decision record per choice (0001–0007) |
+| [decisions/log.md](docs/decisions/log.md) | Every decision with the options weighed, the evidence and what would reopen it |
+| [decisions/sources.md](docs/decisions/sources.md) | Sources behind the decision log |
+| [diagrams.md](docs/diagrams.md) | All diagrams, in Mermaid |
+| [inventory/](docs/inventory/README.md) | Data sources, compute, funding, partners and cost estimates, as CSV |
+| [team/contributor-profile.md](docs/team/contributor-profile.md) | Template for introducing yourself to the team |
+| [eval/README.md](eval/README.md), [notebooks/README.md](notebooks/README.md), [train/README.md](train/README.md) | Component notes |
+
+## Artifacts
+
+Shareable views of the docs on claude.ai. They mirror the repository: change `docs/` first, then refresh
+the view. Each link opens only for the people it has been shared with.
+
+| Artifact | Mirrors |
+|---|---|
+| [Strategy proposal](https://claude.ai/artifact/L6WwfS6n7CrJYr2j6geP1K) | [strategy.md](docs/strategy.md) |
+| [Slide deck](https://claude.ai/artifact/K3xh3B497NbN6uBqQUEcoy) | [strategy.md](docs/strategy.md), [diagrams.md](docs/diagrams.md) |
+| [Whiteboard](https://claude.ai/artifact/CmaRFqT23AXhiV6n3t8dHB) | [strategy.md](docs/strategy.md), [diagrams.md](docs/diagrams.md) |
+| [The story so far](https://claude.ai/artifact/A8qrGv9paUCbrTQq9e5vsD) | [overview.md](docs/overview.md) |
+| [Prototype plan, February to April](https://claude.ai/artifact/PE4kyRCmiFxL71gRoLoeZU) | [plan/prototype-2027.md](docs/plan/prototype-2027.md) |
+| [Decision log](https://claude.ai/artifact/9g1b1V9ybk9DnMmbALKjiX) | [decisions/log.md](docs/decisions/log.md), [decisions/sources.md](docs/decisions/sources.md) |
+| [Resource inventory](https://claude.ai/artifact/LqWueY79mwGqnAZSC6QUQF) | [inventory/](docs/inventory/README.md) (its Team tab stays out of git: personal data) |
+| [Introduction and contributor template](https://claude.ai/artifact/AxDwUvp1c5Z8U3cug3JNCx) | [team/contributor-profile.md](docs/team/contributor-profile.md) |
+
+## Contributing
+
+- Introduce yourself with the [contributor profile](docs/team/contributor-profile.md); filled profiles stay
+  outside the repository.
+- A decision changes in `docs/` first: the ADR or the decision log, then any artifact that mirrors it.
+- Cost figures change only in `tools/costs.py`; regenerate the CSV and run its test.
+- Every run's config, seed, data version and commit are recorded in this repository.
+- Commit notebooks without outputs (`tests/test_notebooks.py` checks): `uvx nbstripout notebooks/*.ipynb`.
+- Never strip case or diacritics, and never change a special-token ID once the tokenizer is frozen.
