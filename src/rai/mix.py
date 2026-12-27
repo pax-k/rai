@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -24,6 +25,14 @@ def load_mix(path: str | Path) -> dict:
     return cfg
 
 
+def _finite(v) -> bool:
+    """A real number that is not NaN or infinite; huge YAML integers and non-numbers are not."""
+    try:
+        return math.isfinite(v)
+    except (TypeError, OverflowError):
+        return False
+
+
 def validate(cfg: dict) -> None:
     sources = cfg.get("sources") or {}
     errors = []
@@ -37,6 +46,9 @@ def validate(cfg: dict) -> None:
         unknown = set(shares) - set(sources)
         if unknown:
             errors.append(f"{label}: unknown sources {sorted(unknown)}")
+        if not all(_finite(v) for v in shares.values()):
+            errors.append(f"{label}: share is not a finite number")
+            return  # NaN compares False with everything, so the checks below would pass
         if any(v < 0 for v in shares.values()):
             errors.append(f"{label}: negative share")
         if abs(sum(shares.values()) - 1) > TOL:
@@ -45,7 +57,11 @@ def validate(cfg: dict) -> None:
     stages = cfg.get("stages") or {}
     for name, st in stages.items():
         check_shares(f"stage {name}", st.get("shares", {}))
-    if stages and abs(sum(st.get("fraction_of_tokens", 0) for st in stages.values()) - 1) > TOL:
+    fractions = {name: st.get("fraction_of_tokens", 0) for name, st in stages.items()}
+    bad = sorted(name for name, f in fractions.items() if not _finite(f) or f < 0)
+    if bad:
+        errors.append(f"stages {bad}: fraction_of_tokens must be a finite number, at least 0")
+    elif stages and abs(sum(fractions.values()) - 1) > TOL:
         errors.append("stage fraction_of_tokens must sum to 1")
     if "tokenizer_sample" in cfg:
         check_shares("tokenizer_sample", cfg["tokenizer_sample"].get("shares", {}))

@@ -49,12 +49,19 @@ def special_tokens() -> list[str]:
     return named + reserved
 
 
+# rai.text.normalize also turns cedillas stacked on a mapped ș/ț into comma-below marks. The tokenizer's
+# normalisers cannot express that, so it repeats "NFC, then the cedilla mapping": NORMALIZE_ROUNDS rounds
+# match rai.text.normalize when one letter carries at most that many cedilla marks in all (a precomposed
+# ş counts as one). On text rai.text.normalize has already processed every round is a no-op, so the
+# pipeline and the tokenizer see the same text; raw text should go through rai.text.normalize first.
+NORMALIZE_ROUNDS = 2
+
+
 def build_tokenizer() -> Tokenizer:
     """An untrained byte-level BPE with our normaliser and pre-tokeniser."""
     tok = Tokenizer(models.BPE(byte_fallback=False))
-    tok.normalizer = normalizers.Sequence(
-        [normalizers.NFC()] + [normalizers.Replace(a, b) for a, b in CEDILLA_TO_COMMA.items()]
-    )
+    one_round = [normalizers.NFC()] + [normalizers.Replace(a, b) for a, b in CEDILLA_TO_COMMA.items()]
+    tok.normalizer = normalizers.Sequence(one_round * NORMALIZE_ROUNDS)
     tok.pre_tokenizer = pre_tokenizers.Sequence(
         [
             pre_tokenizers.Split(Regex(SPLIT_PATTERN), behavior="isolated"),

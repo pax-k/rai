@@ -7,8 +7,17 @@ The sources behind the decisions in [log.md](log.md) and the ADRs in [../adr](..
 **Romanian models, data and benchmarks**
 
 - [LLMic: Romanian Foundation Language Model](https://arxiv.org/abs/2501.07721), Politehnica Bucharest
+  ([SYNASC 2025 version](https://doi.org/10.1109/synasc69064.2025.00031))
 - [Neurograf v1: an end-to-end Romanian-first language model family](https://arxiv.org/abs/2610.13134),
   ELI-NP / IFIN-HH, and its [6B-Instruct model card](https://huggingface.co/Neurograf/Neurograf-6B-Instruct)
+- [FuLG: 150B Romanian corpus](https://doi.org/10.48550/arXiv.2407.13657), Bădoiu et al. 2024
+- [FineWeb2-Edu-Ro](https://doi.org/10.18653/v1/2026.loreslm-1.13), Negoiță, Masala and Rebedea, LoResLM 2026
+- [RoBaseLM](https://doi.org/10.3390/ai7020061), Diac et al., AI 2026
+- [TF3-RO](https://doi.org/10.48550/arXiv.2601.10410), Nadăș et al. 2026
+- [„Vorbești Românește?”](https://doi.org/10.18653/v1/2024.findings-emnlp.681), Masala et al.,
+  Findings of EMNLP 2024 (OpenLLM-Ro)
+- [Diacritic restoration with LLMs](https://doi.org/10.48550/arXiv.2511.13182), Nadăș and Dioșan 2025
+  (abstract only)
 - [OpenLLM-Ro models](https://huggingface.co/OpenLLM-Ro) and the
   [RoLlama2-7b-Base card](https://huggingface.co/OpenLLM-Ro/RoLlama2-7b-Base)
 - [GRILE benchmark](https://doi.org/10.26615/978-954-452-098-4-039), RANLP 2025

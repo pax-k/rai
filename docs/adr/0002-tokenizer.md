@@ -6,6 +6,9 @@ Status: proposed (for 20 January 2027)
 Train our own **byte-level BPE** with Hugging Face `tokenizers`:
 
 - Normaliser: Unicode NFC; cedilla ş/ţ/Ş/Ţ → comma-below ș/ț/Ș/Ț. Never lowercase, never strip diacritics.
+  Cedilla marks stacked on a ş become comma-below marks too (`rai.text.normalize`), so the output stays NFC
+  and normalising twice changes nothing; the tokenizer repeats NFC and the mapping twice, which gives the
+  same text on real input and changes nothing on text the pipeline has normalised.
 - Pre-tokeniser: Llama-3-style regex without English contractions; **digits split one by one**; then byte level.
 - **128 special tokens with fixed IDs 0–127**, named now because a frozen tokenizer is hard to change
   (`src/rai/tokenization.py`, pinned by `tests/test_tokenizer.py`):
@@ -70,6 +73,8 @@ Train our own **byte-level BPE** with Hugging Face `tokenizers`:
   format most open tooling already supports.
 
 ## Open items
+- Retrain the local candidates in `artifacts/tokenizers/` (made before 27 December 2026) before comparing
+  them: they carry the earlier one-round normaliser.
 - When pretraining data is tokenized, literal special-token strings in raw text (a web page that
   contains `<think>`) must be encoded as ordinary text, not as the special token.
 - A script and language filter on the tokenizer training sample: Cyrillic, German, Hungarian and other

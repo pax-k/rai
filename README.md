@@ -25,6 +25,7 @@ New here? Read [docs/overview.md](docs/overview.md) (the plain-English story), t
 | Mix | 20B tokens, about 40% Romanian; the rest English educational text, code and maths | [ADR 0006](docs/adr/0006-prototype-mix-and-april-gate.md) |
 | Compute | ~360–560 H100-hours of planned prototype runs (~$2–4k with reruns); EuroHPC via UTCN for 3B and 8B | [cost-estimates.csv](docs/inventory/cost-estimates.csv) |
 | Releases | One Hugging Face organisation; Apache 2.0 | [ADR 0007](docs/adr/0007-hugging-face-hub.md) |
+| Process | Spec Kit per bounded change, under a constitution; Hypothesis property tests for privacy and tokenizer rules | [ADR 0008](docs/adr/0008-development-process.md) |
 
 ## How the code fits together
 
@@ -321,7 +322,7 @@ run on the cluster. More in [notebooks/README.md](notebooks/README.md).
 | [overview.md](docs/overview.md) | The story so far, in plain English |
 | [strategy.md](docs/strategy.md) | Full strategy: scaling, costs, capabilities, post-training, governance, risks |
 | [plan/prototype-2027.md](docs/plan/prototype-2027.md) | Prototype plan: six workstreams, eight experiments, the April validation |
-| [adr/](docs/adr/README.md) | One architecture decision record per choice (0001–0007) |
+| [adr/](docs/adr/README.md) | One architecture decision record per choice (0001–0008) |
 | [decisions/log.md](docs/decisions/log.md) | Every decision with the options weighed, the evidence and what would reopen it |
 | [decisions/sources.md](docs/decisions/sources.md) | Sources behind the decision log |
 | [diagrams.md](docs/diagrams.md) | All diagrams, in Mermaid |
@@ -350,6 +351,9 @@ the view. Each link opens only for the people it has been shared with.
 - Introduce yourself with the [contributor profile](docs/team/contributor-profile.md); filled profiles stay
   outside the repository.
 - A decision changes in `docs/` first: the ADR or the decision log, then any artifact that mirrors it.
+- A new stage, experiment, evaluation task or training config starts with Spec Kit (`/speckit-specify`, then
+  plan, tasks, analyze, implement, converge), checked against the
+  [constitution](.specify/memory/constitution.md); specs go in `specs/` ([ADR 0008](docs/adr/0008-development-process.md)).
 - Cost figures change only in `tools/costs.py`; regenerate the CSV and run its test.
 - Every run's config, seed, data version and commit are recorded in this repository.
 - Commit notebooks without outputs (`tests/test_notebooks.py` checks): `uvx nbstripout notebooks/*.ipynb`.

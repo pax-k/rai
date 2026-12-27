@@ -23,14 +23,50 @@ _CEDILLA_TABLE = str.maketrans(CEDILLA_TO_COMMA)
 RO_DIACRITICS = frozenset("ăâîșțĂÂÎȘȚ")
 
 
+_COMMA_LETTERS = frozenset("\u0219\u021b\u0218\u021a")  # ș ț Ș Ț
+
+
+def _fix_stray_cedillas(text: str) -> str:
+    """Turn cedillas (U+0327) that NFC would compose with a mapped ș/ț into comma-below marks (U+0326).
+
+    Such a cedilla follows the letter within its run of combining marks, with only marks of a lower
+    combining class (overlays, nukta) or other such cedillas before it; any other mark of class 202 or
+    more blocks it, as in NFC.
+    """
+    chars = list(text)
+    for i, ch in enumerate(chars):
+        if ch not in _COMMA_LETTERS:
+            continue
+        for j in range(i + 1, len(chars)):
+            c = chars[j]
+            if c == "\u0327":
+                chars[j] = "\u0326"
+                continue
+            ccc = unicodedata.combining(c)
+            if ccc == 0 or ccc >= 202:
+                break
+    return "".join(chars)
+
+
 def normalize(text: str) -> str:
     """Unicode NFC, then cedilla ş/ţ -> comma-below ș/ț.
 
     NFC first: a decomposed "s + U+0327" composes to "ş" and is then mapped;
     a decomposed "s + U+0326" composes straight to "ș".
     Never lowercases and never strips diacritics.
+
+    A ş with further cedillas stacked on it ("ş" + U+0327 ...) leaves "ș" +
+    U+0327 after the mapping, which is not NFC, and NFC would rebuild ş from
+    it. Those cedillas become comma-below marks too, and NFC runs once more.
+    The result is NFC, has no cedilla letter, and does not change when
+    normalised again, here or in the tokenizer. The cost stays linear.
     """
-    return unicodedata.normalize("NFC", text).translate(_CEDILLA_TABLE)
+    out = unicodedata.normalize("NFC", text).translate(_CEDILLA_TABLE)
+    if "\u0327" in out:
+        fixed = _fix_stray_cedillas(out)
+        if fixed != out:
+            out = unicodedata.normalize("NFC", fixed)
+    return out
 
 
 def diacritic_stats(text: str) -> tuple[int, int]:
@@ -173,9 +209,12 @@ def punctuation_stats(text: str) -> tuple[int, int]:
 BOILERPLATE_RE = re.compile(
     r"\b(?:(?:accept[ăa]?|accepta[țt]i|folosim|utiliz[ăa]m|folose[șs]te|utilizeaz[ăa]) (?:toate )?cookie"
     r"|politica (?:de )?(?:cookie|confiden[țt]ialitate)|termeni [șs]i condi[țt]ii|toate drepturile rezervate"
-    r"|all rights reserved|this (?:site|website) uses cookies|we use cookies|abone[az][ăa]-te"
+    r"|all rights reserved|this (?:site|website) uses cookies|we use cookies|aboneaz[ăa]-te"
     r"|distribuie pe|share on|adaug[ăa] [îi]n co[șs]|co[șs]ul meu|cite[șs]te mai mult|click aici"
-    r"|apas[ăa] aici|logheaz[ăa]-te|comentarii \(\d+\)|las[ăa] un comentariu)\b"
+    r"|apas[ăa] aici|logheaz[ăa]-te|las[ăa] un comentariu)\b"
+    # A comment counter only as the line itself, perhaps with a share link after it: in prose,
+    # "comentarii (3)" can be a count of submissions on a bill.
+    r"|^\W*comentarii \(\d+\)(?:\W+\w+){0,2}\W*$"
     r"|^\W*(?:acas[ăa]|contact|despre noi|home|meniu|autentificare|[îi]nregistrare|newsletter|login"
     r"|cookies?|logare|cont nou|co[șs]ul meu)\W*$",
     re.IGNORECASE,
@@ -243,9 +282,10 @@ def canonical_url(url: str) -> str:
             host = host.encode("idna").decode("ascii")
         except UnicodeError:
             return ""
+    while host.startswith("www."):  # before the check, so "www.ro" is not left as a bare "ro"
+        host = host[4:]
     if not _HOST_RE.match(host):
         return ""
-    host = host.removeprefix("www.")
     try:
         port = parts.port
     except ValueError:  # malformed port
@@ -277,14 +317,15 @@ def word_ngrams(text: str, n: int) -> set[tuple[str, ...]]:
 # Format S YY MM DD JJ NNN C: sex/century 1-9, birth date, county code,
 # serial, checksum. Checking the date, county and checksum keeps phone
 # numbers, case numbers and other 13-digit strings from being masked.
-_CNP_RE = re.compile(r"(?<!\d)[1-9]\d{12}(?!\d)")
+_CNP_RE = re.compile(r"(?<![0-9])[1-9][0-9]{12}(?![0-9])")  # ASCII digits only
 _CNP_KEY = "279146358279"
 _CNP_COUNTIES = {f"{i:02d}" for i in range(1, 53)} | {"70"}
 CNP_PLACEHOLDER = "0000000000000"  # never a valid CNP (first digit 0)
 
 
 def is_valid_cnp(s: str) -> bool:
-    if len(s) != 13 or not s.isdigit() or s[0] == "0":
+    """True for 13 ASCII digits with a valid sex digit, month, day, county and checksum; never raises."""
+    if len(s) != 13 or not (s.isascii() and s.isdigit()) or s[0] == "0":
         return False
     month, day, county = int(s[3:5]), int(s[5:7]), s[7:9]
     if not (1 <= month <= 12 and 1 <= day <= 31 and county in _CNP_COUNTIES):
