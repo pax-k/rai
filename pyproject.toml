@@ -1,5 +1,5 @@
 [project]
-name = "rollm"
+name = "rai"
 version = "0.1.0"
 description = "Romanian LLM: data pipeline, tokenizer, training and evaluation"
 readme = "README.md"

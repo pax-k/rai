@@ -1,7 +1,7 @@
-# ro-llm
+# Rai
 
-A Romanian language model built from scratch, in the open: data pipeline, tokenizer, training and
-evaluation, all reproducible from this repository.
+Rai ("heaven" in Romanian) is a Romanian language model built from scratch, in the open: data pipeline,
+tokenizer, training and evaluation, all reproducible from this repository.
 
 The aim is a model Romania owns end to end: its corpus, its tokenizer, its training runs and its weights.
 The prototype phase, February to April 2027, trains 150M, 500M and 1B models on our own pipeline and
@@ -58,7 +58,7 @@ flowchart LR
     class TR todo
 ```
 
-Shared code lives in `src/rollm/`: text normalisation and CNP masking (`text.py`), the custom datatrove
+Shared code lives in `src/rai/`: text normalisation and CNP masking (`text.py`), the custom datatrove
 steps (`steps.py`), the tokenizer definition, special tokens and chat template (`tokenization.py`), and mix
 validation (`mix.py`).
 
@@ -119,7 +119,7 @@ first 150M models in February. The experiments, in order, are in the
 ## Project structure
 
 ```text
-ro-llm/
+rai/
 ├── configs/
 │   ├── smoke.yaml            # offline pipeline run on tests/fixtures
 │   ├── sample.yaml           # small slice of the real sources
@@ -138,7 +138,7 @@ ro-llm/
 │   ├── suites.yaml           # Romanian and English suites
 │   ├── run.py                # runner on lm-evaluation-harness
 │   └── tasks/                # Romanian task configs (to add)
-├── src/rollm/                # shared code: text, datatrove steps, tokenizer, mix
+├── src/rai/                  # shared code: text, datatrove steps, tokenizer, mix
 ├── tools/costs.py            # H100-hours and costs → docs/inventory/cost-estimates.csv
 ├── notebooks/                # Colab front-ends to the scripts
 ├── tests/                    # pytest suite and offline fixtures
@@ -287,8 +287,8 @@ needs installing locally.
 
 | Notebook | Runtime | What it does |
 |---|---|---|
-| [smoke.ipynb](notebooks/smoke.ipynb) [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pax-k/ro-llm/blob/main/notebooks/smoke.ipynb) | CPU | Pipeline on the fixtures, a tiny tokenizer, the test suite |
-| [eval_baseline.ipynb](notebooks/eval_baseline.ipynb) [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pax-k/ro-llm/blob/main/notebooks/eval_baseline.ipynb) | GPU: T4 up to ~1.7B, L4 for 3B, A100 for 8B | Scores a Hub model or checkpoint with `eval/run.py` |
+| [smoke.ipynb](notebooks/smoke.ipynb) [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pax-k/rai/blob/main/notebooks/smoke.ipynb) | CPU | Pipeline on the fixtures, a tiny tokenizer, the test suite |
+| [eval_baseline.ipynb](notebooks/eval_baseline.ipynb) [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pax-k/rai/blob/main/notebooks/eval_baseline.ipynb) | GPU: T4 up to ~1.7B, L4 for 3B, A100 for 8B | Scores a Hub model or checkpoint with `eval/run.py` |
 
 - Set `REF` in the setup cell to run a branch or commit other than `main`.
 - Add a Hugging Face token as a Colab secret named `HF_TOKEN`, never in a cell.

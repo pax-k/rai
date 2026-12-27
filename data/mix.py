@@ -11,7 +11,7 @@ from __future__ import annotations
 import argparse
 from collections import defaultdict
 
-from rollm.mix import budgets, load_mix, romanian_share
+from rai.mix import budgets, load_mix, romanian_share
 
 
 def fmt(n: float) -> str:

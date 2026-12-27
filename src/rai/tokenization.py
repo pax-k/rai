@@ -11,7 +11,7 @@ from pathlib import Path
 
 from tokenizers import Regex, Tokenizer, decoders, models, normalizers, pre_tokenizers
 
-from rollm.text import CEDILLA_TO_COMMA
+from rai.text import CEDILLA_TO_COMMA
 
 # Llama-3-style split without English contractions, digits one at a time.
 SPLIT_PATTERN = (

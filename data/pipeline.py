@@ -52,8 +52,8 @@ from datatrove.pipeline.writers import ParquetWriter
 from datatrove.utils.hashing import HashConfig
 from datatrove.utils.typeshelper import Languages
 
-from rollm.io import iter_items
-from rollm.steps import (
+from rai.io import iter_items
+from rai.steps import (
     RO_STOP_WORDS,
     CNPMasker,
     Decontaminator,

@@ -1,6 +1,6 @@
 import unicodedata
 
-from rollm.text import diacritic_rate, normalize
+from rai.text import diacritic_rate, normalize
 
 
 def test_cedilla_mapped_to_comma_below():
@@ -32,7 +32,7 @@ def test_diacritic_rate():
 
 
 def test_cedilla_count_before_normalising():
-    from rollm.text import cedilla_count
+    from rai.text import cedilla_count
 
     assert cedilla_count("Ştefan şi ţara") == 3
     assert cedilla_count("s\u0327") == 1  # decomposed cedilla
@@ -41,7 +41,7 @@ def test_cedilla_count_before_normalising():
 
 
 def test_diacritic_letter_counts_case_folded_and_apart():
-    from rollm.text import diacritic_letter_counts
+    from rai.text import diacritic_letter_counts
 
     counts, letters = diacritic_letter_counts("Ăa â Î șȘ ț 12!")
     assert letters == 7
@@ -50,7 +50,7 @@ def test_diacritic_letter_counts_case_folded_and_apart():
 
 
 def test_legacy_pattern_has_no_s_or_t():
-    from rollm.text import diacritic_letter_counts
+    from rai.text import diacritic_letter_counts
 
     counts, _ = diacritic_letter_counts("Aceasta este o tara frumoasă în care stă")
     assert counts["a_breve"] == 2 and counts["i_circ"] == 1
@@ -58,7 +58,7 @@ def test_legacy_pattern_has_no_s_or_t():
 
 
 def test_word_counts_letters_only_case_folded():
-    from rollm.text import word_counts
+    from rai.text import word_counts
 
     assert word_counts("Casa casa CASA, 123 într-o casă!") == (4, 6)  # casa, într, o, casă
     assert word_counts("") == (0, 0)
@@ -67,7 +67,7 @@ def test_word_counts_letters_only_case_folded():
 def test_heaps_surplus_sign():
     import math
 
-    from rollm.text import heaps_surplus
+    from rai.text import heaps_surplus
 
     assert math.isnan(heaps_surplus(0, 0, 1.67, 0.82))
     assert heaps_surplus(1, 1000, 1.67, 0.82) < -1  # one word repeated
@@ -78,7 +78,7 @@ def test_heaps_surplus_sign():
 def test_fit_heaps_recovers_parameters_and_skips_short_blocks():
     import pytest
 
-    from rollm.text import fit_heaps
+    from rai.text import fit_heaps
 
     pairs = [(round(2.0 * n**0.7), n) for n in (100, 300, 1000, 5000, 20000)]
     fit = fit_heaps(pairs + [(5, 10), (40, 99)])  # blocks under 100 words are skipped
@@ -91,7 +91,7 @@ def test_fit_heaps_recovers_parameters_and_skips_short_blocks():
 
 
 def test_fit_heaps_weights_by_words():
-    from rollm.text import fit_heaps
+    from rai.text import fit_heaps
 
     on_curve = [(round(2.0 * n**0.7), n) for n in (1000, 3000, 10000, 30000)]
     outlier = [(90, 100)]  # a short, unusually rich block
@@ -101,7 +101,7 @@ def test_fit_heaps_weights_by_words():
 
 
 def test_degenerate_vocab():
-    from rollm.text import is_degenerate_vocab
+    from rai.text import is_degenerate_vocab
 
     assert is_degenerate_vocab(50, 1000)  # ratio 0.05
     assert not is_degenerate_vocab(500, 1000)
@@ -109,7 +109,7 @@ def test_degenerate_vocab():
 
 
 def test_punctuation_stats():
-    from rollm.text import punctuation_stats
+    from rai.text import punctuation_stats
 
     assert punctuation_stats("Capitolul 1 ........ 5") == (8, 19)
     assert punctuation_stats("") == (0, 0)
@@ -117,7 +117,7 @@ def test_punctuation_stats():
 
 
 def test_line_reject_reason():
-    from rollm.text import line_reject_reason
+    from rai.text import line_reject_reason
 
     assert line_reject_reason("") is None and line_reject_reason("   ") is None
     assert line_reject_reason("Da.") == "short"
@@ -139,7 +139,7 @@ def test_line_reject_reason():
 
 
 def test_canonical_url_and_domain():
-    from rollm.text import canonical_url, url_domain
+    from rai.text import canonical_url, url_domain
 
     assert canonical_url("https://www.Exemplu.ro:443/a/b/?utm_source=x&id=7#top") == "exemplu.ro/a/b?id=7"
     assert canonical_url("http://exemplu.ro/a/b?id=7") == "exemplu.ro/a/b?id=7"
@@ -153,7 +153,7 @@ def test_canonical_url_and_domain():
 
 
 def test_word_ngrams_normalise_and_fold_case():
-    from rollm.text import word_ngrams
+    from rai.text import word_ngrams
 
     assert word_ngrams("Ştefan cel Mare", 2) == {("ștefan", "cel"), ("cel", "mare")}
     assert word_ngrams("prea scurt", 3) == set()

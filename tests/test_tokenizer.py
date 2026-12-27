@@ -1,8 +1,8 @@
 import pytest
 from tokenizers import pre_tokenizers, trainers
 
-from rollm.io import iter_texts
-from rollm.tokenization import (
+from rai.io import iter_texts
+from rai.tokenization import (
     BOS,
     EOS,
     IM_END,

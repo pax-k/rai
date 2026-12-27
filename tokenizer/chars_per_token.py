@@ -21,8 +21,8 @@ import argparse
 import json
 from pathlib import Path
 
-from rollm.io import iter_texts
-from rollm.text import RO_DIACRITICS, normalize
+from rai.io import iter_texts
+from rai.text import RO_DIACRITICS, normalize
 
 
 def load(name: str):

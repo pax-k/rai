@@ -1,7 +1,7 @@
 """Train a byte-level BPE tokenizer for Romanian (ADR 0002).
 
 Keeps case and every diacritic; NFC + cedilla -> comma-below; single digits.
-The 128 special tokens and the chat template live in rollm.tokenization.
+The 128 special tokens and the chat template live in rai.tokenization.
 The training sample is mixed by characters: --ro-share of Romanian text, the
 rest from --other files (English, code and maths), so the vocabulary matches the
 model's data mix.
@@ -23,8 +23,8 @@ from pathlib import Path
 
 from tokenizers import pre_tokenizers, trainers
 
-from rollm.io import iter_texts
-from rollm.tokenization import build_tokenizer, save_hf, special_tokens
+from rai.io import iter_texts
+from rai.tokenization import build_tokenizer, save_hf, special_tokens
 
 
 def take_chars(texts: Iterator[str], budget: int) -> Iterator[str]:

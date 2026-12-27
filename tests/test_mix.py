@@ -2,7 +2,7 @@ import copy
 
 import pytest
 
-from rollm.mix import budgets, load_mix, romanian_share, validate
+from rai.mix import budgets, load_mix, romanian_share, validate
 
 CFG = "configs/mix/prototype.yaml"
 

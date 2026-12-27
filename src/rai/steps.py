@@ -12,7 +12,7 @@ from datatrove.data import DocumentsPipeline
 from datatrove.pipeline.base import PipelineStep
 from datatrove.pipeline.formatters.base import BaseFormatter
 
-from rollm.text import (
+from rai.text import (
     CNP_PLACEHOLDER,
     canonical_url,
     cedilla_count,
@@ -201,7 +201,7 @@ class StandardMetadata(PipelineStep):
 class LineFilter(PipelineStep):
     """Drop debris lines inside documents; drop documents left too short.
 
-    Rules in rollm.text.line_reject_reason (RoBaseLM, Neurograf Appendix A.2):
+    Rules in rai.text.line_reject_reason (RoBaseLM, Neurograf Appendix A.2):
     short fragments, mostly non-letter lines, URL lines, short boilerplate.
     Milder than A.2, which drops any line with a URL or bare domain and matches
     boilerplate keywords at any length; its price, SKU and verb-form rules are
@@ -308,7 +308,7 @@ class Decontaminator(PipelineStep):
     """Drop documents that share a word n-gram with the evaluation sets.
 
     `eval_texts` are the benchmark items, one string per item (question,
-    options and answer joined; see rollm.io.iter_items). Any document that
+    options and answer joined; see rai.io.iter_items). Any document that
     contains one of an item's `n`-word sequences (13, as in GPT-3) is removed,
     so scores are not inflated by memorised items. Items shorter than `n` words,
     as most multiple-choice questions are, match as a whole word sequence if

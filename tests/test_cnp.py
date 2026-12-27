@@ -1,4 +1,4 @@
-from rollm.text import CNP_PLACEHOLDER, is_valid_cnp, mask_cnp
+from rai.text import CNP_PLACEHOLDER, is_valid_cnp, mask_cnp
 
 VALID = "1900101401233"  # 1 900101 40 123, checksum 3
 

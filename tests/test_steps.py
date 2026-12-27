@@ -2,7 +2,7 @@ from datetime import datetime
 
 from datatrove.data import Document
 
-from rollm.steps import StandardMetadata
+from rai.steps import StandardMetadata
 
 
 def run(meta):
@@ -29,7 +29,7 @@ def test_fineweb_fields_and_same_keys_for_every_source():
 
 
 def test_normalizer_records_cedillas_then_fixes_them():
-    from rollm.steps import RomanianNormalizer
+    from rai.steps import RomanianNormalizer
 
     docs = [Document(text="Ştefan şi ţara", id="1", metadata={}), Document(text="și", id="2", metadata={})]
     out = list(RomanianNormalizer().run(iter(docs)))
@@ -38,7 +38,7 @@ def test_normalizer_records_cedillas_then_fixes_them():
 
 
 def test_diacritic_annotator_rates_per_letter():
-    from rollm.steps import DiacriticAnnotator
+    from rai.steps import DiacriticAnnotator
 
     doc = next(DiacriticAnnotator().run(iter([Document(text="aăîș", id="1", metadata={})])))
     m = doc.metadata
@@ -49,7 +49,7 @@ def test_diacritic_annotator_rates_per_letter():
 
 
 def test_lexical_annotator():
-    from rollm.steps import LexicalAnnotator
+    from rai.steps import LexicalAnnotator
 
     letters = "abcdefghijklmnopqrstuvwxyz"
     prose = " ".join("ro" + letters[i // 26] + letters[i % 26] for i in range(600)) + "."  # 600 distinct words
@@ -70,7 +70,7 @@ def test_lexical_annotator():
 
 
 def test_line_filter_drops_debris_and_short_documents():
-    from rollm.steps import LineFilter
+    from rai.steps import LineFilter
 
     prose = "Consiliul local a aprobat ieri bugetul pentru reabilitarea școlilor din județ."
     lines_in = [
@@ -94,7 +94,7 @@ def test_line_filter_drops_debris_and_short_documents():
 
 
 def test_domain_cap_is_deterministic_and_global():
-    from rollm.steps import DomainCap
+    from rai.steps import DomainCap
 
     docs = [Document(text="x" * 100, id=str(i), metadata={"domain": "big.ro"}) for i in range(1000)]
     docs += [Document(text="x" * 100, id=f"s{i}", metadata={"domain": "small.ro"}) for i in range(10)]
@@ -110,7 +110,7 @@ def test_domain_cap_is_deterministic_and_global():
 
 
 def test_decontaminator_drops_documents_sharing_an_ngram():
-    from rollm.steps import Decontaminator
+    from rai.steps import Decontaminator
 
     item = "Care este capitala Republicii Moldova și în ce an și-a declarat aceasta independența față de URSS?"
     leaked = Document(text="Pe forum cineva a întrebat: care este capitala Republicii Moldova și în ce an "
@@ -122,7 +122,7 @@ def test_decontaminator_drops_documents_sharing_an_ngram():
 
 
 def test_decontaminator_matches_short_items_whole():
-    from rollm.steps import Decontaminator
+    from rai.steps import Decontaminator
 
     deco = Decontaminator(["Care este cel mai lung râu din România?", "Da"], n=13, min_words=6)
     assert (deco.items, deco.unchecked) == (2, 1)
@@ -132,7 +132,7 @@ def test_decontaminator_matches_short_items_whole():
 
 
 def test_line_filter_normalises_line_breaks():
-    from rollm.steps import LineFilter
+    from rai.steps import LineFilter
 
     prose = "Consiliul local a aprobat ieri bugetul pentru reabilitarea școlilor din județ."
     doc = Document(text=f"{prose}\r\nAcasă\r\n\r\n   \r\n\r\n{prose}", id="1", metadata={})
@@ -141,7 +141,7 @@ def test_line_filter_normalises_line_breaks():
 
 
 def test_domain_cap_exempts_sources_and_zero_cap():
-    from rollm.steps import DomainCap
+    from rai.steps import DomainCap
 
     docs = [Document(text="x", id=str(i), metadata={"domain": "lege.ro", "source": "institutional"})
             for i in range(50)]
@@ -152,7 +152,7 @@ def test_domain_cap_exempts_sources_and_zero_cap():
 def test_iter_items_joins_fields(tmp_path):
     import json
 
-    from rollm.io import iter_items
+    from rai.io import iter_items
 
     f = tmp_path / "items.jsonl"
     f.write_text(json.dumps({"question": "Capitala?", "choices": ["Iași", "București"], "answer": "B"}) + "\n")

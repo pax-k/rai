@@ -1,7 +1,7 @@
 """Per-source lexical report: Heaps fits, residual spread, degenerate and punctuation-heavy mass.
 
 Reads the prepared documents (prepared/ by default) and, for each source, fits
-Heaps' law on its own blocks (rollm.text.fit_heaps: 100+ words, weighted by
+Heaps' law on its own blocks (rai.text.fit_heaps: 100+ words, weighted by
 words), then reports the spread of residuals within a fixed length window and
 the word mass flagged by LexicalAnnotator. Neurograf, Sections 2.3, 2.6 and 2.7:
 sources differ in K as well as in slope, so one pooled fit is misleading, and
@@ -22,7 +22,7 @@ from pathlib import Path
 
 import pyarrow.parquet as pq
 
-from rollm.text import fit_heaps, heaps_surplus
+from rai.text import fit_heaps, heaps_surplus
 
 WINDOW = (1000, 4000)  # words; residuals compared only inside this length window
 

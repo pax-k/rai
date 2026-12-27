@@ -1,12 +1,12 @@
 # Notebooks
 
-Thin Colab front-ends to the repository's scripts. The logic stays in the scripts and `src/rollm/`; each
+Thin Colab front-ends to the repository's scripts. The logic stays in the scripts and `src/rai/`; each
 notebook clones the repo, runs `uv sync --frozen` and calls the same commands as `README.md`.
 
 | Notebook | Runtime | What |
 |---|---|---|
-| [smoke.ipynb](smoke.ipynb) [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pax-k/ro-llm/blob/main/notebooks/smoke.ipynb) | CPU | Offline smoke test: pipeline on the fixtures, tiny tokenizer, tests. Start here. |
-| [eval_baseline.ipynb](eval_baseline.ipynb) [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pax-k/ro-llm/blob/main/notebooks/eval_baseline.ipynb) | GPU (T4 up to ~1.7B, L4 for 3B, A100 for 8B) | Scores a model with `eval/run.py`; `LIMIT` for quick checks. |
+| [smoke.ipynb](smoke.ipynb) [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pax-k/rai/blob/main/notebooks/smoke.ipynb) | CPU | Offline smoke test: pipeline on the fixtures, tiny tokenizer, tests. Start here. |
+| [eval_baseline.ipynb](eval_baseline.ipynb) [![Open in Colab](https://colab.research.google.com/assets/colab-badge.svg)](https://colab.research.google.com/github/pax-k/rai/blob/main/notebooks/eval_baseline.ipynb) | GPU (T4 up to ~1.7B, L4 for 3B, A100 for 8B) | Scores a model with `eval/run.py`; `LIMIT` for quick checks. |
 
 Colab suits evaluation, tokenizer work and onboarding. Training runs past toy size and full-corpus processing
 go on the allocated cluster, not here.

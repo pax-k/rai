@@ -8,7 +8,7 @@ Train our own **byte-level BPE** with Hugging Face `tokenizers`:
 - Normaliser: Unicode NFC; cedilla ş/ţ/Ş/Ţ → comma-below ș/ț/Ș/Ț. Never lowercase, never strip diacritics.
 - Pre-tokeniser: Llama-3-style regex without English contractions; **digits split one by one**; then byte level.
 - **128 special tokens with fixed IDs 0–127**, named now because a frozen tokenizer is hard to change
-  (`src/rollm/tokenization.py`, pinned by `tests/test_tokenizer.py`):
+  (`src/rai/tokenization.py`, pinned by `tests/test_tokenizer.py`):
   - document: `<|begin_of_text|>`, `<|end_of_text|>`, `<|pad|>`
   - chat (ChatML): `<|im_start|>`, `<|im_end|>`; roles stay plain text
   - tools: `<tools>`, `</tools>`, `<tool_call>`, `</tool_call>`, `<tool_response>`, `</tool_response>`
@@ -17,7 +17,7 @@ Train our own **byte-level BPE** with Hugging Face `tokenizers`:
     `<|repo_name|>`, `<|file_sep|>`
   - vision placeholders for year 2: `<|vision_start|>`, `<|vision_end|>`, `<|image_pad|>`
   - `<|reserved_0|>` … `<|reserved_105|>` for anything unforeseen
-- A chat template (`src/rollm/chat_template.jinja`) ships with every tokenizer: ChatML with tool
+- A chat template (`src/rai/chat_template.jinja`) ships with every tokenizer: ChatML with tool
   definitions, tool calls, tool responses and reasoning traces.
 - Vocabulary chosen by experiment: 64k, 96k and 128k, trained on a sample with **45–50% Romanian**
   by characters.
