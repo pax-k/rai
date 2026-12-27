@@ -80,7 +80,7 @@ class StandardMetadata(PipelineStep):
     """Reduce every source's metadata to one fixed set of string fields.
 
     Sources carry their own fields (FineWeb-2: url, date, dump, its own
-    language scores; HPLT: u, ts, c, pii, ...), with types that vary from
+    language scores; HPLT: u, ts, collection, pii, ...), with types that vary from
     document to document. Mixed in one Parquet file they break the schema,
     and their language scores would be confused with ours. Keep only
     provenance, as strings; our own steps add the rest later.
@@ -92,7 +92,7 @@ class StandardMetadata(PipelineStep):
     FIELDS: ClassVar[dict[str, tuple[str, ...]]] = {
         "url": ("url", "u"),
         "date": ("date", "ts", "timestamp"),
-        "crawl": ("dump", "crawl", "c"),
+        "crawl": ("dump", "crawl", "collection"),
     }
 
     def run(self, data: DocumentsPipeline, rank: int = 0, world_size: int = 1) -> DocumentsPipeline:

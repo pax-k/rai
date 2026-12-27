@@ -10,7 +10,7 @@ def run(meta):
 
 
 def test_hplt_fields_mapped_and_rest_dropped():
-    meta = {"source": "hplt2", "u": "https://a.ro", "ts": datetime(2024, 1, 2), "c": "CC-2024", "pii": [[1, 2]]}
+    meta = {"source": "hplt2", "u": "https://a.ro", "ts": datetime(2024, 1, 2), "c": "text/html", "collection": "CC-2024", "pii": [[1, 2]]}
     assert run(meta) == {"source": "hplt2", "url": "https://a.ro", "date": "2024-01-02 00:00:00", "crawl": "CC-2024"}
 
 

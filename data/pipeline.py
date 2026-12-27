@@ -56,7 +56,8 @@ def make_reader(src: dict):
     kind = src["kind"]
     if kind == "hf":
         return HuggingFaceDatasetReader(
-            src["dataset"], dataset_options=src.get("options", {}), streaming=True, **common
+            src["dataset"], dataset_options=src.get("options", {}), streaming=True,
+            shuffle_files=src.get("shuffle_files", False), **common
         )
     if kind == "parquet":
         return ParquetReader(src["path"], glob_pattern=src.get("glob"), **common)

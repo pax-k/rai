@@ -30,12 +30,14 @@ sources:
     dataset: HuggingFaceFW/fineweb-2
     options: {name: ron_Latn, split: train}
     limit: 20000
+    shuffle_files: true       # files are ordered by crawl; without this the sample is all 2014–2017
 
   - name: hplt2
     kind: hf
     dataset: HPLT/HPLT2.0_cleaned
     options: {name: ron_Latn, split: train}
     limit: 20000
+    shuffle_files: true
 
   - name: culturax
     kind: hf
