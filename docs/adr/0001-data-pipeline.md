@@ -34,7 +34,8 @@ Extraction: trafilatura for web pages, docling for PDFs, with a diacritic-surviv
 
 ## Open items
 - Tune the language threshold and FineWeb quality thresholds for Romanian on the gold set.
-- Verify FuLG's Hub id and licence; CulturaX is gated.
+- Only CulturaX is gated (accept its terms on the Hub). FuLG is verified as `faur-ai/fulg` (ODC-BY,
+  about 150B tokens).
 - Exact-substring removal for legal boilerplate.
 - A quality score per document, for the top tier used in annealing.
 - Other identifiers in court text (IBANs, ID card series) if the gold set shows them.

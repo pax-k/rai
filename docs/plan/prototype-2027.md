@@ -1,0 +1,117 @@
+# Prototype plan, February to April 2027
+
+*Ported from [Romanian LLM: prototype plan, February to April 2027](https://claude.ai/artifact/PE4kyRCmiFxL71gRoLoeZU)
+on 27 December 2026. This file is the source of truth; the artifact is a view of it.*
+
+Status: proposed (for 20 January 2027)
+
+## Goal
+
+By the end of April the team trains a 1B Romanian model from scratch on its own pipeline and tokenizer,
+evaluates it against existing models, and decides how to scale. This plan covers phases 4 and 5 of the
+initiative ([strategy](../strategy.md)) and assumes the strategy is adopted on 20 January.
+
+Six workstreams run in parallel and converge on one decision: the April gate. The timeline is drawn in
+[diagrams.md](../diagrams.md#prototype-timeline).
+
+## Workstreams and deliverables
+
+Each workstream has one owner, to be named on 20 January, and ends April with a deliverable.
+
+| Workstream | February | March | April deliverable |
+|---|---|---|---|
+| Data | Download sources; extraction and language ID; cross-source deduplication with overlap measured | Quality filtering, diacritic signal, personal-data scrubbing; frozen prototype mix | Documented pipeline that rebuilds the mix from public sources |
+| Tokenizer | Train 64k, 96k and 128k candidates with special tokens reserved for chat, tools and reasoning; measure characters per token | Choose one on 150M results; freeze it | Released tokenizer with a short technical note |
+| Training | Set up the repository, configs and tracking; 150M runs on the bridge compute | 500M runs; launch the 1B run | 1B model trained to its token budget, with checkpoints and logs |
+| Evaluation | Add Romanian tasks and a standard English suite to the harness; start writing fresh questions | Score the baselines; run evaluations on each checkpoint | Results table for our models and the baselines |
+| Infrastructure | Confirm bridge GPUs; prepare the EuroHPC application with UTCN | Submit at the February or March cut-off, sized for 3B and 8B; run scaling tests | Compute plan for the 3B and 8B runs |
+| Governance | Licence register; copyright policy draft | Data documentation for the frozen mix | Model card and training-data summary |
+
+The data, tokenizer and evaluation work follows [ADR 0001](../adr/0001-data-pipeline.md),
+[ADR 0002](../adr/0002-tokenizer.md) and [ADR 0003](../adr/0003-evaluation.md). Training runs on nanotron
+([ADR 0004](../adr/0004-training-framework.md)), at the sizes in
+[ADR 0005](../adr/0005-architecture-and-size-ladder.md).
+
+## Experiments in order
+
+Eight experiments, cheapest first, each answering one decision. H100-hours are rough estimates at 40%
+utilisation, before reruns; the canonical figures are in
+[cost-estimates.csv](../inventory/cost-estimates.csv) (`tools/costs.py`).
+
+| # | Experiment | Approx. cost | Decision it informs | Runs with |
+|---|---|---|---|---|
+| 1 | Cross-source overlap: MinHash across FineWeb-2, FuLG, CulturaX, HPLT and institutional text | CPU only | How much unique Romanian text exists; how much the prototype can use | `data/pipeline.py`, then `data/overlap.py` (writes `overlap.md`) |
+| 2 | Tokenizer sweep: 64k, 96k, 128k, each scored on characters per token, then on a 150M model | ~6 H100-hours | Vocabulary size | `tokenizer/train.py --vocab-size 64000 96000 128000`, then `tokenizer/chars_per_token.py` |
+| 3 | Data mix at 150M: Romanian share of 30%, 40% and 50% | ~6 H100-hours | Romanian share in the 1B mix | `configs/mix/prototype.yaml` (40% now), checked with `data/mix.py` |
+| 4 | Diacritics: restore missing diacritics vs down-weight stripped text, at 150M | ~4 H100-hours, plus restoration time | How to treat the nearly diacritic-free fifth of the corpus | `nearly_diacritic_free` flag from `DiacriticAnnotator` (`src/rollm/steps.py`); restoration not written yet |
+| 5 | 500M confirmation of the best settings from 2–4 | 40–85 H100-hours | Final 1B configuration | `train/` (nanotron configs, to write) |
+| 6 | 1B prototype run, 20B tokens | ~84 H100-hours, plus margin for restarts | The April result | `train/` (to write), mix from `configs/mix/prototype.yaml` |
+| 7 | Baselines scored in our harness: LLMic-3B, Neurograf models, one open multilingual model | ~150–300 H100-hours | Where the prototype stands | `eval/run.py` |
+| 8 | Optional: Muon vs AdamW at 150M and 500M | ~25 H100-hours | Optimizer for the next stage | `train/` (to write) |
+
+Every checkpoint from experiments 2–6 is scored with `eval/run.py`.
+
+**Total: roughly 315–510 H100-hours of planned runs**, inside the strategy's 500–1,000 estimate once
+reruns are added. In rented H100s the planned runs come to about $1.3–2k at the typical on-demand price
+of about $4 per GPU-hour; with reruns (500–1,000 hours) about $2–4k, or $1.3–2.5k at cheaper marketplace
+rates of about $2.50.
+
+## April validation and the gate
+
+In April the team reports a fixed set of results, for our models and every baseline, from one harness
+([ADR 0003](../adr/0003-evaluation.md)):
+
+- bits per byte on held-out Romanian text;
+- scores on GRILE, RoMath, WWTBM-Ro and the fresh question set, plus the English suite beside open models
+  of similar size;
+- diacritic accuracy on generated text;
+- characters per token of our tokenizer against the baselines';
+- unique Romanian tokens available, by quality tier (from experiment 1);
+- compute used, and the compute secured for the next stage.
+
+The team then chooses one of three directions by rules agreed in January. The binding thresholds are in
+[ADR 0006](../adr/0006-prototype-mix-and-april-gate.md). In one line: **A, scale from scratch** (3B, then
+about 8B) if the 1B is close to a same-size baseline, our tokenizer needs at least 20% fewer tokens than
+the baselines on curated Romanian, enough quality Romanian tokens exist and an allocation covers the run;
+**B, adapt a larger open model** with our data if data or compute fall short; **C, both** if A holds and
+there are people for two lines of work.
+
+## After April: scaling beyond 1B
+
+If the gate chooses A or C, the model grows in two steps, each earned by the one before. The reasoning is
+in [strategy.md](../strategy.md); the figures are in [cost-estimates.csv](../inventory/cost-estimates.csv).
+
+| Step | When | Training tokens | Estimated H100-hours | Go ahead only if |
+|---|---|---|---|---|
+| 3B | around May–June 2027 | 60B–300B | ~760–3,800 | the April gate passes |
+| About 8B | second half of 2027 | 160B–1T | ~5,400–34,000 | a scaling curve from 150M, 500M, 1B and 3B predicts beating the 8B continued-pretraining yardstick |
+
+The prototype hands over the scaling curve from its three runs, the µP settings, the frozen tokenizer and
+the count of unique Romanian tokens from experiment 1.
+
+- **Data, not compute, limits the 8B step.** If about 100B unique Romanian tokens remain, the 1T-token
+  plan repeats them about 4 times, roughly the useful limit.
+- **Cost.** In rented GPUs the 3B step is about $3–15k at typical prices; the 8B step about $22–136k, and
+  up to about $270k at big-cluster rates. That is why 8B depends on a EuroHPC allocation, not cash.
+- **Yardstick.** The 8B decision needs an open ~8B model adapted with our data by continued pretraining,
+  scored in the same harness. It is not in this plan's experiments, so it is trained after April and
+  before the 8B run is approved. Its cost is not yet estimated.
+- **Releases.** Each size ships as a base model, then an instruct version, later a reasoning version. The
+  3B aims to be a Romanian assistant; the 8B adds tools and coding; computer use waits for year 2.
+  Collecting Romanian post-training data starts in February, though it is not one of these experiments
+  (see [strategy.md](../strategy.md)).
+
+## Assumptions and dependencies
+
+The plan holds only if bridge compute and owners are in place by early February.
+
+| Assumption | Confirm by | If it fails |
+|---|---|---|
+| Bridge GPUs for February (partner GPUs, EuroHPC Benchmark access or cloud credits) | 31 January | Start with 150M only; move the 1B run to when compute arrives |
+| One owner for each of the six workstreams | 20 January | Merge workstreams and drop experiment 8 |
+| UTCN applies to EuroHPC AI for Science at a February or March 2027 cut-off, sized for the post-April runs | Cut-off dates still to be checked | April results still stand; the scaling decision waits for an allocation |
+| Strategy adopted, with any changes, on 20 January | 20 January | Re-plan February at the next weekly meeting |
+| Public datasets download and process without licence problems | End of February | Drop the affected source and record why |
+| Native benchmark sets can be used for evaluation | End of February | Rely more on the fresh question set |
+
+Compute and funding options are listed in [docs/inventory](../inventory/README.md).

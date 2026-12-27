@@ -1,7 +1,8 @@
 # ro-llm
 
 A Romanian language model from scratch: data pipeline, tokenizer, training and evaluation,
-all reproducible from this repository. Decisions are recorded in [docs/adr](docs/adr).
+all reproducible from this repository. The plan and resources start at [docs/README.md](docs/README.md);
+decisions are recorded in [docs/adr](docs/adr).
 
 ## Layout
 
@@ -13,7 +14,8 @@ all reproducible from this repository. Decisions are recorded in [docs/adr](docs
 | `eval/` | suites (`suites.yaml`) and runner (`run.py`) on lm-evaluation-harness; Romanian task configs go in `eval/tasks/` |
 | `configs/` | pipeline configs: `sample.yaml` (real sources, small slice), `smoke.yaml` (offline fixtures); training mixes in `mix/` |
 | `src/rollm/` | shared code: normalisation and CNP masking, datatrove steps, tokenizer definition, special tokens and chat template, mix validation |
-| `docs/adr/` | one architecture decision record per choice |
+| `docs/` | strategy, prototype plan, decision log, resource inventory (CSV) and ADRs in `docs/adr/`; index in `docs/README.md` |
+| `tools/` | `costs.py`: H100-hour and cost estimates, written to `docs/inventory/cost-estimates.csv` |
 
 ## Setup
 

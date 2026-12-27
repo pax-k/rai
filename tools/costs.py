@@ -1,0 +1,116 @@
+"""Training cost estimates: writes docs/inventory/cost-estimates.csv.
+
+H100-hours = 6 x parameters x tokens / (0.40 x 989e12 FLOP/s) / 3600, that is the training FLOP at 40% of an
+H100's dense BF16 peak. Add 20-50% for restarts and evaluation. Costs use the rounded hours.
+
+    uv run python tools/costs.py
+"""
+
+import argparse
+import csv
+import io
+import math
+from pathlib import Path
+
+H100_PEAK_FLOPS = 989e12  # dense BF16, FLOP/s
+MFU = 0.40  # model FLOP utilisation assumed for every run
+
+# Price per H100-hour in USD, checked on 23 December 2026:
+# - cheap: marketplace and reserved; lowest listing $1.71
+#   (Hackceleration, https://hackceleration.com/labs/pricing-index/gpu-cloud-pricing)
+# - typical: median on-demand $3.83 (GetDeploying, https://getdeploying.com/gpus/nvidia-h100)
+# - big cluster: CoreWeave 8-GPU node, $8.07 per GPU
+#   (ValueAdd VC, https://valueaddvc.com/blog/best-gpu-cloud-providers-2026-coreweave-lambda-nebius-together)
+RATE_CHEAP = 2.50
+RATE_TYPICAL = 4.00
+RATE_BIG_CLUSTER = 8.00
+
+# (model, parameters, training tokens, notes)
+RUNS: list[tuple[str, int, int, str]] = [
+    ("150M", 150_000_000, 3_000_000_000, "Picks tokenizer and mix"),
+    ("500M", 500_000_000, 10_000_000_000, "Confirms settings"),
+    ("1B", 1_000_000_000, 20_000_000_000, "April prototype"),
+    ("3B, minimum", 3_000_000_000, 60_000_000_000, "Cash or sponsored credits possible"),
+    ("3B, trained longer", 3_000_000_000, 300_000_000_000, "EuroHPC Benchmark or Development access"),
+    ("8B, minimum", 8_000_000_000, 160_000_000_000, "Needs a multi-node cluster: use the big-cluster rate"),
+    ("8B, mid-length", 8_000_000_000, 375_000_000_000, "About 8 days on 64 GPUs; EuroHPC allocation"),
+    ("8B, modern practice", 8_000_000_000, 1_000_000_000_000, "About 11 days on 128 GPUs; EuroHPC allocation"),
+]
+
+# (model, H100-hours, notes): budgets for the whole prototype phase rather than single runs
+FIXED: list[tuple[str, int, str]] = [
+    ("Whole prototype phase, low", 500, "All runs, baselines and reruns"),
+    ("Whole prototype phase, high", 1000, "All runs, baselines and reruns"),
+]
+
+COLUMNS = [
+    "model",
+    "params",
+    "training_tokens",
+    "flop",
+    "h100_hours",
+    "h100_hours_rounded",
+    "cost_cheap_usd",
+    "cost_typical_usd",
+    "cost_big_cluster_usd",
+    "notes",
+]
+
+DEFAULT_OUT = Path(__file__).resolve().parent.parent / "docs" / "inventory" / "cost-estimates.csv"
+
+
+def h100_hours(params: int, tokens: int) -> float:
+    return 6 * params * tokens / (MFU * H100_PEAK_FLOPS) / 3600
+
+
+def round_hours(hours: float) -> int:
+    """Whole hours below 10; otherwise two significant figures, three when the leading digit is 1."""
+    if hours < 10:
+        return round(hours)
+    digits = math.floor(math.log10(hours))
+    sig = 3 if int(hours / 10**digits) == 1 else 2
+    step = 10 ** (digits - sig + 1)
+    return int(round(hours / step) * step)
+
+
+def _num(x: float) -> str:
+    return str(int(x)) if float(x).is_integer() else str(x)
+
+
+def _costs(hours: int) -> list[str]:
+    return [_num(hours * rate) for rate in (RATE_CHEAP, RATE_TYPICAL, RATE_BIG_CLUSTER)]
+
+
+def rows() -> list[list[str]]:
+    out: list[list[str]] = []
+    for model, params, tokens, notes in RUNS:
+        hours = h100_hours(params, tokens)
+        rounded = round_hours(hours)
+        flop = 6 * params * tokens
+        out.append(
+            [model, str(params), str(tokens), f"{flop:g}", f"{hours:.1f}", str(rounded), *_costs(rounded), notes]
+        )
+    for model, hours, notes in FIXED:
+        out.append([model, "", "", "", str(hours), str(hours), *_costs(hours), notes])
+    return out
+
+
+def render() -> str:
+    buf = io.StringIO()
+    writer = csv.writer(buf, lineterminator="\n")
+    writer.writerow(COLUMNS)
+    writer.writerows(rows())
+    return buf.getvalue()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--out", type=Path, default=DEFAULT_OUT, help="CSV to write")
+    args = parser.parse_args()
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(render(), encoding="utf-8")
+    print(f"wrote {args.out}")
+
+
+if __name__ == "__main__":
+    main()

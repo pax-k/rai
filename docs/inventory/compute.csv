@@ -1,0 +1,7 @@
+route,who_it_is_for,size,duration_and_timing,status,owner,next_step,link
+EuroHPC AI for Science and Collaborative EU Projects,"Academia, public sector, EU-funded projects",Per-system limits to check,6-month allocations; access within a month of each cut-off,To check,UTCN (proposed),"Check the 2027 cut-off dates and per-system limits in the Full Call Details; size the request for the post-April runs: 3B (760–3,800 H100-hours), then about 8B (5,400–34,000); see cost-estimates.csv",https://eurohpc-ju.europa.eu/eurohpc-ju-call-proposals-ai-science-and-collaborative-eu-projects_en
+EuroHPC Benchmark access,Teams preparing a larger application,Limited node-hours,Up to 3 months,To check,,Apply as the February bridge,https://eurohpc-ju.europa.eu/eurohpc-ju-call-proposals-benchmark-access_en
+EuroHPC Development access,Code and algorithm development,To check,To check,To check,,Compare with Benchmark access,https://eurohpc-ju.europa.eu/eurohpc-ju-call-proposals-development-access_en
+AI Factories Fast Lane,Mainly industry; academia is directed to AI for Science,"Up to 50,000 GPU-hours",Up to 3 months,Not for us,,Only through an industry partner,https://eurohpc-ju.europa.eu/fast-lane-access-ai-factories_en
+University or partner GPUs,Team members,,,To check,,Collect from the contributor profiles,
+Cloud credits,Anyone,"Prototype: about $1,300–4,000 at $2.50–4 per H100-hour (see cost-estimates.csv)",,To check,,Ask possible sponsors,

@@ -46,7 +46,7 @@ sources:
 
   - name: fulg
     kind: hf
-    dataset: TODO             # FuLG Hub id and licence still to verify
+    dataset: faur-ai/fulg     # ODC-BY; about 150B tokens
     options: {split: train}
     limit: 20000
     enabled: false

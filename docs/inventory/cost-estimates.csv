@@ -1,0 +1,11 @@
+model,params,training_tokens,flop,h100_hours,h100_hours_rounded,cost_cheap_usd,cost_typical_usd,cost_big_cluster_usd,notes
+150M,150000000,3000000000,2.7e+18,1.9,2,5,8,16,Picks tokenizer and mix
+500M,500000000,10000000000,3e+19,21.1,21,52.5,84,168,Confirms settings
+1B,1000000000,20000000000,1.2e+20,84.3,84,210,336,672,April prototype
+"3B, minimum",3000000000,60000000000,1.08e+21,758.3,760,1900,3040,6080,Cash or sponsored credits possible
+"3B, trained longer",3000000000,300000000000,5.4e+21,3791.7,3800,9500,15200,30400,EuroHPC Benchmark or Development access
+"8B, minimum",8000000000,160000000000,7.68e+21,5392.7,5400,13500,21600,43200,Needs a multi-node cluster: use the big-cluster rate
+"8B, mid-length",8000000000,375000000000,1.8e+22,12639.0,12600,31500,50400,100800,About 8 days on 64 GPUs; EuroHPC allocation
+"8B, modern practice",8000000000,1000000000000,4.8e+22,33704.1,34000,85000,136000,272000,About 11 days on 128 GPUs; EuroHPC allocation
+"Whole prototype phase, low",,,,500,500,1250,2000,4000,"All runs, baselines and reruns"
+"Whole prototype phase, high",,,,1000,1000,2500,4000,8000,"All runs, baselines and reruns"
