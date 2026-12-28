@@ -181,3 +181,18 @@ def test_sync_hub_command_targets_private_bucket():
     assert "hf://buckets/rai-llm/rai-runs/exp2" in cmd
     assert "--dry-run" in cmd
     assert "--exclude" in cmd
+
+
+def test_export_leaderboard_from_neurograf_baseline(tmp_path: Path):
+    spec = importlib.util.spec_from_file_location("export_leaderboard", ROOT / "eval" / "export_leaderboard.py")
+    assert spec and spec.loader
+    exp = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(exp)
+
+    src = ROOT / "reports" / "baselines" / "neurograf_bpb.json"
+    out_file = exp.export_eval_bundle(baselines_path=src, out_dir=tmp_path)
+    rows = json.loads(out_file.read_text(encoding="utf-8"))
+    assert [r["model"] for r in rows] == ["Neurograf-560M-Base", "Neurograf-1.5B-Base"]
+    assert all(r["suite"] == "ro_bpb" and r["lower_is_better"] is True for r in rows)
+    assert rows[1]["score"] < rows[0]["score"]
+    assert (tmp_path / "baselines" / "neurograf_bpb.json").is_file()

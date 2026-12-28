@@ -7,68 +7,66 @@
   <style>
     :root {
       --bg: #f8fafc; --card: #ffffff; --ink: #0f172a; --muted: #475569;
-      --border: #e2e8f0; --accent: #3730a3;
+      --border: #e2e8f0; --accent: #3730a3; --soft: #eef2ff;
     }
     * { box-sizing: border-box; }
-    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); }
-    .wrap { max-width: 1040px; margin: 0 auto; padding: 28px 20px 60px; }
+    body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--ink); line-height: 1.5; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 28px 20px 60px; }
     h1 { margin: 0 0 6px; font-size: 1.75rem; }
     .sub { color: var(--muted); margin: 0 0 20px; }
-    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; }
+    .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 18px; margin-bottom: 16px; overflow-x: auto; }
     .controls { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; align-items: center; }
     select, input {
       font-family: inherit; font-size: 0.94rem; padding: 8px 12px;
       border: 1px solid var(--border); border-radius: 8px; background: #fff;
     }
-    table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
-    th, td { text-align: left; padding: 10px; border-bottom: 1px solid var(--border); }
-    th { background: #f1f5f9; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    th { background: #f1f5f9; font-weight: 600; }
     td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; background: var(--soft); color: var(--accent); }
     .empty { color: var(--muted); padding: 24px 10px; text-align: center; }
+    .note { font-size: 0.86rem; color: var(--muted); margin: 10px 0 0; }
   </style>
 </head>
 <body>
   <div class="wrap">
     <h1>Rai — Romanian LLM Leaderboard</h1>
     <p class="sub">
-      Shared <code>lm-evaluation-harness</code> scores with 95% paired-bootstrap confidence intervals (ADR 0003),
-      loaded from <code>rai-llm/rai-eval-results</code>.
+      Shared evaluation scores from <a href="https://huggingface.co/datasets/rai-llm/rai-eval-results"><code>rai-llm/rai-eval-results</code></a>
+      (ADR 0003). For <code>ro_bpb</code> (bits per byte), <strong>lower is better</strong>.
     </p>
     <div class="card">
       <div class="controls">
         <select id="suite">
+          <option value="ro_bpb">ro_bpb (lower is better)</option>
+          <option value="romanian_native">romanian_native (higher is better)</option>
+          <option value="english_base">english_base (higher is better)</option>
           <option value="All">All suites</option>
-          <option value="romanian_native">romanian_native</option>
-          <option value="english_base">english_base</option>
-          <option value="ro_bpb">ro_bpb</option>
         </select>
         <input id="search" type="search" placeholder="Filter by model name…" />
         <span id="status" style="margin-left:auto;color:var(--muted);font-size:0.88rem;">Loading…</span>
       </div>
       <table>
-        <thead>
-          <tr>
-            <th>Model</th>
-            <th>Suite</th>
-            <th class="num">Params</th>
-            <th class="num">Score</th>
-            <th class="num">95% CI</th>
-            <th>Commit</th>
-          </tr>
-        </thead>
+        <thead id="thead"></thead>
         <tbody id="tbody"></tbody>
       </table>
+      <p class="note">
+        Decision domains for <code>ro_bpb</code>: <code>web</code>, <code>wiki</code>, and <code>legal_ws_collapsed</code>
+        (whitespace-collapsed legal text removes Wikisource table-padding artifacts; raw <code>legal</code> is kept as a diagnostic).
+      </p>
     </div>
   </div>
   <script type="module">
     const REPO = "rai-llm/rai-eval-results";
     let allRows = [];
     const esc = (s) => String(s ?? "—").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+    const fmt = (v, digits = 4) => (typeof v === "number" ? v.toFixed(digits) : "—");
 
     async function loadResults() {
       const status = document.getElementById("status");
       try {
-        const treeRes = await fetch(`https://huggingface.co/api/datasets/${REPO}/tree/main`);
+        const treeRes = await fetch(`https://huggingface.co/api/datasets/${REPO}/tree/main/leaderboard`);
         if (!treeRes.ok) throw new Error(`HTTP ${treeRes.status}`);
         const entries = await treeRes.json();
         const jsonFiles = entries.filter((e) => e.type === "file" && e.path.endsWith(".json"));
@@ -81,10 +79,10 @@
           else if (data && typeof data === "object") loaded.push(data);
         }
         allRows = loaded;
-        status.textContent = `${allRows.length} results from ${REPO}`;
+        status.textContent = `${allRows.length} entries from ${REPO}`;
       } catch {
         allRows = [];
-        status.textContent = `No public results yet in ${REPO} (populated after X7 baseline runs)`;
+        status.textContent = `No public results yet in ${REPO}`;
       }
       render();
     }
@@ -92,32 +90,82 @@
     function render() {
       const suite = document.getElementById("suite").value;
       const q = document.getElementById("search").value.trim().toLowerCase();
+      const thead = document.getElementById("thead");
       const tbody = document.getElementById("tbody");
+
       const rows = allRows
         .filter((r) => suite === "All" || r.suite === suite)
-        .filter((r) => !q || String(r.model || "").toLowerCase().includes(q))
-        .sort((a, b) => (Number(b.score) || -1) - (Number(a.score) || -1));
+        .filter((r) => !q || String(r.model || "").toLowerCase().includes(q));
 
-      if (!rows.length) {
-        tbody.innerHTML = `<tr><td colspan="6" class="empty">No evaluation results published yet.</td></tr>`;
-        return;
-      }
-      tbody.innerHTML = rows
-        .map((r) => {
-          const score = typeof r.score === "number" ? r.score.toFixed(2) : "—";
-          const ci = typeof r.ci_low === "number" && typeof r.ci_high === "number"
-            ? `[${r.ci_low.toFixed(2)}, ${r.ci_high.toFixed(2)}]`
-            : "—";
+      if (suite === "ro_bpb") {
+        rows.sort((a, b) => (Number(a.score) || 999) - (Number(b.score) || 999));
+        thead.innerHTML = `<tr>
+          <th>Model</th>
+          <th class="num">Params</th>
+          <th class="num">Decision Mean ↓</th>
+          <th class="num">web ↓</th>
+          <th class="num">wiki ↓</th>
+          <th class="num">legal_ws ↓</th>
+          <th class="num">books ↓</th>
+          <th class="num">en ↓</th>
+          <th class="num">code ↓</th>
+          <th class="num">maths ↓</th>
+          <th>Commit</th>
+        </tr>`;
+        if (!rows.length) {
+          tbody.innerHTML = `<tr><td colspan="11" class="empty">No ro_bpb results published yet.</td></tr>`;
+          return;
+        }
+        tbody.innerHTML = rows.map((r) => {
+          const d = r.domains || {};
           return `<tr>
             <td><strong>${esc(r.model)}</strong></td>
-            <td><code>${esc(r.suite)}</code></td>
-            <td class="num">${esc(r.params)}</td>
-            <td class="num"><strong>${score}</strong></td>
-            <td class="num">${ci}</td>
+            <td class="num"><span class="pill">${esc(r.params)}</span></td>
+            <td class="num"><strong>${fmt(r.score)}</strong></td>
+            <td class="num">${fmt(d.web)}</td>
+            <td class="num">${fmt(d.wiki)}</td>
+            <td class="num">${fmt(d.legal_ws_collapsed)}</td>
+            <td class="num">${fmt(d.books)}</td>
+            <td class="num">${fmt(d.en)}</td>
+            <td class="num">${fmt(d.code)}</td>
+            <td class="num">${fmt(d.maths)}</td>
             <td><code>${esc(r.commit)}</code></td>
           </tr>`;
-        })
-        .join("");
+        }).join("");
+        return;
+      }
+
+      rows.sort((a, b) => {
+        const lower = Boolean(a.lower_is_better);
+        const sa = Number(a.score);
+        const sb = Number(b.score);
+        return lower ? sa - sb : sb - sa;
+      });
+      thead.innerHTML = `<tr>
+        <th>Model</th>
+        <th>Suite</th>
+        <th class="num">Params</th>
+        <th class="num">Score</th>
+        <th class="num">95% CI</th>
+        <th>Commit</th>
+      </tr>`;
+      if (!rows.length) {
+        tbody.innerHTML = `<tr><td colspan="6" class="empty">No evaluation results published yet for this suite.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = rows.map((r) => {
+        const ci = typeof r.ci_low === "number" && typeof r.ci_high === "number"
+          ? `[${r.ci_low.toFixed(2)}, ${r.ci_high.toFixed(2)}]`
+          : "—";
+        return `<tr>
+          <td><strong>${esc(r.model)}</strong></td>
+          <td><code>${esc(r.suite)}</code></td>
+          <td class="num">${esc(r.params)}</td>
+          <td class="num"><strong>${fmt(r.score, r.metric === "bpb" ? 4 : 2)}</strong></td>
+          <td class="num">${ci}</td>
+          <td><code>${esc(r.commit)}</code></td>
+        </tr>`;
+      }).join("");
     }
 
     document.getElementById("suite").addEventListener("change", render);
