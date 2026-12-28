@@ -83,7 +83,7 @@ repos:
     id: rai-llm/rai-tokenizer-demo
     type: space
     sdk: static
-    visibility: private
+    visibility: public
     licence: apache-2.0
     local_dir: spaces/tokenizer-demo
     require_verified_sources: false
@@ -92,7 +92,7 @@ repos:
     id: rai-llm/ro-leaderboard
     type: space
     sdk: static
-    visibility: private
+    visibility: public
     licence: apache-2.0
     local_dir: spaces/ro-leaderboard
     require_verified_sources: false

@@ -32,7 +32,7 @@ Romanian model. It lists the technical work only; people, dates, funding and par
 | 4. Evaluation | English suites and runner work; Neurograf 560M and 1.5B convert; all eight Romanian tasks `todo` |
 | 5. Training | Nothing in `train/`; no nanotron dependency |
 | 6. Experiments | Experiment 1 run only on 500k documents each of FineWeb-2 and HPLT 2.0 (`outputs/full/overlap.md`); experiments 2–8 not started |
-| 7. Release | Policy written ([ADR 0007](adr/0007-hugging-face-hub.md)); no licence file, cards or publish tool |
+| 7. Release | Hub layout (`R1`), card generator (`R2`), publish & sync tools (`R3`), and Space scaffolds done; licence file pending (`F2`) |
 | 8. Scale-up | Conditional on the April gate |
 
 ## Milestones
@@ -201,9 +201,9 @@ guards in code.
 
 | ID | Item | Scope and deliverables | Depends on | Status |
 |---|---|---|---|---|
-| R1 | Hub layout | ADR 0007 open items closed docs-first: organisation, repo names, who holds write access, whether 150M and 500M are published; `configs/release/hub.yaml` with repo IDs, no tokens | team decision | planned |
-| R2 | Card generator | Tokenizer, model and dataset cards rendered from manifests (commit, config, seed, data version, licences, results); refuses a model card while any mix source is unverified | F1, S6 | planned |
-| R3 | Publish tool | One command for tokenizer, model, results and dataset repos with `--dry-run`; checkpoints as `step-<n>` branches; refuses private paths and the fresh question set | R1, R2 | planned |
+| R1 | Hub layout | ADR 0007 updated for `rai-llm` (models, datasets, Spaces, private bucket); `configs/release/hub.yaml` with repo IDs, no tokens | team decision | done |
+| R2 | Card generator | Tokenizer, model and dataset cards rendered from manifests (`src/rai/cards.py`); refuses public cards while any source is unverified | F1, S6 | done |
+| R3 | Publish tool | Guarded CLI (`tools/publish.py`) and private bucket sync (`tools/sync_hub.py`) with `--dry-run`, `step-<n>` branches, and Hypothesis privacy/licence tests | R1, R2 | done |
 | R4 | Tokenizer release | Frozen tokenizer with chat template and a short technical note | T3, R3, F2 (licence) | planned |
 | R5 | Data documentation | Datasheet and training-data summary of the frozen mix from pipeline manifests: sources, licences, tokens per source and tier, filtering, CNP masking, decontamination, opt-out handling | milestone C, S6, R2 | planned |
 | R6 | Results and Romanian task datasets | Results normalised to one schema and published; licence-cleared Romanian tasks published; the fresh set kept private | E9, R3 | planned |

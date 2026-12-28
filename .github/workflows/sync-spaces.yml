@@ -1,0 +1,42 @@
+name: Sync Hugging Face Spaces
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "spaces/**"
+      - "configs/release/hub.yaml"
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Space target in configs/release/hub.yaml (tokenizer_demo or ro_leaderboard)"
+        required: false
+        default: "tokenizer_demo"
+
+jobs:
+  sync-spaces:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install uv
+        uses: astral-sh/setup-uv@v5
+
+      - name: Install project environment
+        run: uv sync --frozen
+
+      - name: Run offline tests
+        run: uv run pytest tests/test_hub_release.py tests/test_properties_hub_guards.py
+
+      - name: Sync tokenizer-demo Space
+        if: github.event_name == 'push' || inputs.target == 'tokenizer_demo'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: uv run python tools/publish.py space spaces/tokenizer-demo --target tokenizer_demo
+
+      - name: Sync ro-leaderboard Space
+        if: github.event_name == 'push' || inputs.target == 'ro_leaderboard'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: uv run python tools/publish.py space spaces/ro-leaderboard --target ro_leaderboard

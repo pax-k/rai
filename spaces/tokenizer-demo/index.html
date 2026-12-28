@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rai — Romanian Tokenizer Comparison</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --ok: #15803d;
+      --warn: #b45309;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.5;
+    }
+    .wrap { max-width: 1080px; margin: 0 auto; padding: 28px 20px 60px; }
+    header { margin-bottom: 20px; }
+    h1 { margin: 0 0 6px; font-size: 1.75rem; }
+    .sub { color: var(--muted); margin: 0; }
+    .tabs { display: flex; gap: 8px; margin: 20px 0; border-bottom: 1px solid var(--border); padding-bottom: 10px; }
+    .tab {
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--ink);
+      padding: 8px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.92rem;
+    }
+    .tab.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
+    select, textarea {
+      font-family: inherit;
+      font-size: 0.95rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #fff;
+      color: var(--ink);
+    }
+    textarea { width: 100%; min-height: 105px; resize: vertical; }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.primary:disabled { opacity: 0.6; cursor: wait; }
+    .checks { display: flex; flex-wrap: wrap; gap: 14px; font-size: 0.92rem; }
+    .checks label { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+    .status { font-size: 0.88rem; color: var(--muted); margin-left: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--border); }
+    th { background: #f1f5f9; font-weight: 600; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .badge.candidate { background: var(--accent-soft); color: var(--accent); }
+    .badge.baseline { background: #f1f5f9; color: var(--muted); }
+    .badge.reference { background: #fef3c7; color: var(--warn); }
+    .badge.ok { background: #dcfce7; color: var(--ok); }
+    .pills-box {
+      line-height: 2.05;
+      padding: 10px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #fcfdff;
+      margin-top: 6px;
+    }
+    .pill {
+      display: inline-block;
+      padding: 2px 5px;
+      margin: 1px;
+      border-radius: 4px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.88rem;
+      white-space: pre-wrap;
+      color: #111827;
+    }
+    h3.tok-title { margin: 14px 0 4px; font-size: 0.98rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>Rai — Romanian Tokenizer Comparison</h1>
+      <p class="sub">
+        Byte-level BPE candidates preserving Romanian case and comma-below diacritics (<code>ș</code>/<code>ț</code>)
+        compared against multilingual baselines. Runs 100% client-side.
+      </p>
+    </header>
+
+    <div class="tabs">
+      <button class="tab active" data-tab="playground">Interactive Playground</button>
+      <button class="tab" data-tab="gate">Gate Report (Spec 001)</button>
+    </div>
+
+    <section id="playground" class="panel active">
+      <div class="card">
+        <div class="row">
+          <label for="preset"><strong>Preset:</strong></label>
+          <select id="preset"></select>
+          <span id="loadStatus" class="status">Loading tokenizers…</span>
+        </div>
+        <textarea id="inputText"></textarea>
+        <div class="row" style="margin-top: 12px; margin-bottom: 0;">
+          <div id="tokChecks" class="checks"></div>
+          <button id="runBtn" class="primary" disabled>Tokenize</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <table>
+          <thead>
+            <tr>
+              <th>Tokenizer</th>
+              <th class="num">Tokens</th>
+              <th class="num">Chars / tok</th>
+              <th class="num">Bytes / tok</th>
+              <th>Round-trip</th>
+            </tr>
+          </thead>
+          <tbody id="metricsBody"></tbody>
+        </table>
+      </div>
+
+      <div class="card" id="pillsContainer"></div>
+    </section>
+
+    <section id="gate" class="panel">
+      <div class="card">
+        <p style="margin-top: 0; color: var(--muted);">
+          Curated held-out set (Wikipedia, books, legal). Gate requirement: <strong>&ge; 20% fewer tokens</strong>
+          than Llama 3, Gemma 3, and EuroLLM-9B with 0 round-trip failures and 100% diacritic preservation.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Tokenizer</th>
+              <th>Role</th>
+              <th class="num">Wiki</th>
+              <th class="num">Books</th>
+              <th class="num">Legal</th>
+              <th class="num">Web</th>
+              <th class="num">EN</th>
+              <th class="num">Curated (c/t)</th>
+            </tr>
+          </thead>
+          <tbody id="gateBody"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+
+  <script type="module">
+    import { Tokenizer, AutoTokenizer } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
+
+    const PALETTE = ["#dbeafe", "#fef3c7", "#dcfce7", "#fce7f3", "#ede9fe", "#ffedd5", "#cffafe"];
+    const PRESETS = {
+      "Romanian Wikipedia (diacritics)":
+        "România este un stat situat în sud-estul Europei Centrale, pe cursul inferior al Dunării, la nord de peninsula Balcanică și la țărmul nord-vestic al Mării Negre.",
+      "Romanian Legal Text":
+        "Art. 1. — (1) Prezenta lege stabilește cadrul juridic privind accesul liber și neîngrădit al persoanei la orice informații de interes public, definite astfel prin prezenta lege.",
+      "Cedilla vs Comma-below":
+        "Aşa şi aşa: ştiinţă, ţară, Ştefan, Ţepeş → așa și așa: știință, țară, Ștefan, Țepeș.",
+      "Mixed RO + Python":
+        "Funcția normalizează diacriticele românești înainte de tokenizare:\ndef normalize_ro(text: str) -> str:\n    return text.replace('ş', 'ș').replace('ţ', 'ț')\n",
+    };
+
+    const LOCAL_CANDIDATES = [
+      { label: "Rai bpe-64k-ro70", dir: "./tokenizers/bpe-64k-ro70" },
+      { label: "Rai bpe-96k-ro70", dir: "./tokenizers/bpe-96k-ro70" },
+      { label: "Rai bpe-128k-ro70", dir: "./tokenizers/bpe-128k-ro70" },
+    ];
+    const HUB_BASELINES = [
+      { label: "EuroLLM-9B (baseline)", repo: "utter-project/EuroLLM-9B" },
+    ];
+
+    const loaded = new Map();
+    const esc = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+    const normalizeRo = (s) =>
+      s.normalize("NFC").replaceAll("ş", "ș").replaceAll("ţ", "ț").replaceAll("Ş", "Ș").replaceAll("Ţ", "Ț");
+
+    // Tab switching
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.remove("active"));
+        document.querySelectorAll(".panel").forEach((p) => p.classList.remove("active"));
+        btn.classList.add("active");
+        document.getElementById(btn.dataset.tab).classList.add("active");
+      });
+    });
+
+    // Presets
+    const presetSel = document.getElementById("preset");
+    const inputEl = document.getElementById("inputText");
+    Object.keys(PRESETS).forEach((k) => {
+      const opt = document.createElement("option");
+      opt.value = k;
+      opt.textContent = k;
+      presetSel.appendChild(opt);
+    });
+    inputEl.value = PRESETS[presetSel.value];
+    presetSel.addEventListener("change", () => {
+      inputEl.value = PRESETS[presetSel.value];
+      analyze();
+    });
+
+    // Load Gate Report
+    async function initGate() {
+      try {
+        const res = await fetch("./gate.json");
+        if (!res.ok) return;
+        const data = await res.json();
+        const tbody = document.getElementById("gateBody");
+        tbody.innerHTML = "";
+        for (const [name, info] of Object.entries(data.tokenizers || {})) {
+          const d = info.domains || {};
+          const short = name.replace("artifacts/tokenizers/", "");
+          const fmt = (k) => (d[k]?.chars_per_token ? d[k].chars_per_token.toFixed(3) : "—");
+          const tr = document.createElement("tr");
+          tr.innerHTML = `
+            <td><code>${esc(short)}</code></td>
+            <td><span class="badge ${esc(info.role || "")}">${esc(info.role || "")}</span></td>
+            <td class="num">${fmt("wiki")}</td>
+            <td class="num">${fmt("books")}</td>
+            <td class="num">${fmt("legal")}</td>
+            <td class="num">${fmt("web")}</td>
+            <td class="num">${fmt("en")}</td>
+            <td class="num"><strong>${fmt("curated")}</strong></td>
+          `;
+          tbody.appendChild(tr);
+        }
+      } catch (e) {
+        console.warn("Could not load gate.json", e);
+      }
+    }
+
+    function renderChecks() {
+      const box = document.getElementById("tokChecks");
+      box.innerHTML = "";
+      for (const label of loaded.keys()) {
+        const l = document.createElement("label");
+        l.innerHTML = `<input type="checkbox" value="${esc(label)}" checked /> ${esc(label)}`;
+        l.querySelector("input").addEventListener("change", analyze);
+        box.appendChild(l);
+      }
+    }
+
+    function analyze() {
+      const text = inputEl.value;
+      const tbody = document.getElementById("metricsBody");
+      const pillsBox = document.getElementById("pillsContainer");
+      tbody.innerHTML = "";
+      pillsBox.innerHTML = "";
+      if (!text || loaded.size === 0) return;
+
+      const normExpected = normalizeRo(text);
+      const utf8Bytes = new TextEncoder().encode(text).length;
+      const selected = [...document.querySelectorAll("#tokChecks input:checked")].map((el) => el.value);
+      const names = selected.length ? selected : [...loaded.keys()];
+
+      for (const name of names) {
+        const tok = loaded.get(name);
+        if (!tok) continue;
+        const ids = tok.encode(text, { add_special_tokens: false });
+        const decoded = tok.decode(ids, { skip_special_tokens: false });
+        const pieces = ids.map((id) => tok.decode([id], { skip_special_tokens: false }));
+        const nTok = ids.length;
+        const cpt = nTok ? (text.length / nTok).toFixed(3) : "0.000";
+        const bpt = nTok ? (utf8Bytes / nTok).toFixed(3) : "0.000";
+        const ok = decoded === text || decoded === normExpected;
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td><strong>${esc(name)}</strong></td>
+          <td class="num">${nTok}</td>
+          <td class="num">${cpt}</td>
+          <td class="num">${bpt}</td>
+          <td>${ok ? '<span class="badge ok">Yes</span>' : "Differs"}</td>
+        `;
+        tbody.appendChild(tr);
+
+        const h = document.createElement("h3");
+        h.className = "tok-title";
+        h.textContent = `${name} — ${nTok} tokens (${cpt} chars/tok)`;
+        pillsBox.appendChild(h);
+
+        const div = document.createElement("div");
+        div.className = "pills-box";
+        div.innerHTML = pieces
+          .map((p, i) => {
+            const shown = p === " " ? "·" : esc(p).replaceAll("\n", "↵\n");
+            return `<span class="pill" style="background:${PALETTE[i % PALETTE.length]}">${shown}</span>`;
+          })
+          .join("");
+        pillsBox.appendChild(div);
+      }
+    }
+
+    async function initTokenizers() {
+      const status = document.getElementById("loadStatus");
+      const btn = document.getElementById("runBtn");
+      for (const item of LOCAL_CANDIDATES) {
+        try {
+          const [tj, tc] = await Promise.all([
+            fetch(`${item.dir}/tokenizer.json`).then((r) => (r.ok ? r.json() : null)),
+            fetch(`${item.dir}/tokenizer_config.json`).then((r) => (r.ok ? r.json() : {})),
+          ]);
+          if (tj) loaded.set(item.label, new Tokenizer(tj, tc));
+        } catch (e) {
+          console.warn(`Failed loading ${item.label}:`, e);
+        }
+      }
+      for (const item of HUB_BASELINES) {
+        try {
+          const tok = await AutoTokenizer.from_pretrained(item.repo);
+          loaded.set(item.label, tok);
+        } catch (e) {
+          console.warn(`Skipped Hub baseline ${item.repo}:`, e);
+        }
+      }
+      status.textContent = `Loaded ${loaded.size} tokenizers`;
+      btn.disabled = false;
+      renderChecks();
+      analyze();
+    }
+
+    document.getElementById("runBtn").addEventListener("click", analyze);
+    initGate();
+    initTokenizers();
+  </script>
+</body>
+</html>

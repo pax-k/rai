@@ -3,20 +3,29 @@
 Status: proposed (for 20 January 2027)
 
 ## Decision
-Publish the project's tokenizer, models, data and evaluation results on the **Hugging Face Hub**, under
-**one organisation** owned by the project, not by a person. Release only what the licences allow, and keep
-anything that could leak into training data, or that holds personal data, off public repositories.
+Publish the project's tokenizer, models, data, evaluation results and demos on the **Hugging Face Hub**,
+under **one organisation** (`rai-llm`, `https://huggingface.co/rai-llm`) owned by the project, not by a
+person. Source code stays on GitHub; only Space app code and release cards live on the Hub. Release only
+what the licences allow, and keep anything that could leak into training data, or that holds personal
+data, off public repositories.
 
-| What | Hub repo | Visibility | When | Licence |
-|---|---|---|---|---|
-| Tokenizer, with a short technical note | model repo | Public | When frozen (March 2027) | Apache 2.0 |
-| Models, base then instruct, per size | one model repo per size and kind | Public from the 1B; 150M and 500M optional | April 2027 onwards | Apache 2.0 |
-| Intermediate checkpoints | branches of the model's repo (`step-<n>`) | As the model | With the model | Apache 2.0 |
-| Cleaned Romanian corpus | dataset repo | Public, only sources that allow redistribution | After the licence register is complete | Each source's own (FineWeb-2 and FuLG: ODC-BY) |
-| Romanian evaluation tasks we build | dataset repo | Public | As each is added to `eval/tasks/` | Each set's own |
-| The fresh question set | dataset repo | **Private** until the set is retired | — | — |
-| Evaluation results (lm-eval JSON per model) | dataset repo | Public | With each model | Apache 2.0 |
-| Working outputs (Colab and cluster runs, unreleased checkpoints) | any | Private | Any time | — |
+| What | Hub resource | Repo / Bucket ID | Visibility | When | Licence |
+|---|---|---|---|---|---|
+| Tokenizer, with a short technical note | model repo | `rai-llm/rai-tokenizer` | Public | When frozen (March 2027) | Apache 2.0 |
+| Models, base then instruct, per size | model repo per size and kind | `rai-llm/rai-1b-base`, `rai-llm/rai-1b-instruct` (150M/500M optional) | Public from the 1B | April 2027 onwards | Apache 2.0 |
+| Intermediate checkpoints | branches of the model's repo (`step-<n>`) | on the model repo | As the model | With the model | Apache 2.0 |
+| Cleaned Romanian corpus | dataset repo | `rai-llm/rai-corpus-ro` | Public, only sources that allow redistribution | After the licence register is complete | Each source's own (FineWeb-2 and FuLG: ODC-BY) |
+| Romanian evaluation tasks we build | dataset repo | `rai-llm/rai-eval-ro` | Public | As each is added to `eval/tasks/` | Each set's own |
+| The fresh question set | dataset repo | `rai-llm/rai-eval-fresh` | **Private** until the set is retired | Provisioned early (before E5) | — |
+| Evaluation results (lm-eval JSON per model) | dataset repo | `rai-llm/rai-eval-results` | Public | With baselines (X7) and each model | Apache 2.0 |
+| Tokenizer comparison demo | Space (Static, free) | `rai-llm/rai-tokenizer-demo` | Private until freeze, then Public | Prototype team preview, public with tokenizer | Apache 2.0 |
+| Romanian evaluation leaderboard | Space (Static, free) | `rai-llm/ro-leaderboard` | Public | With baseline results (X7) | Apache 2.0 |
+| Interactive model playground / chat | Space (Gradio, ZeroGPU / Endpoint) | `rai-llm/rai-chat` | Public | With 1B / instruct | Apache 2.0 |
+| Curated release grouping | Collection | under `rai-llm` | Public | At first public release | — |
+| Working outputs (shards, nanotron checkpoints, Colab/cluster runs) | **Bucket** (mutable, no git history) | `hf://buckets/rai-llm/rai-runs` | **Private** | Provisioned immediately | — |
+
+- **Repository layout is declared in `configs/release/hub.yaml`** (no tokens or secrets). Release and sync
+  tools read it as the single source of truth.
 
 - **Every public repo's card names its commit, config, seed and data version**, the run manifest in
   ADR 0004, so the release can be rebuilt from this repository.
@@ -46,8 +55,7 @@ anything that could leak into training data, or that holds personal data, off pu
 - A source's licence forbids redistributing data derived from it.
 
 ## Open items
-- The organisation's name and which organisation owns it (UTCN proposed as coordinator).
-- Who holds write access.
+- Which institution formally owns the `rai-llm` organisation (UTCN proposed as coordinator).
+- Who holds write access beyond the initial admins.
 - Whether to publish the 150M and 500M models, or only the 1B and later sizes.
 - Licence checks for CulturaX and HPLT before any corpus release.
-- A publish script under `tools/` that writes the card from the run manifest, so no release is uploaded by hand.
