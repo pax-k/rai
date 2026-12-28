@@ -222,8 +222,8 @@ Phase A is CPU code with offline tests and runs on this Mac. B1 (stream + shards
   - `bpb_diff(a: list[(bits, bytes)], b: list[(bits, bytes)], resamples: int = 10_000, seed: int = 0) -> {diff, lo, hi, p_value}`: point estimate `bpb(a) - bpb(b)`, 95% paired bootstrap over documents (`10,000` resamples, decoupled deterministic RNG seed per `(domain, arm_a, arm_b)`), plus two-sided bootstrap p-value for Holm correction. Raise `ValueError` on unequal/empty inputs or mismatched IDs.
 - Create `eval/bpb.py`: `train/.venv/bin/python eval/bpb.py --model artifacts/models/exp2/<run> --out outputs/eval/<run>/ro_bpb` (use `train/.venv` on CUDA 12.x hosts so torch runs on GPU rather than falling back to CPU; `uv run --extra eval` works on CPU or CUDA 13+).
   - Domains:
-    - Decision domains: `web` (`artifacts/heldout/web.jsonl`), `wiki` (`eval/tokenizer/wiki.jsonl`), `legal` (`eval/tokenizer/legal.jsonl`).
-    - Reported domains & non-regression guardrails: `books` (`eval/tokenizer/books.jsonl`), `en` (`artifacts/heldout/en.jsonl`), `code` (`corpora/other_150m/code/heldout.jsonl`), `maths` (`corpora/other_150m/maths/heldout.jsonl`), plus **`legal_ws_collapsed`** (whitespace-collapsed `legal.jsonl` sensitivity check alongside raw `legal`, because `legal.jsonl` has 14.0% redundant layout spaces and Kish `N_eff ≈ 19.3`).
+    - Decision domains: `web` (`artifacts/heldout/web.jsonl`), `wiki` (`eval/tokenizer/wiki.jsonl`), **`legal_ws_collapsed`** (whitespace-collapsed `eval/tokenizer/legal.jsonl`, because raw `legal.jsonl` has 14% Wikisource layout-space padding — up to 61% spaces in Annex tables — that inflates `neurograf-560m` BPB 4.6× from `0.5606` to `2.5938`).
+    - Reported domains & non-regression guardrails: raw `legal` (`eval/tokenizer/legal.jsonl`, diagnostic), `books` (`eval/tokenizer/books.jsonl`), `en` (`artifacts/heldout/en.jsonl`), `code` (`corpora/other_150m/code/heldout.jsonl`), `maths` (`corpora/other_150m/maths/heldout.jsonl`).
     - Each required domain exits 2 if missing.
   - Supports both local model directories and Hub model IDs: loads local `tokenizer.json` with `encode_raw` when present, otherwise `AutoTokenizer.from_pretrained(model)` without adding special tokens; local `model/manifest.json` is recorded as upstream when present (Hub `sha` otherwise).
   - Runs bf16 on CUDA if available (exit with a warning/error if `--require-cuda` is set and CUDA is unavailable), else CPU.
@@ -330,13 +330,13 @@ On the host:
 - Train **seed 1 on `bpe-64k-ro70`** AND, if `best_s0 != bpe-64k-ro70`, train **seed 1 on `best_s0`** (4 total 150M runs if `64k` wins seed 0; 5 total if `96k` or `128k` wins seed 0). Convert with `--check-parity` and score full `eval/bpb.py`.
 - `eval/compare_bpb.py` decision rule, fixed before the runs:
   - **Seed averaging:** for each arm `a` and domain `d`, `bpb_a(d)` is the mean BPB across available seeds (`mean(s0, s1)` for 2-seed arms; `s0` for the remaining single-seed arm). For paired-doc bootstrap (`bpb_diff`), average per-document bits across seeds for 2-seed arms before resampling (`10,000` resamples, decoupled deterministic RNG seed per `(domain, arm_a, arm_b)`).
-  - **Within noise / practical equivalence:** for each decision domain `d ∈ {web, wiki, legal}`, let `best_d` be the arm with the lowest seed-averaged `bpb(d)`. Arm `a` is **within noise / practically equivalent on `d`** if any of these holds:
+  - **Within noise / practical equivalence:** for each decision domain `d ∈ {web, wiki, legal_ws_collapsed}`, let `best_d` be the arm with the lowest seed-averaged `bpb(d)`. Arm `a` is **within noise / practically equivalent on `d`** if any of these holds:
     - `a == best_d`;
     - the seed-averaged gap is below the pre-registered practical margin: `bpb_a(d) - bpb_best_d(d) < max(0.005, 0.005 * bpb_best_d(d))` (`0.005` bpb or `0.5%` relative);
     - the **Holm-corrected** (across the 3 decision domains, family-wise α = 0.05) 95% paired-doc bootstrap CI for `bpb_diff(a, best_d)` includes 0.
-  - **Choice:** the smallest vocabulary within noise / practical equivalence on all of `web`, `wiki` and `legal`.
-  - **Split branch:** if no arm qualifies on all three (domains split; ADR 0002 "Reopen if"): the smallest vocabulary within noise / equivalence on `wiki` and `legal`; if none, the arm with the lowest seed-averaged pooled `wiki + legal` BPB. Set `split: true` and `needs_team_ratification: true` (`tokenizer/freeze.py` refuses until explicitly overridden with `--allow-split` / `--ratified`).
-  - **Reported (not deciding):** `legal_ws_collapsed`, `books`, `en`, `code`, `maths` (non-regression guardrails covering the 60% non-Ro mix and `legal`'s 14% layout whitespace).
+  - **Choice:** the smallest vocabulary within noise / practical equivalence on all of `web`, `wiki` and `legal_ws_collapsed`.
+  - **Split branch:** if no arm qualifies on all three (domains split; ADR 0002 "Reopen if"): the smallest vocabulary within noise / equivalence on `wiki` and `legal_ws_collapsed`; if none, the arm with the lowest seed-averaged pooled `wiki + legal_ws_collapsed` BPB. Set `split: true` and `needs_team_ratification: true` (`tokenizer/freeze.py` refuses until explicitly overridden with `--allow-split` / `--ratified`).
+  - **Reported (not deciding):** raw `legal` (diagnostic), `books`, `en`, `code`, `maths` (non-regression guardrails covering the 60% non-Ro mix).
 - Generate `reports/exp2/bpb.{json,md}`. `bpb.md` holds:
   - per-seed and seed-averaged BPB for every arm across all 7 domains + `legal_ws_collapsed`;
   - Kish `N_eff` per domain (highlighting `legal`'s `N_eff ≈ 19.3`);

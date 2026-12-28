@@ -9,7 +9,9 @@
 
 Fixed decision rule (pre-registered before Exp 2 runs):
 - Seed-averaged BPB per `(arm, domain)` (averaging per-document bits across seeds of each arm).
-- Decision domains: `web`, `wiki`, `legal` (reported only: `legal_ws_collapsed`, `books`, `en`, `code`, `maths`).
+- Decision domains: `web`, `wiki`, `legal_ws_collapsed` (reported only: `legal`, `books`, `en`, `code`, `maths`).
+  Whitespace-collapsed `legal_ws_collapsed` decides for legal because raw `eval/tokenizer/legal.jsonl`
+  contains Wikisource ASCII tables (up to 61% spaces) that blow up raw BPB by >4x on baselines.
 - On each decision domain `d`, `best_d` is the arm with the lowest seed-averaged BPB (tie-break:
   smallest vocabulary). Practical margin `margin_d = max(margin_abs, margin_rel * bpb(best_d, d))`.
 - Paired-document bootstrap (`10,000` resamples, decoupled per-domain/pair RNG seed) with
@@ -273,15 +275,16 @@ def compare_arms(
                 "within_noise": within_noise,
             }
 
+    legal_dom = "legal_ws_collapsed"
     pooled_wl: dict[str, float] = {}
     for cand in ordered_arms:
-        bits_wl = sum(x["bits"] for x in avg_docs[cand]["wiki"]) + sum(x["bits"] for x in avg_docs[cand]["legal"])
-        bytes_wl = sum(x["bytes"] for x in avg_docs[cand]["wiki"]) + sum(x["bytes"] for x in avg_docs[cand]["legal"])
+        bits_wl = sum(x["bits"] for x in avg_docs[cand]["wiki"]) + sum(x["bits"] for x in avg_docs[cand][legal_dom])
+        bytes_wl = sum(x["bytes"] for x in avg_docs[cand]["wiki"]) + sum(x["bytes"] for x in avg_docs[cand][legal_dom])
         pooled_wl[cand] = bits_wl / bytes_wl
 
     # Decision rule (smallest vocabulary first)
     all_three = [c for c in ordered_arms if all(within_noise_by_arm[c][d] for d in DECISION_DOMAINS)]
-    wiki_legal = [c for c in ordered_arms if within_noise_by_arm[c]["wiki"] and within_noise_by_arm[c]["legal"]]
+    wiki_legal = [c for c in ordered_arms if within_noise_by_arm[c]["wiki"] and within_noise_by_arm[c][legal_dom]]
 
     if all_three:
         chosen = all_three[0]
@@ -291,7 +294,7 @@ def compare_arms(
             "rule_branch": "all_three",
             "split": False,
             "needs_team_ratification": False,
-            "reason": "smallest vocabulary within noise/practical equivalence on web, wiki, and legal",
+            "reason": "smallest vocabulary within noise/practical equivalence on web, wiki, and legal_ws_collapsed",
         }
     elif wiki_legal:
         chosen = wiki_legal[0]
@@ -301,7 +304,7 @@ def compare_arms(
             "rule_branch": "split_wiki_legal",
             "split": True,
             "needs_team_ratification": True,
-            "reason": "domains split; smallest vocabulary within noise/practical equivalence on wiki and legal",
+            "reason": "domains split; smallest vocabulary within noise/practical equivalence on wiki and legal_ws_collapsed",
         }
     else:
         chosen = min(ordered_arms, key=lambda c: (pooled_wl[c], vocab_sizes[c], c))
@@ -311,7 +314,7 @@ def compare_arms(
             "rule_branch": "split_pooled_wiki_legal",
             "split": True,
             "needs_team_ratification": True,
-            "reason": "domains split with no arm within noise on both wiki and legal; lowest pooled wiki+legal BPB",
+            "reason": "domains split with no arm within noise on both wiki and legal_ws_collapsed; lowest pooled wiki+legal_ws_collapsed BPB",
         }
 
     arms_out: dict[str, dict] = {}

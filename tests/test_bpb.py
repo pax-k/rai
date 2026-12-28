@@ -414,8 +414,8 @@ def _full_domains(web: float, wiki: float, legal: float) -> dict[str, float]:
     return {
         "web": web,
         "wiki": wiki,
-        "legal": legal,
-        "legal_ws_collapsed": legal + 0.05,
+        "legal": legal + 0.05,
+        "legal_ws_collapsed": legal,
         "books": 0.95,
         "en": 1.02,
         "code": 0.70,
@@ -469,7 +469,7 @@ def test_compare_bpb_within_holm_noise_smallest_wins():
                 64000,
                 _full_domains(0.90, 0.85, 0.65),
                 n_docs=n,
-                per_doc_deltas={"web": noisy, "wiki": noisy, "legal": noisy},
+                per_doc_deltas={"web": noisy, "wiki": noisy, "legal_ws_collapsed": noisy},
             )
         ],
         "bpe-96k-ro70": [_arm_entry("s0", 96000, _full_domains(0.90, 0.85, 0.65), n_docs=n)],

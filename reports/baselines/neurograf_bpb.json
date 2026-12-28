@@ -1,0 +1,211 @@
+{
+  "title": "Neurograf 560M and 1.5B baseline ro_bpb scores",
+  "window": 2048,
+  "stride": 1024,
+  "resamples": 10000,
+  "decision_domains": [
+    "web",
+    "wiki",
+    "legal_ws_collapsed"
+  ],
+  "reported_domains": [
+    "legal",
+    "books",
+    "en",
+    "code",
+    "maths"
+  ],
+  "models": {
+    "neurograf-560m": {
+      "model": "artifacts/models/neurograf-560m",
+      "vocab_size": 80192,
+      "tokenizer_sha256": "bfd45a348c761da9e33b16b028d51f44a9188964436ef922e47a083c3be046f5",
+      "device": "mps",
+      "dtype": "bfloat16",
+      "for_report": true,
+      "scores_sha256": "8743375e82abdfb470c0969d80a5e99da84cf110822c103b508a90273ecc3f2e",
+      "manifest_sha256": "a91312768d9dfddeabb17c2f1a00db05a5439d08b31ed1c1641decf60b1b6223",
+      "model_revision": {
+        "path": "artifacts/models/neurograf-560m",
+        "files": {
+          "artifacts/models/neurograf-560m/config.json": "7a8be69a7a052b0fed5f892257f516ffd83acd704a2ba58ed7a27f65120d5119",
+          "artifacts/models/neurograf-560m/model.safetensors": "5a1d4b0a51101045e1355082540e91fed8da9907bcb50cc340b7dd7584a6152e"
+        }
+      }
+    },
+    "neurograf-1.5b": {
+      "model": "artifacts/models/neurograf-1.5b",
+      "vocab_size": 80192,
+      "tokenizer_sha256": "bfd45a348c761da9e33b16b028d51f44a9188964436ef922e47a083c3be046f5",
+      "device": "mps",
+      "dtype": "bfloat16",
+      "for_report": true,
+      "scores_sha256": "44209d6c3005ba4707d86c27f25bd4bda466351cd3a3ab30030c0466a2488636",
+      "manifest_sha256": "1b5dcfef7b666d7045c17430e847391ce5139ef9dc3e7f1979ca560102ab4591",
+      "model_revision": {
+        "path": "artifacts/models/neurograf-1.5b",
+        "files": {
+          "artifacts/models/neurograf-1.5b/config.json": "a48820d638c1a57f162bd7ebe90de93684fe4f48db13ff0521fdd18d6f00ebf2",
+          "artifacts/models/neurograf-1.5b/model.safetensors": "cbed50e92ed02c3e853f55bc377e1d68aba913e9d69f576e2d88e44f9d991027"
+        }
+      }
+    }
+  },
+  "domains": {
+    "web": {
+      "role": "decision",
+      "docs": 1526,
+      "total_bytes": 5226924,
+      "n_eff": 490.74482118244333,
+      "neurograf_560m_bpb": 0.7592206458449096,
+      "neurograf_1_5b_bpb": 0.6843390350503334,
+      "delta": -0.07488161079457589,
+      "ci_lo": -0.07830639985281722,
+      "ci_hi": -0.07169807797790483,
+      "p_value": 0.00019998000199980003,
+      "rel_delta": -0.09862957653271276
+    },
+    "wiki": {
+      "role": "decision",
+      "docs": 2759,
+      "total_bytes": 5254853,
+      "n_eff": 359.4125932115584,
+      "neurograf_560m_bpb": 0.9484486419848482,
+      "neurograf_1_5b_bpb": 0.9245926713018823,
+      "delta": -0.02385597068297096,
+      "ci_lo": -0.028793312004986468,
+      "ci_hi": -0.018403770291303384,
+      "p_value": 0.00019998000199980003,
+      "rel_delta": -0.025152622532140304
+    },
+    "legal_ws_collapsed": {
+      "role": "decision",
+      "docs": 132,
+      "total_bytes": 3661030,
+      "n_eff": 15.517756596143599,
+      "neurograf_560m_bpb": 0.5606072911132672,
+      "neurograf_1_5b_bpb": 0.5073375393429292,
+      "delta": -0.053269751770338214,
+      "ci_lo": -0.06872536392817258,
+      "ci_hi": -0.03774295913794588,
+      "p_value": 0.00019998000199980003,
+      "rel_delta": -0.09502151080581499
+    },
+    "legal": {
+      "role": "diagnostic",
+      "docs": 132,
+      "total_bytes": 4252553,
+      "n_eff": 19.33794307865116,
+      "neurograf_560m_bpb": 2.5938361240654575,
+      "neurograf_1_5b_bpb": 1.9708379236035773,
+      "delta": -0.6229982004618804,
+      "ci_lo": -1.0219305113435775,
+      "ci_hi": -0.3825780291826248,
+      "p_value": 0.00019998000199980003,
+      "rel_delta": -0.2401841021033441
+    },
+    "books": {
+      "role": "reported",
+      "docs": 235,
+      "total_bytes": 2163009,
+      "n_eff": 14.624560573293309,
+      "neurograf_560m_bpb": 1.1246690359869502,
+      "neurograf_1_5b_bpb": 1.0402705052460188,
+      "delta": -0.0843985307409314,
+      "ci_lo": -0.11074790369523359,
+      "ci_hi": -0.06679707307240644,
+      "p_value": 0.00019998000199980003,
+      "rel_delta": -0.07504299312985682
+    },
+    "en": {
+      "role": "reported",
+      "docs": 230,
+      "total_bytes": 1006754,
+      "n_eff": 100.57361922242512,
+      "neurograf_560m_bpb": 1.0977634491273383,
+      "neurograf_1_5b_bpb": 0.9867134589135517,
+      "delta": -0.11104999021378692,
+      "ci_lo": -0.11431906134167368,
+      "ci_hi": -0.10772614137771619,
+      "p_value": 0.00019998000199980003,
+      "rel_delta": -0.10116021835311172
+    },
+    "code": {
+      "role": "guardrail",
+      "docs": 299,
+      "total_bytes": 1007518,
+      "n_eff": 54.69921025809435,
+      "neurograf_560m_bpb": 1.5032804216185824,
+      "neurograf_1_5b_bpb": 1.395052979077855,
+      "delta": -0.10822744254072947,
+      "ci_lo": -0.18475489496443034,
+      "ci_hi": -0.052092420637517164,
+      "p_value": 0.00019998000199980003,
+      "rel_delta": -0.07199418084897224
+    },
+    "maths": {
+      "role": "guardrail",
+      "docs": 195,
+      "total_bytes": 1042744,
+      "n_eff": 59.0327571296371,
+      "neurograf_560m_bpb": 1.2612793037265395,
+      "neurograf_1_5b_bpb": 1.192635461102976,
+      "delta": -0.06864384262356316,
+      "ci_lo": -0.09574610973783426,
+      "ci_hi": -0.047966799851500666,
+      "p_value": 0.00019998000199980003,
+      "rel_delta": -0.05442398239688107
+    }
+  },
+  "run": {
+    "schema": 1,
+    "created_at": "2026-12-28T21:33:28+00:00",
+    "argv": [
+      "generate_neurograf_baseline_report"
+    ],
+    "git": {
+      "commit": "29433eebd8b5de423d0462637823d8c3ac6b221b",
+      "dirty": true,
+      "changed": [
+        ".github/workflows/sync-spaces.yml",
+        "VOCABULARY_CHOICE_AND_TOKENIZER_PLAN.md",
+        "configs/release/hub.yaml",
+        "docs/adr/0007-hugging-face-hub.md",
+        "docs/roadmap.md",
+        "eval/bpb.py",
+        "eval/compare_bpb.py",
+        "spaces/ro-leaderboard/README.md",
+        "spaces/ro-leaderboard/index.html",
+        "spaces/tokenizer-demo/README.md",
+        "spaces/tokenizer-demo/gate.json",
+        "spaces/tokenizer-demo/index.html",
+        "specs/003-vocabulary-choice/spec.md",
+        "src/rai/bpb.py",
+        "src/rai/cards.py",
+        "tests/test_bpb.py",
+        "tests/test_hub_release.py",
+        "tests/test_properties_hub_guards.py",
+        "tools/sync_hub.py"
+      ]
+    },
+    "environment": {
+      "python": "3.12.14",
+      "platform": "macOS-26.7.4-arm64-arm-64bit",
+      "uv_lock_sha256": "c385eb76f9fc23226cb419f5803f02c14404ace23b96d274cd73bde110cf6ccf",
+      "packages": {
+        "datatrove": "0.11.0",
+        "tokenizers": "0.23.3",
+        "transformers": "5.27.1",
+        "huggingface-hub": "2.8.0",
+        "pyarrow": "27.0.0",
+        "numpy": "2.5.5",
+        "fasttext-numpy2-wheel": "0.9.2",
+        "lm-eval": "0.4.13",
+        "torch": "2.16.0",
+        "nanotron": null
+      }
+    },
+    "config": null,
+    "seed": 0
+  }
+}

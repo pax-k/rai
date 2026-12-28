@@ -24,8 +24,8 @@ from tokenizers import Tokenizer
 from rai.tokenization import encode_raw
 from rai.tokenizer_gate import collapse_whitespace
 
-DECISION_DOMAINS = ("web", "wiki", "legal")
-REPORTED_DOMAINS = ("legal_ws_collapsed", "books", "en", "code", "maths")
+DECISION_DOMAINS = ("web", "wiki", "legal_ws_collapsed")
+REPORTED_DOMAINS = ("legal", "books", "en", "code", "maths")
 REQUIRED_DOMAINS = ("web", "wiki", "legal", "books", "en", "code", "maths")
 
 __all__ = [

@@ -53,16 +53,17 @@ needs all of them and none is useful alone.
   (warmup, stable, linear decay over the last 20%), `micro_batch_size: 4`, `zero_stage: 1`. All three
   arms run seed 0; **`bpe-64k-ro70` AND the seed-0 winner (if different) also run seed 1** (4 runs if
   `64k` wins seed 0, 5 runs otherwise).
-- **Metric**: bits per byte per domain (`ro_bpb`: `web`, `wiki`, `legal` decide; `books`, `en`, `code`,
-  `maths` and whitespace-collapsed `legal_ws_collapsed` reported as non-regression and sensitivity
-  guardrails) on the held-out sets, scored with no `[EOS]` prefix and strided sliding window
-  (`window=4096, stride=2048`, scoring the second half on windows `>= 1`); 95% paired bootstrap over
-  documents (`10,000` resamples, decoupled per-domain/pair RNG seeds) with Holm step-down correction
-  across the 3 decision domains.
+- **Metric**: bits per byte per domain (`ro_bpb`: `web`, `wiki`, `legal_ws_collapsed` decide; raw
+  `legal`, `books`, `en`, `code`, `maths` reported as diagnostic and non-regression guardrails —
+  `legal_ws_collapsed` decides because raw `legal.jsonl` has 14% Wikisource layout-space padding that
+  inflates `neurograf-560m` BPB 4.6× from `0.5606` to `2.5938`) on the held-out sets, scored with no
+  `[EOS]` prefix and strided sliding window (`window=4096, stride=2048`, scoring the second half on
+  windows `>= 1`); 95% paired bootstrap over documents (`10,000` resamples, decoupled per-domain/pair
+  RNG seeds) with Holm step-down correction across the 3 decision domains.
 - **Pass / fail rule** (fixed before the runs):
-  - Identify `best_s0`: the arm with lowest seed-0 BPB on most of `{web, wiki, legal}` (ties: lowest
-    byte-weighted pooled BPB over those three). Run seed 1 on `bpe-64k-ro70` and on `best_s0` if
-    `best_s0 != bpe-64k-ro70`.
+  - Identify `best_s0`: the arm with lowest seed-0 BPB on most of `{web, wiki, legal_ws_collapsed}`
+    (ties: lowest byte-weighted pooled BPB over those three). Run seed 1 on `bpe-64k-ro70` and on
+    `best_s0` if `best_s0 != bpe-64k-ro70`.
   - Compute seed-averaged BPB per arm (`mean(s0, s1)` for 2-seed arms; `s0` for the single-seed arm)
     and average per-document bits across seeds before paired bootstrap.
   - Per decision domain `d ∈ {web, wiki, legal}`, let `best_d` be the arm with lowest seed-averaged

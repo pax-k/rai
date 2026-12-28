@@ -352,8 +352,8 @@ def _gate_section(name: str, gate: dict) -> list[str]:
 
 def _exp2_section(exp2: dict, frozen: dict) -> list[str]:
     choice = exp2.get("choice") or {}
-    decision_domains = list(exp2.get("decision_domains") or ["web", "wiki", "legal"])
-    reported_domains = list(exp2.get("reported_domains") or ["legal_ws_collapsed", "books", "en", "code", "maths"])
+    decision_domains = list(exp2.get("decision_domains") or ["web", "wiki", "legal_ws_collapsed"])
+    reported_domains = list(exp2.get("reported_domains") or ["legal", "books", "en", "code", "maths"])
     all_domains = decision_domains + [d for d in reported_domains if d not in decision_domains]
 
     lines = [

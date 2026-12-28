@@ -98,15 +98,27 @@ def _model_revision(model_spec: str, timeout: float = 10.0) -> dict:
         return {"sha": None, "error": f"{type(e).__name__}: {e}"[:300]}
 
 
+def _mps_available() -> bool:
+    mps = getattr(torch.backends, "mps", None)
+    return bool(mps is not None and mps.is_available())
+
+
 def resolve_device(requested: str, require_cuda: bool = False) -> torch.device:
     if requested == "auto":
-        dev = torch.device("cuda" if torch.cuda.is_available() else "cpu")
+        if torch.cuda.is_available():
+            dev = torch.device("cuda")
+        elif _mps_available():
+            dev = torch.device("mps")
+        else:
+            dev = torch.device("cpu")
     else:
         dev = torch.device(requested)
     if require_cuda and dev.type != "cuda":
         raise RuntimeError("CUDA requested (--require-cuda) but no CUDA device is available")
     if dev.type == "cuda" and not torch.cuda.is_available():
         raise RuntimeError(f"requested device {requested!r} but CUDA is not available")
+    if dev.type == "mps" and not _mps_available():
+        raise RuntimeError(f"requested device {requested!r} but MPS is not available")
     return dev
 
 
@@ -126,7 +138,7 @@ def load_model_and_tokenizer(model_spec: str, device: torch.device) -> tuple[obj
         tok = AutoTokenizer.from_pretrained(model_spec)
         vocab_size = len(tok)
 
-    dtype = torch.bfloat16 if device.type == "cuda" else torch.float32
+    dtype = torch.bfloat16 if device.type in ("cuda", "mps") else torch.float32
     model = AutoModelForCausalLM.from_pretrained(model_spec, dtype=dtype)
     model.to(device)
     model.eval()
