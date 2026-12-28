@@ -9,7 +9,15 @@ The sources behind the decisions in [log.md](log.md) and the ADRs in [../adr](..
 - [LLMic: Romanian Foundation Language Model](https://arxiv.org/abs/2501.07721), Politehnica Bucharest
   ([SYNASC 2025 version](https://doi.org/10.1109/synasc69064.2025.00031))
 - [Neurograf v1: an end-to-end Romanian-first language model family](https://arxiv.org/abs/2610.13134),
-  ELI-NP / IFIN-HH, and its [6B-Instruct model card](https://huggingface.co/Neurograf/Neurograf-6B-Instruct)
+  ELI-NP / IFIN-HH, and its Hub release (read 27 December 2026): the
+  [560M](https://huggingface.co/Neurograf/Neurograf-560M-Base) and
+  [1.5B](https://huggingface.co/Neurograf/Neurograf-1.5B-Base) base cards (Apache 2.0; nanochat `.pt`
+  checkpoints and `tokenizer.pkl` only, no Transformers files), the
+  [6B-Instruct card](https://huggingface.co/Neurograf/Neurograf-6B-Instruct) (licence "other";
+  Transformers `NanoChatForCausalLM` with a `tokenizer.json`), and the
+  [EN-RO translation](https://huggingface.co/datasets/Neurograf/EN-RO-Translation-SFT-300K) (ODC-By) and
+  [Romanian instruct](https://huggingface.co/datasets/Neurograf/Romanian-Instruct-SFT) (no licence stated)
+  SFT datasets
 - [FuLG: 150B Romanian corpus](https://doi.org/10.48550/arXiv.2407.13657), Bădoiu et al. 2024
 - [FineWeb2-Edu-Ro](https://doi.org/10.18653/v1/2026.loreslm-1.13), Negoiță, Masala and Rebedea, LoResLM 2026
 - [RoBaseLM](https://doi.org/10.3390/ai7020061), Diac et al., AI 2026

@@ -38,7 +38,7 @@ pipeline.
 | Project | Team | What it is | Licence | What it means for us |
 | --- | --- | --- | --- | --- |
 | [LLMic](https://arxiv.org/abs/2501.07721) | Politehnica Bucharest | 3B model from scratch, 1T tokens (300B Romanian, 700B English) | Apache 2.0 | Proves from-scratch is feasible; uncased and without diacritics, so it cannot write correct Romanian |
-| [Neurograf v1](https://arxiv.org/abs/2610.13134) | ELI-NP / IFIN-HH | Five models, 160M–6B, from scratch on 131B tokens; 80k Romanian tokenizer | Not stated | Closest template for our prototype; 2,048-token context, research quality |
+| [Neurograf v1](https://arxiv.org/abs/2610.13134) | ELI-NP / IFIN-HH | Five models, 160M–6B, from scratch on 131B tokens; 80k Romanian tokenizer; 6B Instruct and Translate fine-tunes | Base models Apache 2.0; 6B-Instruct "other" (text not given); 6B-Translate and the instruct SFT data not stated | Closest template for our prototype; 2,048-token context, research quality |
 | [OpenLLM-Ro](https://huggingface.co/OpenLLM-Ro) | Academic consortium | Llama, Mistral and Gemma models adapted to Romanian | Chat models CC-BY-NC-4.0; base under the Llama 2 licence | No commercial use; useful baselines; its SFT data is translated, so for comparison only |
 | [FuLG](https://huggingface.co/datasets/faur-ai/fulg) | Politehnica Bucharest | About 150B-token Romanian corpus from 95 Common Crawl snapshots | ODC-BY | Main web data source |
 | [GRILE](https://doi.org/10.26615/978-954-452-098-4-039) | University of Bucharest | 1,151 grammar questions from Romanian national exams | Open | Native grammar benchmark |

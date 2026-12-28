@@ -96,7 +96,7 @@ evaluation runner and plan the prototype needs.
 | Tokenizer | Training and comparison scripts work; special-token IDs pinned by tests | Choose the vocabulary size; add the curated texts in `eval/tokenizer/`; freeze |
 | Training mix | Shares and licences set in `configs/mix/prototype.yaml` | `available_tokens` from experiment 1; every licence still `verified: false` |
 | Training | Not started | nanotron configs, launch scripts and a run manifest under `train/` |
-| Evaluation | English suites run | All eight Romanian tasks are `todo` in `eval/suites.yaml` |
+| Evaluation | English suites run; Neurograf 560M and 1.5B convert to Transformers for the gate (`tools/convert_neurograf_model.py`) | All eight Romanian tasks are `todo` in `eval/suites.yaml` |
 | Cost model | `tools/costs.py` writes `cost-estimates.csv`, checked by tests | — |
 | Colab | Smoke-test and baseline-evaluation notebooks | — |
 | Tests | 52 passing (`uv run pytest`) | — |

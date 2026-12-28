@@ -65,6 +65,19 @@ baseline fits on one GPU, so scoring can start in February on rented GPUs or Col
 ([notebooks/eval_baseline.ipynb](../../notebooks/eval_baseline.ipynb)). New contributors start with
 [notebooks/smoke.ipynb](../../notebooks/smoke.ipynb), which runs the pipeline, tokenizer and tests without a local setup.
 
+Neurograf's base models are published only as nanochat checkpoints (`model_<step>.pt`, `tokenizer.pkl`),
+which the harness cannot load. `tools/convert_neurograf_model.py` turns one into a local Transformers
+`NanoChatForCausalLM` directory: it loads with `torch.load(weights_only=True)` after checking the
+pickle's globals, refuses any weight the Transformers class has no place for, uses Neurograf's
+80k tokenizer with `<|bos|>` prepended as in nanochat training, and checks the logits against an
+independent nanochat forward pass. The base cards' logit softcap of 15 is kept: without it, the 560M's
+bits per byte on 100 held-out Wikipedia documents rise from 0.964 to 1.170, so the `null` in the
+6B-Instruct `config.json` does not describe how the models were trained.
+Converted, the 560M and 1.5B reach 0.774 and 0.704 bits per byte on 60 held-out web documents, close
+to the 0.743 and 0.666 their cards report on Neurograf's own validation set. On held-out Wikipedia they
+barely differ (0.964 and 0.959 on 100 documents), so Wikipedia bits per byte says little about Neurograf's
+scaling; the gate's comparison rests on the native suite, not on it.
+
 **Total: roughly 360–560 H100-hours of planned runs** (experiments 2–8: low 363, high 558), inside the strategy's 500–1,000 estimate once
 reruns are added. Hours count the body only (non-embedding parameters). With tied embeddings the output layer is
 still computed, adding roughly 50–100% at 150M, 25–45% at 500M and 15–30% at 1B for 64k–128k
