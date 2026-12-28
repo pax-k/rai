@@ -20,6 +20,11 @@ from pathlib import Path
 import torch
 from tokenizers import Tokenizer
 
+# Allow running directly under `train/.venv/bin/python`, where `rai` is not installed.
+_SRC_DIR = str(Path(__file__).resolve().parents[1] / "src")
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
+
 from rai.bpb import DECISION_DOMAINS, REPORTED_DOMAINS, collapse_whitespace, score_domains
 from rai.manifest import file_sha256, files_record, rel_path, run_record, upstream_record, write_manifest
 from rai.tokenizer_sample import HeldoutError, heldout_texts, iter_docs
