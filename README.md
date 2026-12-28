@@ -65,6 +65,10 @@ validation (`mix.py`).
 
 ## Roadmap
 
+The phases below are the timeline for people and resources. The technical roadmap (foundation,
+data, tokenizer, evaluation, training, experiments and release, each broken into specs, with milestones
+and the critical path to the first 150M run) is [docs/roadmap.md](docs/roadmap.md).
+
 ```mermaid
 flowchart LR
     P1["Team<br/>by 10 Jan"] --> P2["Strategy<br/>by 20 Jan"] --> P3["Resources<br/>by 31 Jan"]
@@ -87,20 +91,21 @@ timeline, size ladder, consortium, capabilities by size) are in [docs/diagrams.m
 
 ## Status
 
-As of 27 December 2026. Nothing has been trained yet; the repository holds the pipeline, tokenizer,
-evaluation runner and plan the prototype needs.
+As of 28 December 2026. Nothing has been trained yet; the repository holds the pipeline, tokenizer,
+evaluation runner and plan the prototype needs. Each open item has an ID and its dependencies in the
+[technical roadmap](docs/roadmap.md).
 
 | Part | State | What is left |
 |---|---|---|
-| Data pipeline | Runs end to end: prepare, dedup, filter, overlap report | HTML and PDF extraction (trafilatura, docling); quality classifier; exact-substring dedup for legal boilerplate; CulturaX, FuLG and institutional sources are off in `configs/sample.yaml` |
-| Tokenizer | Training and comparison scripts work; special-token IDs pinned by tests | Choose the vocabulary size; add the curated texts in `eval/tokenizer/`; freeze |
+| Data pipeline | Runs end to end: prepare, dedup, filter, cap, overlap report; full run of 500k FineWeb-2 and 500k HPLT documents (741,476 kept, 2.53B characters) | HTML and PDF extraction (trafilatura, docling); quality classifier; exact-substring dedup for legal boilerplate; CulturaX, FuLG and institutional sources are off in `configs/sample.yaml` |
+| Tokenizer | Six candidates trained and gated ([spec 001](specs/001-tokenizer-candidates/spec.md), [gate report](reports/tokenizer/gate.md)): five of six pass; special-token IDs pinned by tests | Close spec 001 (T029, T035, T037); choose the vocabulary at 150M and 500M; freeze |
 | Training mix | Shares and licences set in `configs/mix/prototype.yaml` | `available_tokens` from experiment 1; every licence still `verified: false` |
 | Training | Not started | nanotron configs, launch scripts and a run manifest under `train/` |
 | Evaluation | English suites run; Neurograf 560M and 1.5B convert to Transformers for the gate (`tools/convert_neurograf_model.py`) | All eight Romanian tasks are `todo` in `eval/suites.yaml` |
 | Cost model | `tools/costs.py` writes `cost-estimates.csv`, checked by tests | — |
 | Colab | Smoke-test and baseline-evaluation notebooks | — |
-| Tests | 52 passing (`uv run pytest`) | — |
-| Licence | No licence file yet | Apache 2.0 is proposed |
+| Tests | 318 passing (`uv run pytest`) | CI (roadmap item F2) |
+| Licence | No licence file yet | Apache 2.0 is settled in the decision log; the file is roadmap item F2 |
 
 First numbers, from the full data run and the tokenizer gate (not April-gate results):
 
@@ -324,6 +329,7 @@ run on the cluster. More in [notebooks/README.md](notebooks/README.md).
 |---|---|
 | [overview.md](docs/overview.md) | The story so far, in plain English |
 | [strategy.md](docs/strategy.md) | Full strategy: scaling, costs, capabilities, post-training, governance, risks |
+| [roadmap.md](docs/roadmap.md) | Technical roadmap: phases, specs, milestones and the critical path |
 | [plan/prototype-2027.md](docs/plan/prototype-2027.md) | Prototype plan: six workstreams, eight experiments, the April validation |
 | [adr/](docs/adr/README.md) | One architecture decision record per choice (0001–0008) |
 | [decisions/log.md](docs/decisions/log.md) | Every decision with the options weighed, the evidence and what would reopen it |

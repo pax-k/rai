@@ -30,8 +30,12 @@ that must hold for every input with **Hypothesis** property tests. Do not adopt 
 - **Property tests:** [Hypothesis](https://hypothesis.readthedocs.io/) in the `dev` group, for CNP masking,
   normalisation and diacritic counts, line filtering, canonical URLs, mix validation, decontamination and
   the special-token IDs (`tests/test_properties_*.py`). They run with the rest of `uv run pytest`.
-- **First specs:** the `train/` nanotron configs, launch scripts and run manifest; the eight Romanian
-  evaluation tasks in `eval/suites.yaml`; diacritic restoration for experiment 4.
+- **Roadmap:** [docs/roadmap.md](../roadmap.md) lists every planned spec by phase, with its
+  dependencies and status, and links each spec directory once it exists. Work done before Spec Kit is
+  recorded in [specs/000-foundation](../../specs/000-foundation/spec.md). The first specs on the
+  critical path are the shared run manifest, the `train/` nanotron scaffold, tokenized shards, the
+  launcher, checkpoint conversion, evaluation provenance with per-item logs and the `ro_bpb` evaluator; the eight Romanian evaluation tasks and
+  diacritic restoration for experiment 4 follow.
 
 ## Why
 - The prototype has six workstreams converging on one gate. A written spec, plan and task list per change

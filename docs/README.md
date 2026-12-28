@@ -8,6 +8,7 @@ The plan, decisions and resources for the Romanian LLM. Start with the overview,
 |---|---|
 | [overview.md](overview.md) | The story so far, in plain English |
 | [strategy.md](strategy.md) | The full strategy proposal: scaling, costs, capabilities and post-training |
+| [roadmap.md](roadmap.md) | Technical roadmap: phases, specs, milestones and the critical path to the first 150M run |
 | [plan/prototype-2027.md](plan/prototype-2027.md) | Prototype plan, February to April 2027: workstreams, experiments, the April gate |
 | [decisions/log.md](decisions/log.md) | Every decision with the options weighed and the evidence |
 | [decisions/sources.md](decisions/sources.md) | Sources behind the decision log |
