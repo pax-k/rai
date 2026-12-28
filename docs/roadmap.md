@@ -28,7 +28,7 @@ Romanian model. It lists the technical work only; people, dates, funding and par
 | 0. Foundation | Scaffold done ([spec 000](../specs/000-foundation/spec.md)); no CI, no shared run manifest |
 | 1. Data pipeline | All five stages run end to end (full run: 741,476 documents, 2.53B characters); thresholds uncalibrated, decontamination inert, local executor only |
 | 2. Data sources | FineWeb-2 and HPLT 2.0 wired and run; CulturaX, FuLG and institutional text off; no extraction, no mix builder |
-| 3. Tokenizer | Six candidates trained and gated ([spec 001](../specs/001-tokenizer-candidates/spec.md), all tasks done; a clean-tree rebuild left); vocabulary not chosen, nothing frozen |
+| 3. Tokenizer | Six candidates trained and gated ([spec 001](../specs/001-tokenizer-candidates/spec.md), closed); vocabulary not chosen, nothing frozen |
 | 4. Evaluation | English suites and runner work; Neurograf 560M and 1.5B convert; all eight Romanian tasks `todo` |
 | 5. Training | Nothing in `train/`; no nanotron dependency |
 | 6. Experiments | Experiment 1 run only on 500k documents each of FineWeb-2 and HPLT 2.0 (`outputs/full/overlap.md`); experiments 2–8 not started |
@@ -136,8 +136,8 @@ milestone A.
 
 | ID | Item | Scope and deliverables | Depends on | Status |
 |---|---|---|---|---|
-| T0 | Candidates and gate | Held-out set, six candidates (64k, 96k, 128k × 47.5% and 70% Romanian), characters-per-token gate with paired bootstrap, Neurograf 80k reference | F0, D0 | in progress ([spec 001](../specs/001-tokenizer-candidates/spec.md)): all tasks done |
-| T1 | Close spec 001 | (done 28 December: T037 closed, the gate's Llama 3 and Gemma 3 copies being hash-verified against the official repos; T035 labels checked on full texts, SC-006 met; T029 gate wording confirmed in ADR 0002; obsolete one-round candidates deleted). Left: one candidate rebuilt from a clean tree (current manifests record `6860cc1…-dirty`; the seed is null by design, training being deterministic for a fixed input order) and its `tokenizer.json` sha256 compared | — | next, *no spec* |
+| T0 | Candidates and gate | Held-out set, six candidates (64k, 96k, 128k × 47.5% and 70% Romanian), characters-per-token gate with paired bootstrap, Neurograf 80k reference | F0, D0 | done ([spec 001](../specs/001-tokenizer-candidates/spec.md)) |
+| T1 | Close spec 001 | T037 closed, the gate's Llama 3 and Gemma 3 copies being hash-verified against the official repos; T035 labels checked on full texts, SC-006 met; T029 gate wording confirmed in ADR 0002; obsolete one-round candidates deleted; `bpe-64k-ro48` rebuilt from a clean tree, byte-identical (T038) | — | done (28 December) |
 | T2 | Vocabulary choice | Experiment 2 at 150M (X2) and its 500M confirmation (X5), with ADR 0002's tie-break: the smallest vocabulary within noise of the best | milestone A | planned |
 | T3 | Freeze | Canonical frozen location, a test pinning the `tokenizer.json` sha256 and the special-token IDs, ADR 0002 accepted; the public release is R4 | T1, T2 | planned |
 | T4 | Unigram arm and affix diagnostic | Unigram candidate with a suffix-alignment metric; separately, the vocabulary size at which affixes enter the BPE candidates (both ADR 0002 optional items) | T0 | optional |
@@ -220,7 +220,7 @@ guards in code.
 2. **M1 training scaffold** and **E1 eval provenance**, in parallel.
 3. **M2 tokenized shards**, **M4 checkpoint conversion** and **E2 `ro_bpb`**, in parallel.
 4. **M3 launch and run manifest**: milestone A, the first 150M run.
-5. Meanwhile, off the critical path: **T1** (close spec 001), **F2** (CI and licence), **D5** (diacritic
+5. Meanwhile, off the critical path: **F2** (CI and licence), **D5** (diacritic
    restoration, needed by experiment 4), **E4** and **E5** (native tasks and the fresh set, which the
    baselines and decontamination need). Baseline scoring (X7) can start on the English suites and
    `ro_bpb` as soon as E1 and E2 exist.

@@ -98,7 +98,7 @@ evaluation runner and plan the prototype needs. Each open item has an ID and its
 | Part | State | What is left |
 |---|---|---|
 | Data pipeline | Runs end to end: prepare, dedup, filter, cap, overlap report; full run of 500k FineWeb-2 and 500k HPLT documents (741,476 kept, 2.53B characters) | HTML and PDF extraction (trafilatura, docling); quality classifier; exact-substring dedup for legal boilerplate; CulturaX, FuLG and institutional sources are off in `configs/sample.yaml` |
-| Tokenizer | Six candidates trained and gated ([spec 001](specs/001-tokenizer-candidates/spec.md), [gate report](reports/tokenizer/gate.md)): five of six pass; special-token IDs pinned by tests | Rebuild one candidate from a clean tree (closes spec 001); choose the vocabulary at 150M and 500M; freeze |
+| Tokenizer | Six candidates trained and gated ([spec 001](specs/001-tokenizer-candidates/spec.md), complete; [gate report](reports/tokenizer/gate.md)): five of six pass; special-token IDs pinned by tests | Choose the vocabulary at 150M and 500M; freeze |
 | Training mix | Shares and licences set in `configs/mix/prototype.yaml` | `available_tokens` from experiment 1; every licence still `verified: false` |
 | Training | Not started | nanotron configs, launch scripts and a run manifest under `train/` |
 | Evaluation | English suites run; Neurograf 560M and 1.5B convert to Transformers for the gate (`tools/convert_neurograf_model.py`) | All eight Romanian tasks are `todo` in `eval/suites.yaml` |

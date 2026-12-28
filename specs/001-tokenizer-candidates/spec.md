@@ -4,7 +4,7 @@
 
 **Created**: 2026-12-27
 
-**Status**: Draft
+**Status**: Complete (28 December 2026)
 
 **Input**: User description: "Tokenizer candidates: retrain 64k/96k/128k with the two-round normaliser, add a
 script/language filter to the training sample, a 70% Romanian arm, and a curated held-out set with a
