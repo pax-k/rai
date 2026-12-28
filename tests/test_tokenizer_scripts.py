@@ -61,6 +61,7 @@ def trained(corpus, tmp_path_factory):
 def test_heldout_cli_writes_manifest(corpus):
     m = json.loads((corpus / "heldout/manifest.json").read_text())
     assert m["domains"]["wiki"]["docs"] == 1
+    assert m["run"]["config"]["sha256"] and m["run"]["git"]["commit"]  # spec 002
 
 
 def test_train_writes_one_candidate_per_size_and_share(trained):
@@ -89,6 +90,8 @@ def test_candidate_manifest(trained):
     tok = Tokenizer.from_file(str(trained / "a/bpe-0k-ro70/tokenizer.json"))
     assert [tok.token_to_id(t) for t in special_tokens()] == list(range(128))
     assert (trained / "a/bpe-0k-ro70/tokenizer_config.json").exists()
+    run = m["run"]  # spec 002: shared run record next to the existing fields
+    assert run["schema"] == 1 and "--vocab-size" in run["argv"] and run["environment"]["packages"]["tokenizers"]
 
 
 @pytest.mark.parametrize("extra,message", [
@@ -193,6 +196,7 @@ def test_chars_per_token_cli_embeds_manifests(trained, tmp_path):
     assert rep["tokenizers"][str(trained / "b/bpe-0k-ro70")]["role"] == "baseline"
     assert rep["manifests"]["candidates"][cand]["tokenizer_sha256"]
     assert rep["commit"] and rep["inputs"]["files"]["wiki"]
+    assert rep["run"]["argv"][1:3] == ["--domain", f"wiki={FIX / 'wiki.jsonl'}"]  # spec 002
     assert rep["not_for_gate"] == ["baselines differ from Llama 3, Gemma 3 and EuroLLM-9B"]
     md = (tmp_path / "g.md").read_text()
     assert md.startswith("# Tokenizer gate report") and "Not for the gate" in md

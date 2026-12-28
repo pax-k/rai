@@ -1,4 +1,5 @@
 import importlib.util
+import json
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location("eval_run", Path("eval/run.py"))
@@ -18,3 +19,11 @@ def test_instruct_command_uses_chat_template():
     tasks, _ = run.plan(["english_instruct"], "instruct")
     cmd = run.command(tasks[0], "m", Path("o"), "auto", "instruct")
     assert "--apply_chat_template" in cmd and "ifeval" in cmd
+
+
+def test_dry_run_writes_manifest(tmp_path):
+    """Spec 002 FR-005: the manifest is written before any task runs, also on --dry-run."""
+    run.main(["--model", "org/m", "--suite", "english_base", "--out", str(tmp_path), "--dry-run", "--limit", "5"])
+    m = json.loads((tmp_path / "org__m" / "manifest.json").read_text())
+    assert m["model"] == "org/m" and m["tasks"] and m["for_report"] is False and m["limit"] == 5
+    assert m["run"]["seed"] == run.SEED and m["suites_file"]["sha256"] and m["dry_run"] is True

@@ -37,6 +37,7 @@ from pathlib import Path
 
 from tokenizers import Tokenizer, pre_tokenizers, trainers
 
+from rai.manifest import run_record
 from rai.tokenization import N_SPECIAL, build_tokenizer, save_hf, special_tokens
 from rai.tokenizer_sample import (
     FilterSettings,
@@ -113,6 +114,7 @@ def train_one(args, vs: int, share: float, budget: int, parts: Parts, settings: 
                    "other": parts.other.as_dict() if parts.other else None},
         "heldout": heldout,
         "special_tokens": N_SPECIAL,
+        "run": run_record(argv=args.run_argv),  # spec 002
     }
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
     print(f"saved {out} ({tok.get_vocab_size()} tokens; {dict(stats.chars)})")
@@ -136,6 +138,7 @@ def main(argv: list[str] | None = None) -> None:
     ap.add_argument("--out", type=Path, default=Path("artifacts/tokenizers"))
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args(argv)
+    args.run_argv = sys.argv if argv is None else [sys.argv[0], *argv]
 
     if args.other:
         shares = args.ro_share or [0.475]

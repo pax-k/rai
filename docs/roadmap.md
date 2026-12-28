@@ -25,7 +25,7 @@ Romanian model. It lists the technical work only; people, dates, funding and par
 
 | Phase | State |
 |---|---|
-| 0. Foundation | Scaffold done ([spec 000](../specs/000-foundation/spec.md)); no CI, no shared run manifest |
+| 0. Foundation | Scaffold done ([spec 000](../specs/000-foundation/spec.md)); run provenance done ([spec 002](../specs/002-run-provenance/spec.md)); no CI |
 | 1. Data pipeline | All five stages run end to end (full run: 741,476 documents, 2.53B characters); thresholds uncalibrated, decontamination inert, local executor only |
 | 2. Data sources | FineWeb-2 and HPLT 2.0 wired and run; CulturaX, FuLG and institutional text off; no extraction, no mix builder |
 | 3. Tokenizer | Six candidates trained and gated ([spec 001](../specs/001-tokenizer-candidates/spec.md), closed); vocabulary not chosen, nothing frozen |
@@ -94,7 +94,7 @@ The graph shows the main dependencies; the tables below are authoritative.
 | ID | Item | Scope and deliverables | Depends on | Status |
 |---|---|---|---|---|
 | F0 | Scaffold | uv project, `src/rai` library with thin script front-ends, offline tests and fixtures, Hypothesis property tests, Colab notebooks, cost model, Spec Kit and constitution | — | done ([spec 000](../specs/000-foundation/spec.md)) |
-| F1 | Run provenance | `src/rai/manifest.py`: commit with dirty flag, config path, hash and resolved copy, seed, input file hashes or upstream manifest references, `uv.lock` hash, package versions, timestamp. Moves `git_commit` and `file_sha256` out of `src/rai/tokenizer_sample.py`. Written by `data/pipeline.py` (per stage), `tokenizer/*`, `eval/run.py`; extended by M3 for training. Constitution VI | — | next |
+| F1 | Run provenance | `src/rai/manifest.py`: commit with dirty flag, config path, hash and resolved copy, seed, input file hashes or upstream manifest references, `uv.lock` hash, package versions, timestamp. Moves `git_commit` and `file_sha256` out of `src/rai/tokenizer_sample.py`. Written by `data/pipeline.py` (per stage), `tokenizer/*`, `eval/run.py`; extended by M3 for training. Constitution VI | — | done ([spec 002](../specs/002-run-provenance/spec.md)) |
 | F2 | CI and hygiene | `.github/workflows/ci.yml` (`uv sync --frozen`, `ruff check`, `ruff format --check`, `pytest`); declared ruff rule set and one formatting pass; `tests/conftest.py` with Hypothesis `dev` and `ci` profiles and a marker for tests needing extras or network; an offline end-to-end test of `data/pipeline.py` on `configs/smoke.yaml`; `pyarrow` declared (imported by `src/rai/io.py`); `hello()` stub removed; `LICENSE` (Apache 2.0, settled in the [decision log](decisions/log.md)), `NOTICE` for the CC BY-SA held-out texts, `license` in `pyproject.toml` | — | planned |
 | F3 | Typing and logging | Type checker scoped to `src/rai` (the package ships `py.typed`); `src/rai/log.py` writing to stderr and the run directory, replacing `print` in stage scripts | F1, F2 | planned |
 | F4 | Mutation testing | `mutmut` on `src/rai/text.py` and `src/rai/mix.py` (ADR 0008 open item) | F2 | optional |
@@ -216,7 +216,7 @@ guards in code.
 
 ## Next specs, in order
 
-1. **F1 run provenance**: every later item writes a manifest.
+1. **F1 run provenance**: done ([spec 002](../specs/002-run-provenance/spec.md)); every later item writes a manifest with `rai.manifest`.
 2. **M1 training scaffold** and **E1 eval provenance**, in parallel.
 3. **M2 tokenized shards**, **M4 checkpoint conversion** and **E2 `ro_bpb`**, in parallel.
 4. **M3 launch and run manifest**: milestone A, the first 150M run.

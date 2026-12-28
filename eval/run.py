@@ -4,7 +4,8 @@
     uv run --extra eval python eval/run.py --model HuggingFaceTB/SmolLM3-3B --kind instruct --suite english_base english_instruct
 
 --model is a local Hugging Face-format checkpoint or a Hub id. Results go to
-outputs/eval/<model>/<task>/. Tasks marked `todo` in suites.yaml are skipped.
+outputs/eval/<model>/<task>/, with outputs/eval/<model>/manifest.json (spec 002) written before any
+task runs. Tasks marked `todo` in suites.yaml are skipped. A run with --limit is not for report (ADR 0003).
 """
 
 from __future__ import annotations
@@ -18,7 +19,10 @@ from pathlib import Path
 
 import yaml
 
+from rai.manifest import file_sha256, rel_path, run_record, write_manifest
+
 SUITES = Path(__file__).with_name("suites.yaml")
+SEED = 1234
 TASKS_DIR = Path(__file__).with_name("tasks")
 
 
@@ -45,7 +49,7 @@ def command(task: dict, model: str, out: Path, batch_size: str, kind: str, limit
         "--num_fewshot", str(task.get("num_fewshot", 0)),
         "--batch_size", batch_size,
         "--output_path", str(out / task["name"]),
-        "--seed", "1234",
+        "--seed", str(SEED),
     ]
     if TASKS_DIR.is_dir() and any(TASKS_DIR.rglob("*.yaml")):
         cmd += ["--include_path", str(TASKS_DIR)]
@@ -58,7 +62,23 @@ def command(task: dict, model: str, out: Path, batch_size: str, kind: str, limit
     return cmd
 
 
-def main() -> None:
+def eval_manifest(args, tasks: list[dict], skipped: list[str], argv: list[str] | None = None) -> dict:
+    return {
+        "model": args.model,
+        "kind": args.kind,
+        "suites": args.suite,
+        "suites_file": {"path": rel_path(SUITES), "sha256": file_sha256(SUITES)},
+        "tasks": [t["name"] for t in tasks],
+        "skipped": skipped,
+        "batch_size": args.batch_size,
+        "limit": args.limit,
+        "for_report": args.limit is None,
+        "dry_run": args.dry_run,
+        "run": run_record(seed=SEED, argv=argv),
+    }
+
+
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--model", required=True)
     ap.add_argument("--suite", nargs="+", default=["romanian", "english_base"])
@@ -67,12 +87,14 @@ def main() -> None:
     ap.add_argument("--out", type=Path, default=Path("outputs/eval"))
     ap.add_argument("--limit", type=float, help="examples per task (or a fraction below 1), for quick checks only")
     ap.add_argument("--dry-run", action="store_true", help="print the commands only")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
 
     tasks, skipped = plan(args.suite, args.kind)
     out = args.out / args.model.strip("/").replace("/", "__")
     if skipped:
         print("skipping: " + ", ".join(skipped))
+    write_manifest(out / "manifest.json",
+                   eval_manifest(args, tasks, skipped, None if argv is None else [sys.argv[0], *argv]))
     for t in tasks:
         cmd = command(t, args.model, out, args.batch_size, args.kind, args.limit)
         print("$ " + shlex.join(cmd))

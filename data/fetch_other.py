@@ -19,6 +19,7 @@ from pathlib import Path
 import pyarrow as pa
 import pyarrow.parquet as pq
 
+from rai.manifest import hub_dataset_revision, run_record
 from rai.mix import load_mix
 
 PERMISSIVE = {"mit", "apache-2.0", "bsd-3-clause", "bsd-2-clause", "isc", "unlicense", "cc0-1.0"}
@@ -70,7 +71,9 @@ def fetch(name: str, chars: int, heldout_chars: int, out: Path, seed: int) -> di
     manifest = {"source": name, "dataset": spec["dataset"], "options": spec["options"],
                 "licence": spec["licence"], "seed": seed,
                 "train_docs": len(train), "train_chars": n_train,
-                "heldout_docs": len(held), "heldout_chars": n_held}
+                "heldout_docs": len(held), "heldout_chars": n_held,
+                "dataset_revision": hub_dataset_revision(spec["dataset"]),
+                "run": run_record(seed=seed)}  # spec 002
     (d / "manifest.json").write_text(json.dumps(manifest, indent=2))
     return manifest
 

@@ -44,6 +44,7 @@ import sys
 from pathlib import Path
 
 from rai.io import iter_texts
+from rai.manifest import run_record
 from rai.text import normalize
 from rai.tokenizer_gate import GATE, gate_report, render_markdown
 from rai.tokenizer_sample import expand_each, file_sha256, git_commit
@@ -228,6 +229,7 @@ def main(argv: list[str] | None = None) -> None:
     report["baseline_sources"] = base_rec
     report["reference_sources"] = ref_rec
     report["commit"] = git_commit()
+    report["run"] = run_record(argv=sys.argv if argv is None else [sys.argv[0], *argv])  # spec 002
     report["inputs"] = {"domains": args.domain, "texts": args.texts, "files": files, "max_docs": args.max_docs,
                         "resamples": args.resamples}
     report["manifests"] = manifests_for(files, cand_dirs)

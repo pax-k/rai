@@ -11,11 +11,9 @@ from __future__ import annotations
 
 import datetime as _dt
 import gzip
-import hashlib
 import json
 import re
 import shutil
-import subprocess
 import tempfile
 import unicodedata
 from collections import Counter
@@ -24,6 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from rai.io import expand
+from rai.manifest import file_sha256, git_commit
 from rai.steps import Decontaminator, stable_fraction
 from rai.text import mask_cnp, ngram_words, normalize
 
@@ -106,24 +105,6 @@ def iter_docs(patterns: list[str], text_key: str = "text") -> Iterator[Doc]:
             with open(path, encoding="utf-8") as f:
                 for i, block in enumerate(b for b in f.read().split("\n\n") if b.strip()):
                     yield Doc(f"{rel}:{i}", block, {}, rel)
-
-
-def file_sha256(path: str | Path) -> str:
-    h = hashlib.sha256()
-    with open(path, "rb") as f:
-        for chunk in iter(lambda: f.read(1 << 20), b""):
-            h.update(chunk)
-    return h.hexdigest()
-
-
-def git_commit() -> str:
-    """HEAD, with "-dirty" when the working tree has changes; "unknown" outside git."""
-    try:
-        head = subprocess.run(["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
-        dirty = subprocess.run(["git", "status", "--porcelain"], capture_output=True, text=True, check=True).stdout
-        return head + ("-dirty" if dirty.strip() else "")
-    except (OSError, subprocess.CalledProcessError):
-        return "unknown"
 
 
 def sibling_manifest(path: str) -> dict | None:
@@ -292,7 +273,8 @@ def select_heldout(docs: Iterable[Doc], domain: str, fraction: float, max_chars:
     return out, masked
 
 
-def build_heldout(cfg: dict, out_public: Path, out_private: Path, created: str | None = None) -> dict[str, dict]:
+def build_heldout(cfg: dict, out_public: Path, out_private: Path, created: str | None = None,
+                  run: dict | None = None) -> dict[str, dict]:
     """Write <domain>.jsonl to out_public (domains with commit: true) or out_private, and manifest.json.
 
     All domains are selected and checked first; nothing is written if any fails (no licence, a duplicate
@@ -351,6 +333,8 @@ def build_heldout(cfg: dict, out_public: Path, out_private: Path, created: str |
         "commit": git_commit(), "fraction": fraction, "min_chars": min_chars, "max_chars": max_chars,
         "domains": {k: v[2] for k, v in selected.items()}, "skipped": skipped,
     }
+    if run is not None:
+        manifest["run"] = run  # spec 002
     # Write both directories to temporary ones first, then swap them in; on any failure the previous
     # held-out set is restored, so the two directories never hold manifests from different builds.
     staged: list[tuple[Path, Path]] = []

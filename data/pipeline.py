@@ -12,7 +12,9 @@ Stages, in order:
     uv run python data/pipeline.py configs/sample.yaml
     uv run python data/pipeline.py configs/sample.yaml --stages dedup filter cap overlap
 
-Every stage writes Parquet under output_dir; rerunning skips completed tasks.
+Every stage writes Parquet under output_dir; rerunning skips completed tasks. After each stage succeeds,
+output_dir/manifests/<stage>.json records the commit, config, inputs and environment, and names the
+previous stage's manifest (spec 002).
 Swap LocalPipelineExecutor for SlurmPipelineExecutor to run at full scale.
 """
 
@@ -53,6 +55,15 @@ from datatrove.utils.hashing import HashConfig
 from datatrove.utils.typeshelper import Languages
 
 from rai.io import iter_items
+from rai.manifest import (
+    config_record,
+    files_record,
+    hub_dataset_revision,
+    rel_path,
+    run_record,
+    upstream_record,
+    write_manifest,
+)
 from rai.steps import (
     RO_STOP_WORDS,
     CNPMasker,
@@ -249,6 +260,48 @@ STAGES = {
 }
 
 
+# What each stage reads: the previous stage's output, or the sources for prepare.
+STAGE_INPUT = {"dedup": ("prepare", "prepared"), "filter": ("dedup", "deduped"), "cap": ("filter", "filtered"),
+               "overlap": ("cap", "capped")}
+STAGE_OUTPUT = {"prepare": "prepared", "dedup": "deduped", "filter": "filtered", "cap": "capped",
+                "overlap": "overlap.md"}
+
+
+def local_files(src: dict) -> list[str]:
+    root = Path(src["path"])
+    if root.is_file():
+        return [str(root)]
+    return sorted(str(p) for p in root.rglob(src.get("glob") or "*") if p.is_file())
+
+
+def source_inputs(cfg: dict) -> dict:
+    """Per source: file hashes for local sources; dataset id, options and resolved revision for Hub ones."""
+    out = {}
+    for src in cfg["sources"]:
+        if src.get("enabled", True) is False:
+            continue
+        if src["kind"] == "hf":
+            out[src["name"]] = {"kind": "hf", "dataset": src["dataset"], "options": src.get("options", {}),
+                                "limit": src.get("limit", -1), **hub_dataset_revision(src["dataset"])}
+        else:
+            out[src["name"]] = {"kind": src["kind"], "path": rel_path(src["path"]), "files": files_record(local_files(src))}
+    return out
+
+
+def stage_manifest(name: str, cfg: dict, config: dict, out: Path) -> dict:
+    m = {"stage": name, "run": run_record(config=config, seed=cfg.get("seed")),
+         "outputs": rel_path(out / STAGE_OUTPUT[name])}
+    if name == "prepare":
+        m["inputs"] = source_inputs(cfg)
+    else:
+        prev, folder = STAGE_INPUT[name]
+        m["inputs"] = {"folder": rel_path(out / folder)}
+        m["upstream"] = upstream_record(out / "manifests" / f"{prev}.json")
+    if name == "filter" and (paths := cfg.get("decontamination", {}).get("paths")):
+        m["decontamination_files"] = files_record(p for pat in paths for p in sorted(glob.glob(pat, recursive=True)))
+    return m
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("config", type=Path)
@@ -258,9 +311,11 @@ def main() -> None:
     cfg = yaml.safe_load(args.config.read_text())
     out = Path(cfg["output_dir"])
     out.mkdir(parents=True, exist_ok=True)
+    config = config_record(args.config)
     for name in args.stages:
         print(f"=== stage: {name}")
         STAGES[name](cfg, out)
+        write_manifest(out / "manifests" / f"{name}.json", stage_manifest(name, cfg, config, out))
 
 
 if __name__ == "__main__":

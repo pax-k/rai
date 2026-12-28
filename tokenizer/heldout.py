@@ -16,6 +16,7 @@ from pathlib import Path
 
 import yaml
 
+from rai.manifest import config_record, run_record
 from rai.tokenizer_sample import HeldoutError, build_heldout
 
 
@@ -27,7 +28,8 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     try:
         cfg = yaml.safe_load(args.config.read_text())
-        summary = build_heldout(cfg, args.out_public, args.out_private)
+        run = run_record(config=config_record(args.config))
+        summary = build_heldout(cfg, args.out_public, args.out_private, run=run)
     except (OSError, yaml.YAMLError, HeldoutError) as e:
         sys.exit(f"error: {e}")
     for domain, e in summary.items():
