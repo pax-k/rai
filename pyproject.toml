@@ -3,6 +3,8 @@ name = "rai"
 version = "0.1.0"
 description = "Romanian LLM: data pipeline, tokenizer, training and evaluation"
 readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
 authors = [
     { name = "pax-k", email = "23238077+pax-k@users.noreply.github.com" }
 ]
@@ -10,6 +12,7 @@ requires-python = ">=3.12"
 dependencies = [
     "datatrove[io,processing]>=0.11.0",
     "huggingface-hub>=2.8.0",
+    "pyarrow>=27.0.0",
     "pyyaml>=6.0.5",
     "spacy>=3.8.21",
     "tokenizers>=0.23.3",

@@ -39,6 +39,7 @@ from tokenizers import Tokenizer, pre_tokenizers, trainers
 
 from rai.manifest import run_record
 from rai.tokenization import N_SPECIAL, build_tokenizer, save_hf, special_tokens
+from rai.tokenization import check_special_ids as _check_special_ids
 from rai.tokenizer_sample import (
     FilterSettings,
     HeldoutError,
@@ -63,9 +64,10 @@ def candidate_name(vocab_size: int, ro_share: float) -> str:
 
 def check_special_ids(tok: Tokenizer) -> None:
     """Exit if any of the 128 special tokens does not hold its pinned ID (INV-001)."""
-    for i, t in enumerate(special_tokens()):
-        if tok.token_to_id(t) != i:
-            raise SystemExit(f"error: special token {t} has ID {tok.token_to_id(t)}, expected {i}")
+    try:
+        _check_special_ids(tok)
+    except ValueError as e:
+        raise SystemExit(f"error: {e}") from e
 
 
 def source_record(paths: list[str]) -> dict:

@@ -1,0 +1,39 @@
+rai
+Copyright 2026-2027 rai contributors
+
+This repository's source code, configuration files, documentation, and trained
+tokenizer artifacts are licensed under the Apache License, Version 2.0
+(see `LICENSE`), EXCEPT as explicitly excluded below.
+
+================================================================================
+Third-Party Data Exclusion: eval/tokenizer/{wiki,legal,books}.jsonl (CC BY-SA 4.0)
+================================================================================
+
+The committed held-out text files `eval/tokenizer/wiki.jsonl`,
+`eval/tokenizer/legal.jsonl`, and `eval/tokenizer/books.jsonl` are EXCLUDED from
+the Apache License 2.0 and are instead licensed under the Creative Commons
+Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0):
+
+  License URI: https://creativecommons.org/licenses/by-sa/4.0/
+  Directory license file: eval/tokenizer/LICENSE
+  Provenance manifest: eval/tokenizer/manifest.json
+
+Attribution:
+- `eval/tokenizer/wiki.jsonl`: Romanian Wikipedia contributors
+  (source: `wikimedia/wikipedia`, snapshot `20231101.ro`).
+- `eval/tokenizer/legal.jsonl`: Romanian Wikisource contributors
+  (source: `wikimedia/wikisource`, snapshot `20231201.ro`, legislation pages;
+  Wikisource transcriptions under CC BY-SA 4.0; official Romanian legislation
+  is excluded from copyright under Law No. 8/1996, Art. 9).
+- `eval/tokenizer/books.jsonl`: Romanian Wikisource contributors
+  (source: `wikimedia/wikisource`, snapshot `20231201.ro`, non-legislation
+  public-domain works).
+
+Modifications made to the upstream Wikimedia sources:
+- Unicode NFC normalization and Romanian cedilla-to-comma-below mapping
+  (`ş/ţ/Ş/Ţ` -> `ș/ț/Ș/Ț`);
+- Romanian personal numeric code (CNP) checking and masking;
+- Title-based partitioning separating legislation (`legal.jsonl`) from other
+  Wikisource works (`books.jsonl`);
+- Deterministic sampling and character-cap subsetting as recorded in
+  `eval/tokenizer/manifest.json`.

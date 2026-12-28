@@ -1,0 +1,331 @@
+diff --git a/src/nanotron/config/models_config.py b/src/nanotron/config/models_config.py
+index a74630d9..24a36a7d 100644
+--- a/src/nanotron/config/models_config.py
++++ b/src/nanotron/config/models_config.py
+@@ -144,6 +144,7 @@ class Qwen2Config:
+     _attn_implementation: Optional[AttentionImplementation] = DEFAULT_ATTENTION_IMPLEMENTATION
+     flex_attention_mask: Optional[str] = None
+     attention_bias: bool = False
++    qk_norm: bool = False
+     sliding_window_size: Optional[int] = None
+     z_loss_enabled: bool = False  # Z-loss regularization https://www.jmlr.org/papers/volume24/22-1144/22-1144.pdf
+     z_loss_coefficient: float = 0.0001  # Default from the paper (10^-4)
+diff --git a/src/nanotron/data/nanoset.py b/src/nanotron/data/nanoset.py
+index 026970cc..804768e9 100644
+--- a/src/nanotron/data/nanoset.py
++++ b/src/nanotron/data/nanoset.py
+@@ -65,14 +65,14 @@ class Nanoset(torch.utils.data.Dataset):
+         for dataset_folder in self.dataset_folders:
+             self.datatrove_datasets.append(
+                 DatatroveFolderDataset(
+-                    folder_path=dataset_folder,
+-                    filename_pattern=os.path.join(dataset_folder, "*.ds"),
++                    data_folder=dataset_folder,
++                    filename_pattern="*.ds",
+                     seq_len=sequence_length,
+                     recursive=False,
+                     token_size=self.token_size,
+                     shuffle=True,
+                     return_positions=self.return_positions,  # if set to True, the position ids are directly build datatrove
+-                    eos_token_id=self.eos_token_id,
++                    positions_from_eos_token_id=self.eos_token_id,
+                 )
+             )
+ 
+diff --git a/src/nanotron/data/nemo_dataset/Makefile b/src/nanotron/data/nemo_dataset/Makefile
+index 15093902..c233752d 100644
+--- a/src/nanotron/data/nemo_dataset/Makefile
++++ b/src/nanotron/data/nemo_dataset/Makefile
+@@ -12,10 +12,11 @@
+ # See the License for the specific language governing permissions and
+ # limitations under the License.
+ 
++PYTHON ?= python3
+ CXXFLAGS += -O3 -Wall -shared -std=c++11 -fPIC -fdiagnostics-color
+-CPPFLAGS += $(shell python3 -m pybind11 --includes)
++CPPFLAGS += $(shell $(PYTHON) -m pybind11 --includes)
+ LIBNAME = helpers
+-LIBEXT = $(shell python3-config --extension-suffix)
++LIBEXT = $(shell $(PYTHON) -c "import sysconfig; print(sysconfig.get_config_var('EXT_SUFFIX'))")
+ 
+ default: $(LIBNAME)$(LIBEXT)
+ 
+diff --git a/src/nanotron/data/nemo_dataset/blendable_dataset.py b/src/nanotron/data/nemo_dataset/blendable_dataset.py
+index 96c49fe0..5888366f 100644
+--- a/src/nanotron/data/nemo_dataset/blendable_dataset.py
++++ b/src/nanotron/data/nemo_dataset/blendable_dataset.py
+@@ -184,9 +184,6 @@ class BlendableDataset(torch.utils.data.Dataset):
+         """
+         stats = {}
+         for dataset_idx, dataset in enumerate(self.datasets):
+-            assert (
+-                "s3" in dataset.folder_path
+-            ), "Only S3 paths are supported for consumption stats"  # TODO: remove this
+             stats[dataset.folder_path] = {"tokens": self.consumed_tokens[dataset_idx]}
+         return stats
+ 
+diff --git a/src/nanotron/data/nemo_dataset/dataset_utils.py b/src/nanotron/data/nemo_dataset/dataset_utils.py
+index f99e63d4..94e27d1b 100644
+--- a/src/nanotron/data/nemo_dataset/dataset_utils.py
++++ b/src/nanotron/data/nemo_dataset/dataset_utils.py
+@@ -25,12 +25,12 @@ logger = logging.get_logger(__name__)
+ def compile_helper():
+     """Compile helper function ar runtime. Make sure this
+     is invoked on a single process."""
++    import sys
+ 
+     path = os.path.abspath(os.path.dirname(__file__))
+-    ret = subprocess.run(["make", "-C", path])
++    ret = subprocess.run(["make", "-C", path, f"PYTHON={sys.executable}"])
+     if ret.returncode != 0:
+         log_rank("Making C++ dataset helpers module failed, exiting.", logger=logger, level=logging.ERROR, rank=0)
+-        import sys
+ 
+         sys.exit(1)
+ 
+diff --git a/src/nanotron/data/tokenized_bytes.py b/src/nanotron/data/tokenized_bytes.py
+index 3b8a5437..8d2a6e6e 100644
+--- a/src/nanotron/data/tokenized_bytes.py
++++ b/src/nanotron/data/tokenized_bytes.py
+@@ -418,19 +418,15 @@ class TokenizedBytesFolderDataset(DatatroveFolderDataset):
+                     raise RuntimeError(f"Failed to read cache file on rank {dist.get_rank()}: {e}")
+ 
+         super().__init__(
+-            folder_path=folder_path,
++            data_folder=folder_path,
+             seq_len=seq_len,
+-            filename_pattern=filename_pattern,
++            filename_pattern=filename_pattern or "*.ds",
+             recursive=recursive,
+             token_size=token_size,
+-            max_tokens=max_tokens,
+             shuffle=shuffle,
+             seed=seed,
+             return_positions=return_positions,
+-            eos_token_id=eos_token_id,
+-            read_path=folder_read_path,
+-            matched_files=matched_files,
+-            file_sizes=file_sizes,
++            positions_from_eos_token_id=eos_token_id,
+         )
+ 
+         self.subset_log = TBFolderDatasetLog(
+@@ -450,6 +446,9 @@ class TokenizedBytesFolderDataset(DatatroveFolderDataset):
+             files_order=[str(f.file_path) for f in self.files],
+         )
+ 
++    def __getitem__(self, item):
++        return super().__getitem__(item % len(self))
++
+ 
+ def build_dataset(
+     dataset_folder: str,
+diff --git a/src/nanotron/helpers.py b/src/nanotron/helpers.py
+index c8df3d21..111aaf2d 100644
+--- a/src/nanotron/helpers.py
++++ b/src/nanotron/helpers.py
+@@ -207,16 +207,18 @@ def get_custom_weight_decay_for_named_parameters(
+     counter_excluded_params = 0
+     for name, param in named_parameters:
+         # Handle tied parameters: we exclude all tied parameters if one of them is in the exclude list
+-        if param.is_tied:
+-            tied_name = param.get_tied_info().get_full_name_from_module_id_to_prefix(
+-                module_id_to_prefix=module_id_to_prefix
+-            )
++        tied_name = (
++            param.get_tied_info().get_full_name_from_module_id_to_prefix(module_id_to_prefix=module_id_to_prefix)
++            if param.is_tied
++            else None
++        )
+ 
+         # Determine weight decay value
+         should_exclude = False
+         if exclude_named_params is not None:
+             should_exclude = any(
+-                re.match(pattern, name) or re.match(pattern, tied_name) for pattern in exclude_named_params
++                re.match(pattern, name) or (tied_name is not None and re.match(pattern, tied_name))
++                for pattern in exclude_named_params
+             )
+             if should_exclude:
+                 counter_excluded_params += 1
+diff --git a/src/nanotron/models/qwen.py b/src/nanotron/models/qwen.py
+index a18ff704..871c27a1 100644
+--- a/src/nanotron/models/qwen.py
++++ b/src/nanotron/models/qwen.py
+@@ -193,6 +193,10 @@ class Qwen2Attention(LogMixin, nn.Module):
+             bias=False,
+             async_communication=tp_linear_async_communication,
+         )
++        if config.qk_norm:
++            assert tp_pg.size() == 1, "qk_norm supports tp=1 only"
++            self.q_norm = RMSNorm(self.head_dim, eps=config.rms_norm_eps)
++            self.k_norm = RMSNorm(self.head_dim, eps=config.rms_norm_eps)
+         if config._use_qkv_packed:
+             from nanotron.nn.rotary import FlashRotaryEmbedding
+             self.rotary_emb = FlashRotaryEmbedding(
+@@ -207,7 +211,7 @@ class Qwen2Attention(LogMixin, nn.Module):
+                 max_seq_len=config.max_position_embeddings,
+                 base=config.rope_theta,
+                 interleaved=config.rope_interleaved,
+-                seq_len_scaling_factor=config.rope_seq_len_scaling_factor,
++                seq_len_scaling_factor=config.rope_seq_len_interpolation_factor,
+                 fused=config._fused_rotary_emb,
+             )
+         self.attention = CoreAttention(config, tp_pg, cp_pg, layer_idx)
+@@ -237,28 +241,39 @@ class Qwen2Attention(LogMixin, nn.Module):
+ 
+         if self._use_qkv_packed:
+             attn_output = self._forward_packed(qkv, seq_length, position_ids, cu_seqlens)
+-        # else:
+-        #     q, k, v = qkv.split(
+-        #         [self.local_q_size, self.local_kv_size, self.local_kv_size], dim=-1
+-        #     )  # [batch_size*seq_length, q_size], [batch_size*seq_length, kv_size]
+-        #     q = q.view(-1, self.local_num_heads, self.head_dim)  # [b*s, num_heads, head_dim]
+-        #     k = k.view(-1, self.local_num_kv_heads, self.head_dim)  # [b*s, num_kv_heads, head_dim]
+-        #     v = v.view(-1, self.local_num_kv_heads, self.head_dim)  # [b*s, num_kv_heads, head_dim]
+-        #     if self.config.no_rope_layer is None or (self.layer_idx + 1) % self.config.no_rope_layer != 0:
+-        #         rotary_pos_emb = self.rotary_emb(
+-        #             position_ids=position_ids if not self.simple_causal_mask else None, seq_length=seq_length
+-        #         )  # [b*s, dim] or [seq_length, dim]
+-        #         q = self.rotary_emb.apply_rotary_pos_emb(
+-        #             q, rotary_pos_emb, seq_length=seq_length
+-        #         )  # [b*s, num_heads, head_dim]
+-        #         k = self.rotary_emb.apply_rotary_pos_emb(
+-        #             k, rotary_pos_emb, seq_length=seq_length
+-        #         )  # [b*s, num_kv_heads, head_dim]
+-        #     else:
+-        #         log_rank(f"skipping rotary for layer {self.layer_idx + 1}", logger=logger, level=logging.DEBUG, rank=0)
+-        #     attn_output = self.attention(
+-        #         q, k, v, position_ids=position_ids, seq_length=seq_length, cu_seqlens=cu_seqlens
+-        #     )
++        else:
++            q, k, v = qkv.split(
++                [self.local_q_size, self.local_kv_size, self.local_kv_size], dim=-1
++            )  # [batch_size*seq_length, q_size], [batch_size*seq_length, kv_size]
++            q = q.view(-1, self.local_num_heads, self.head_dim)  # [b*s, num_heads, head_dim]
++            k = k.view(-1, self.local_num_kv_heads, self.head_dim)  # [b*s, num_kv_heads, head_dim]
++            v = v.view(-1, self.local_num_kv_heads, self.head_dim)  # [b*s, num_kv_heads, head_dim]
++            if self.config.qk_norm:
++                assert q.ndim == 3 and q.shape[-2:] == (
++                    self.local_num_heads,
++                    self.head_dim,
++                ), f"Unexpected q shape for qk_norm: {tuple(q.shape)}"
++                assert k.ndim == 3 and k.shape[-2:] == (
++                    self.local_num_kv_heads,
++                    self.head_dim,
++                ), f"Unexpected k shape for qk_norm: {tuple(k.shape)}"
++                q = self.q_norm(q)
++                k = self.k_norm(k)
++            if self.config.no_rope_layer is None or (self.layer_idx + 1) % self.config.no_rope_layer != 0:
++                rotary_pos_emb = self.rotary_emb(
++                    position_ids=position_ids if not self.simple_causal_mask else None, seq_length=seq_length
++                )  # [b*s, dim] or [seq_length, dim]
++                q = self.rotary_emb.apply_rotary_pos_emb(
++                    q, rotary_pos_emb, seq_length=seq_length
++                )  # [b*s, num_heads, head_dim]
++                k = self.rotary_emb.apply_rotary_pos_emb(
++                    k, rotary_pos_emb, seq_length=seq_length
++                )  # [b*s, num_kv_heads, head_dim]
++            else:
++                log_rank(f"skipping rotary for layer {self.layer_idx + 1}", logger=logger, level=logging.DEBUG, rank=0)
++            attn_output = self.attention(
++                q, k, v, position_ids=position_ids, seq_length=seq_length, cu_seqlens=cu_seqlens
++            )
+         output = self.o_proj(attn_output)
+         # Return original position_ids shape
+         return {"hidden_states": output, "position_ids": position_ids.view(-1, seq_length)}
+@@ -269,6 +284,18 @@ class Qwen2Attention(LogMixin, nn.Module):
+         kv = qkv[..., self.local_num_heads * self.head_dim :]  # Not contiguous, similar to flash_attn
+         q = q.view(-1, seq_length, self.local_num_heads, self.head_dim)
+         kv = kv.view(-1, seq_length, 2, self.local_num_kv_heads, self.head_dim)
++        if self.config.qk_norm:
++            assert q.ndim == 4 and q.shape[-2:] == (
++                self.local_num_heads,
++                self.head_dim,
++            ), f"Unexpected q shape for qk_norm: {tuple(q.shape)}"
++            assert kv.ndim == 5 and kv.shape[2:] == (
++                2,
++                self.local_num_kv_heads,
++                self.head_dim,
++            ), f"Unexpected kv shape for qk_norm: {tuple(kv.shape)}"
++            q = self.q_norm(q)
++            kv = torch.stack([self.k_norm(kv[:, :, 0]), kv[:, :, 1]], dim=2)
+         if self.config.no_rope_layer is None or (self.layer_idx + 1) % self.config.no_rope_layer != 0:
+             seqlen_offset = dist.get_rank(self.cp_pg) * seq_length
+             q, kv = self.rotary_emb(
+diff --git a/src/nanotron/optim/zero.py b/src/nanotron/optim/zero.py
+index b7beccdf..44c1ae52 100644
+--- a/src/nanotron/optim/zero.py
++++ b/src/nanotron/optim/zero.py
+@@ -409,7 +409,9 @@ def merge_dp_shard_in_zero1_optimizer(
+     ckp_sharded_optim_states = {}
+     for shard_path in shard_paths:
+         pp_rank, dp_rank, tp_rank = extract_parallel_ranks_from_shard_path(shard_path, is_zero1=True)
+-        ckp_sharded_optim_states[(pp_rank, dp_rank, tp_rank)] = torch.load(shard_path, map_location=map_location)
++        ckp_sharded_optim_states[(pp_rank, dp_rank, tp_rank)] = torch.load(
++            shard_path, map_location=map_location, weights_only=False
++        )
+ 
+     param_name_to_dp_rank_offsets = optimizer_config["configs"]["param_name_to_dp_rank_offsets"]
+     optimizer_state_names = ckp_sharded_optim_states[(0, 0, 0)]["state"][0].keys()
+diff --git a/src/nanotron/scaling/parametrization.py b/src/nanotron/scaling/parametrization.py
+index 8324eccf..11af0f3a 100644
+--- a/src/nanotron/scaling/parametrization.py
++++ b/src/nanotron/scaling/parametrization.py
+@@ -134,6 +134,7 @@ class SpectralMupParametrizator(Parametrizator):
+             TensorParallelColumnLinear: self._parametrize_mup_weight,
+             TensorParallelRowLinear: self._parametrize_mup_weight,
+             TritonRMSNorm: self._parametrize_layer_norm,
++            LlamaRMSNorm: self._parametrize_layer_norm,
+             TensorParallelEmbedding: self._parametrize_embedding,
+         }
+         self.std = 1.0
+@@ -213,6 +214,7 @@ class LearningRateForSpectralMup(LearningRateForParametrizator):
+             TensorParallelColumnLinear: self._get_mup_lr,
+             TensorParallelRowLinear: self._get_mup_lr,
+             TritonRMSNorm: self._get_global_lr,
++            LlamaRMSNorm: self._get_global_lr,
+             TensorParallelEmbedding: self._get_global_lr,
+         }
+ 
+diff --git a/src/nanotron/serialize/optimizer.py b/src/nanotron/serialize/optimizer.py
+index 7f49941d..24fdf6d5 100644
+--- a/src/nanotron/serialize/optimizer.py
++++ b/src/nanotron/serialize/optimizer.py
+@@ -207,7 +207,7 @@ def load_optimizer(
+             for shard_path in shard_paths:
+                 pp_rank, tp_rank = extract_parallel_ranks_from_shard_path(shard_path, is_zero1=False)
+                 ckp_sharded_optim_states[(pp_rank, tp_rank)] = torch.load(
+-                    shard_path, map_location=map_location
++                    shard_path, map_location=map_location, weights_only=False
+                 )  # load all optim states in mem
+ 
+         model_state_dict = model.state_dict()
+@@ -335,6 +335,7 @@ def load_optimizer(
+             root_folder
+             / optimizer_filename(parallel_context, is_zero=optimizer.inherit_from(optim.ZeroDistributedOptimizer)),
+             map_location=map_location,
++            weights_only=False,
+         )
+ 
+     if isinstance(optimizer, ZeroDistributedOptimizer):
+@@ -365,6 +366,6 @@ def load_lr_scheduler(
+ ):
+     root_folder = root_folder / "lr_scheduler"
+ 
+-    state_dict = torch.load(root_folder / lr_scheduler_filename(parallel_context, is_zero))
++    state_dict = torch.load(root_folder / lr_scheduler_filename(parallel_context, is_zero), weights_only=False)
+     lr_scheduler.load_state_dict(state_dict)
+     lr_scheduler._initial_step()  # NOTE: this is required to set the initial learning rate
+diff --git a/src/nanotron/serialize/random.py b/src/nanotron/serialize/random.py
+index 79046248..5ecd4b7d 100644
+--- a/src/nanotron/serialize/random.py
++++ b/src/nanotron/serialize/random.py
+@@ -33,6 +33,6 @@ def load_random_states(parallel_context: ParallelContext, root_folder: Path):
+     )
+ 
+     # TODO @thomasw21: That's annothing but this actually uses pickle, we might need to change that for something else
+-    state = torch.load(filename)
++    state = torch.load(filename, weights_only=False)
+ 
+     return state

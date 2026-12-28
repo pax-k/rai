@@ -7,3 +7,7 @@ corpora/*
 !corpora/README.md
 .ruff_cache/
 .pytest_cache/
+wandb/
+train/.nanotron/
+train/.venv/
+spaces/tokenizer-demo/tokenizers/

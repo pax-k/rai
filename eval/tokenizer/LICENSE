@@ -1,0 +1,38 @@
+License for eval/tokenizer/{wiki,legal,books}.jsonl
+
+The held-out text evaluation files `wiki.jsonl`, `legal.jsonl`, and `books.jsonl`
+in this directory (`eval/tokenizer/`) are EXCLUDED from the repository's root
+Apache License 2.0 (`LICENSE`). They are distributed separately under the
+Creative Commons Attribution-ShareAlike 4.0 International License (CC BY-SA 4.0):
+
+    https://creativecommons.org/licenses/by-sa/4.0/
+
+Attribution and Sources
+-----------------------
+- `eval/tokenizer/wiki.jsonl`:
+  Derived from Romanian Wikipedia (`wikimedia/wikipedia`, dump `20231101.ro`),
+  authored by Romanian Wikipedia contributors.
+  Licensed under CC BY-SA 4.0.
+
+- `eval/tokenizer/legal.jsonl`:
+  Derived from Romanian Wikisource (`wikimedia/wikisource`, dump `20231201.ro`,
+  legislation pages), transcribed by Romanian Wikisource contributors.
+  Wikisource transcriptions are licensed under CC BY-SA 4.0; underlying official
+  Romanian legislation is excluded from copyright under Romanian Law No. 8/1996,
+  Article 9.
+
+- `eval/tokenizer/books.jsonl`:
+  Derived from Romanian Wikisource (`wikimedia/wikisource`, dump `20231201.ro`,
+  public-domain works excluding legislation pages), transcribed by Romanian
+  Wikisource contributors.
+  Wikisource transcriptions are licensed under CC BY-SA 4.0.
+
+Statement of Modifications
+--------------------------
+All three `.jsonl` files were modified from the upstream Wikimedia dumps by:
+1. Text normalization to Unicode NFC with Romanian cedilla-to-comma-below
+   conversion (`ş/ţ/Ş/Ţ` -> `ș/ț/Ș/Ț`);
+2. Automated checking and masking of Romanian personal numeric codes (CNP);
+3. Title-pattern partitioning between `legal.jsonl` and `books.jsonl`; and
+4. Deterministic subsetting and character capping as recorded in
+   `eval/tokenizer/manifest.json`.

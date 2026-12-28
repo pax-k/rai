@@ -23,7 +23,7 @@ from pathlib import Path
 
 from rai.io import expand
 from rai.manifest import file_sha256, git_commit
-from rai.steps import Decontaminator, stable_fraction
+from rai.steps import stable_fraction
 from rai.text import mask_cnp, ngram_words, normalize
 
 # --- Reading ----------------------------------------------------------------
@@ -389,14 +389,78 @@ class HeldoutExcluder:
     """
 
     def __init__(self, heldout_texts: Iterable[str], n: int = 13, min_words: int = 6):
-        texts = list(heldout_texts)
-        self._decon = Decontaminator(texts, n=n, min_words=min_words)
-        self._short = {" ".join(w) for t in texts if 0 < len(w := ngram_words(t)) < min_words}
+        self._n = n
+        self._min_words = min_words
+        self._n_grams: set[tuple[str, ...]] = set()
+        # Exact necessary-condition prefilter for length-n matching (pigeonhole principle): any length-n
+        # window [i, i+n) contains a length-4 sub-window starting at some multiple of stride = n - 3.
+        # Storing 64-bit hashes of held-out 4-grams keeps RAM small while exact tuple lookup in
+        # self._n_grams verifies every candidate.
+        self._sub_m = 4 if n >= 4 else 0
+        self._sub_stride = n - self._sub_m + 1 if self._sub_m else 1
+        self._sub_hashes: set[int] = set()
+        # Anchor-word prefilter for short held-out texts (min_words <= len < n): each short gram is
+        # indexed by its longest word so docs disjoint from the anchor set skip all short-length scans.
+        self._short_by_anchor: dict[str, list[tuple[int, int, tuple[str, ...]]]] = {}
+        self._short_exact: set[tuple[str, ...]] = set()
+        seen_short: set[tuple[str, ...]] = set()
+
+        for t in heldout_texts:
+            words = ngram_words(t)
+            nw = len(words)
+            if not nw:
+                continue
+            if nw >= n:
+                self._n_grams.update(tuple(words[i : i + n]) for i in range(nw - n + 1))
+                if self._sub_m:
+                    self._sub_hashes.update(
+                        hash((words[i], words[i + 1], words[i + 2], words[i + 3]))
+                        for i in range(nw - 3)
+                    )
+            elif nw >= min_words:
+                g = tuple(words)
+                if g not in seen_short:
+                    seen_short.add(g)
+                    off = max(range(nw), key=lambda idx: len(g[idx]))
+                    self._short_by_anchor.setdefault(g[off], []).append((off, nw, g))
+            else:
+                self._short_exact.add(tuple(words))
+        self._short_anchors = frozenset(self._short_by_anchor)
 
     def __call__(self, text: str) -> bool:
-        if self._decon.ngrams and self._decon.contaminated(text):
-            return True
-        return bool(self._short) and " ".join(ngram_words(text)) in self._short
+        words = ngram_words(text)
+        nw = len(words)
+        if not nw:
+            return False
+        n = self._n
+        if self._n_grams and nw >= n:
+            grams = self._n_grams
+            if self._sub_m:
+                sub_hashes = self._sub_hashes
+                stride = self._sub_stride
+                back = stride - 1
+                max_start = nw - n
+                for j in range(0, nw - 3, stride):
+                    if hash((words[j], words[j + 1], words[j + 2], words[j + 3])) in sub_hashes:
+                        lo = max(0, j - back)
+                        hi = min(j, max_start)
+                        for i in range(lo, hi + 1):
+                            if tuple(words[i : i + n]) in grams:
+                                return True
+            else:
+                for i in range(nw - n + 1):
+                    if tuple(words[i : i + n]) in grams:
+                        return True
+        if self._short_anchors and not self._short_anchors.isdisjoint(words):
+            by_anchor = self._short_by_anchor
+            for idx, w in enumerate(words):
+                entries = by_anchor.get(w)
+                if entries is not None:
+                    for off, k, g in entries:
+                        start = idx - off
+                        if start >= 0 and start + k <= nw and tuple(words[start : start + k]) == g:
+                            return True
+        return bool(self._short_exact and nw < self._min_words and tuple(words) in self._short_exact)
 
 
 def heldout_texts(dirs: list[str | Path]) -> tuple[list[str], dict]:

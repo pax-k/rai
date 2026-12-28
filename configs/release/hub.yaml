@@ -1,0 +1,125 @@
+# Hugging Face Hub layout for Rai (ADR 0007, roadmap item R1).
+# Single source of truth for tools/publish.py and tools/sync_hub.py.
+# Never put tokens, credentials, or personal data in this file.
+
+org: rai-llm
+github_repo: pax-k/rai
+default_licence: apache-2.0
+
+# Mutable S3-like storage for working artifacts (no git history). Always private.
+buckets:
+  runs:
+    id: rai-llm/rai-runs
+    private: true
+    description: Working shards, nanotron checkpoints, and experiment outputs
+
+# Versioned Hub repositories (models, datasets, Spaces).
+repos:
+  tokenizer:
+    id: rai-llm/rai-tokenizer
+    type: model
+    visibility: public
+    licence: apache-2.0
+    require_verified_sources: true
+
+  model_150m_base:
+    id: rai-llm/rai-150m-base
+    type: model
+    visibility: private
+    licence: apache-2.0
+    require_verified_sources: true
+
+  model_500m_base:
+    id: rai-llm/rai-500m-base
+    type: model
+    visibility: private
+    licence: apache-2.0
+    require_verified_sources: true
+
+  model_1b_base:
+    id: rai-llm/rai-1b-base
+    type: model
+    visibility: public
+    licence: apache-2.0
+    require_verified_sources: true
+
+  model_1b_instruct:
+    id: rai-llm/rai-1b-instruct
+    type: model
+    visibility: public
+    licence: apache-2.0
+    require_verified_sources: true
+
+  corpus_ro:
+    id: rai-llm/rai-corpus-ro
+    type: dataset
+    visibility: public
+    licence: other
+    require_verified_sources: true
+
+  eval_ro:
+    id: rai-llm/rai-eval-ro
+    type: dataset
+    visibility: public
+    licence: other
+    require_verified_sources: false
+
+  eval_results:
+    id: rai-llm/rai-eval-results
+    type: dataset
+    visibility: public
+    licence: apache-2.0
+    require_verified_sources: false
+
+  eval_fresh:
+    id: rai-llm/rai-eval-fresh
+    type: dataset
+    visibility: private
+    always_private: true
+    licence: other
+    require_verified_sources: false
+
+  tokenizer_demo:
+    id: rai-llm/rai-tokenizer-demo
+    type: space
+    sdk: static
+    visibility: private
+    licence: apache-2.0
+    local_dir: spaces/tokenizer-demo
+    require_verified_sources: false
+
+  ro_leaderboard:
+    id: rai-llm/ro-leaderboard
+    type: space
+    sdk: static
+    visibility: private
+    licence: apache-2.0
+    local_dir: spaces/ro-leaderboard
+    require_verified_sources: false
+
+  chat_demo:
+    id: rai-llm/rai-chat
+    type: space
+    sdk: gradio
+    hardware: zero-a10g
+    visibility: public
+    licence: apache-2.0
+    require_verified_sources: false
+
+# Path segments / glob patterns that are NEVER allowed in any public Hub upload (ADR 0007).
+private_path_patterns:
+  - "*heldout*"
+  - "*eval-fresh*"
+  - "*eval_fresh*"
+  - "*fresh_questions*"
+  - "*team*"
+  - "*contributors*"
+  - "*secret*"
+  - "*.env"
+  - ".env*"
+  - "*.token"
+  - "*hf_token*"
+  - "*access_token*"
+  - "*.pem"
+  - "*.key"
+  - "*removed*"

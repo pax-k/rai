@@ -1,0 +1,255 @@
+"""The document stream every arm of one experiment trains on (roadmap S7, provisional version).
+
+`build_stream` interleaves the configured sources so that every prefix of the stream keeps the configured
+shares, measured in tokens of one reference tokenizer, and writes the documents (text, not tokens) to
+parquet. Each vocabulary arm then tokenizes the same files (rai.shards), so arms differ in tokens, not
+text. Documents that contain a tokenizer held-out text are dropped. A source shorter than its target is
+repeated, each pass in a fresh shuffle-buffer order, up to `max_passes`; past that the build fails rather
+than reweighting silently.
+"""
+
+from __future__ import annotations
+
+import multiprocessing as mp
+import random
+import shutil
+from array import array
+from collections.abc import Iterator
+from itertools import islice
+from pathlib import Path
+
+import pyarrow as pa
+import pyarrow.parquet as pq
+from tokenizers import Tokenizer
+
+from rai.manifest import (
+    config_record,
+    file_sha256,
+    files_record,
+    rel_path,
+    run_record,
+    upstream_record,
+    write_manifest,
+)
+from rai.tokenization import encode_raw_batch
+from rai.tokenizer_sample import HeldoutExcluder, expand_each, heldout_texts, iter_docs, sibling_manifest
+
+ENCODE_BATCH = 1000
+ROWS_PER_FILE = 100_000
+SCHEMA = pa.schema([("id", pa.string()), ("source", pa.string()), ("pass", pa.int32()), ("text", pa.string())])
+_DROPPED = -1
+_FORK_EXCLUDER: HeldoutExcluder | None = None
+
+
+class StreamError(ValueError):
+    pass
+
+
+def _check_batch_fork(texts: list[str]) -> list[bool]:
+    assert _FORK_EXCLUDER is not None
+    ex = _FORK_EXCLUDER
+    return [ex(t) for t in texts]
+
+
+def _check_texts(texts: list[str], excluder: HeldoutExcluder, pool, workers: int) -> list[bool]:
+    if pool is None or len(texts) < workers * 4:
+        return [excluder(t) for t in texts]
+    step = (len(texts) + workers - 1) // workers
+    chunks = [texts[i : i + step] for i in range(0, len(texts), step)]
+    return [hit for part in pool.map(_check_batch_fork, chunks) for hit in part]
+
+
+class _Source:
+    """One source's documents with their reference-token counts (+1 for the EOS the shards add), pass by
+    pass. Held-out matching and counting run on pass 0; later passes reuse the per-position results, which
+    are stable because iter_docs reads files in sorted order."""
+
+    def __init__(self, name: str, paths: list[str], tok: Tokenizer, excluder: HeldoutExcluder, seed: int,
+                 buffer: int, max_passes: int, pool=None, workers: int = 1):
+        self.name, self.paths, self.tok, self.excluder = name, paths, tok, excluder
+        self.seed, self.buffer, self.max_passes = seed, buffer, max_passes
+        self.pool, self.workers = pool, workers
+        self.counts = array("q")  # per document position: reference tokens, or _DROPPED
+        self.heldout_dropped = 0
+
+    def _pass(self, p: int) -> Iterator[tuple[str, str, int]]:
+        docs = iter_docs(self.paths)
+        batch_size = ENCODE_BATCH * self.workers if (p == 0 and self.pool is not None) else ENCODE_BATCH
+        pos = 0
+        while raw_batch := list(islice(docs, batch_size)):
+            # Drop doc.metadata / doc.extra immediately so shuffle buffers only hold (id, text, ntok).
+            batch = [(d.id, d.text) for d in raw_batch]
+            del raw_batch
+            if p == 0:
+                dropped = _check_texts([t for _, t in batch], self.excluder, self.pool, self.workers)
+                self.heldout_dropped += sum(dropped)
+                kept_texts = [t for (_, t), x in zip(batch, dropped, strict=True) if not x]
+                lengths = iter(len(ids) + 1 for ids in encode_raw_batch(self.tok, kept_texts)) if kept_texts else iter(())
+                self.counts.extend(_DROPPED if x else next(lengths) for x in dropped)
+            for doc_id, text in batch:
+                n = self.counts[pos]
+                pos += 1
+                if n != _DROPPED:
+                    yield doc_id, text, n
+
+    def __iter__(self) -> Iterator[tuple[str, str, int, int]]:
+        for p in range(self.max_passes):
+            rng = random.Random(f"{self.seed}:{self.name}:{p}")
+            buf: list[tuple[str, str, int]] = []
+            for item in self._pass(p):
+                if len(buf) < self.buffer:
+                    buf.append(item)
+                    continue
+                j = rng.randrange(self.buffer)
+                yield (*buf[j], p)
+                buf[j] = item
+            rng.shuffle(buf)
+            for doc_id, text, n in buf:
+                yield doc_id, text, n, p
+
+
+def _input_provenance(paths: list[str], source_cfg: dict) -> dict[str, dict]:
+    """Per-file sha256 plus sibling manifest.json provenance (dataset, dataset_revision, licence, verified)."""
+    out = {}
+    for p in paths:
+        m = sibling_manifest(p) or {}
+        rec = {
+            "sha256": file_sha256(p),
+            "dataset": m.get("dataset") or m.get("source"),
+            "dataset_revision": m.get("dataset_revision"),
+            "licence": m.get("licence") or source_cfg.get("licence", "per source, see ADR 0001"),
+            "verified": bool(m.get("verified", source_cfg.get("verified", False))),
+        }
+        sib = Path(p).parent / "manifest.json"
+        if sib.is_file():
+            rec["manifest"] = upstream_record(sib)
+        out[rel_path(p)] = rec
+    return out
+
+
+def _validate(cfg: dict) -> None:
+    if not cfg.get("sources"):
+        raise StreamError("config must define at least one source")
+    shares = [float(s["share"]) for s in cfg["sources"].values()]
+    if any(not 0 < s <= 1 for s in shares) or abs(sum(shares) - 1) > 1e-6:
+        raise StreamError(f"source shares must be in (0, 1] and sum to 1, got {shares}")
+    if (
+        float(cfg["total_reference_tokens"]) <= 0
+        or int(cfg["max_passes"]) < 1
+        or int(cfg["shuffle_buffer_docs"]) < 1
+    ):
+        raise StreamError("total_reference_tokens, max_passes and shuffle_buffer_docs must be positive")
+
+
+def build_stream(cfg: dict, out: Path, cfg_path: Path | None = None, workers: int = 1) -> dict:
+    """Write out/stream-NNNNN.parquet (id, source, pass, text in emission order) and out/manifest.json.
+
+    The next document comes from the source furthest below its share of everything emitted so far (ties in
+    config order); a source stops at share × total_reference_tokens. Raises StreamError when a source runs
+    out after max_passes or a pattern matches no files, HeldoutError for a bad held-out directory. Writes
+    to out.tmp/ and renames it atomically, cleaning up out.tmp/ on any error.
+    """
+    global _FORK_EXCLUDER
+    if workers < 1:
+        raise StreamError(f"workers must be >= 1, got {workers}")
+    _validate(cfg)
+    out = Path(out)
+    seed, total = int(cfg["seed"]), float(cfg["total_reference_tokens"])
+    ref_dir = Path(cfg["reference_tokenizer"])
+    names = list(cfg["sources"])
+    expanded: dict[str, list[str]] = {}
+    for n in names:
+        try:
+            expanded[n] = expand_each(list(cfg["sources"][n]["paths"]))
+        except FileNotFoundError as e:
+            raise StreamError(f"{n}: {e}") from e
+    texts, heldout_record = heldout_texts(cfg["heldout"])
+    excluder = HeldoutExcluder(texts)
+
+    pool = None
+    if workers > 1 and "fork" in mp.get_all_start_methods():
+        # Fork BEFORE loading the Rust tokenizer or reading Parquet files so workers inherit
+        # the read-only excluder via copy-on-write from a single-threaded process.
+        _FORK_EXCLUDER = excluder
+        pool = mp.get_context("fork").Pool(workers)
+
+    tmp = out.with_name(out.name + ".tmp")
+    try:
+        tok = Tokenizer.from_file(str(ref_dir / "tokenizer.json"))
+        share = {n: float(cfg["sources"][n]["share"]) for n in names}
+        target = {n: share[n] * total for n in names}
+        sources = {
+            n: _Source(
+                n, expanded[n], tok, excluder, seed,
+                int(cfg["shuffle_buffer_docs"]), int(cfg["max_passes"]),
+                pool=pool, workers=workers if pool is not None else 1,
+            )
+            for n in names
+        }
+        iters = {n: iter(sources[n]) for n in names}
+        stats = {n: {"docs": 0, "chars": 0, "reference_tokens": 0, "passes_used": 0} for n in names}
+
+        if tmp.exists():
+            shutil.rmtree(tmp)
+        tmp.mkdir(parents=True)
+        rows: dict[str, list] = {k: [] for k in SCHEMA.names}
+        files: list[str] = []
+
+        def flush() -> None:
+            if rows["id"]:
+                name = f"stream-{len(files):05d}.parquet"
+                pq.write_table(pa.table(rows, schema=SCHEMA), tmp / name)
+                files.append(name)
+                for v in rows.values():
+                    v.clear()
+
+        emitted_total = 0
+        while active := [n for n in names if stats[n]["reference_tokens"] < target[n]]:
+            n = max(active, key=lambda s: (share[s] * emitted_total - stats[s]["reference_tokens"], -names.index(s)))
+            item = next(iters[n], None)
+            if item is None:
+                have = stats[n]["reference_tokens"]
+                raise StreamError(f"{n}: {have} of {target[n]:.0f} reference tokens after {cfg['max_passes']} passes")
+            doc_id, text, ntok, p = item
+            s = stats[n]
+            s["docs"] += 1
+            s["chars"] += len(text)
+            s["reference_tokens"] += ntok
+            s["passes_used"] = max(s["passes_used"], p + 1)
+            emitted_total += ntok
+            rows["id"].append(doc_id)
+            rows["source"].append(n)
+            rows["pass"].append(p)
+            rows["text"].append(text)
+            if len(rows["id"]) >= ROWS_PER_FILE:
+                flush()
+        flush()
+
+        for n in names:
+            stats[n]["heldout_dropped"] = sources[n].heldout_dropped
+            stats[n]["target_reference_tokens"] = target[n]
+            stats[n]["realised_share"] = stats[n]["reference_tokens"] / emitted_total
+            stats[n]["inputs"] = _input_provenance(expanded[n], cfg["sources"][n])
+        inputs = [f for n in names for f in expanded[n]]
+        manifest = {
+            "run": run_record(config=config_record(cfg_path) if cfg_path else {"resolved": cfg}, seed=seed),
+            "reference_tokenizer": {"path": rel_path(ref_dir), "tokenizer_sha256": file_sha256(ref_dir / "tokenizer.json")},
+            "reference_tokens": emitted_total,
+            "sources": stats,
+            "heldout": heldout_record,
+            "inputs": files_record(inputs),
+            "files": {f: file_sha256(tmp / f) for f in files},
+        }
+        write_manifest(tmp / "manifest.json", manifest)
+        if out.exists():
+            shutil.rmtree(out)
+        tmp.rename(out)
+        return manifest
+    except BaseException:
+        shutil.rmtree(tmp, ignore_errors=True)
+        raise
+    finally:
+        if pool is not None:
+            pool.close()
+            pool.join()
+            _FORK_EXCLUDER = None

@@ -18,7 +18,7 @@ suites:
       - {name: romath, status: todo, applies_to: both, note: "maths"}
       - {name: wwtbm_ro, status: todo, applies_to: both, note: "general knowledge, 1,000 questions; byte-normalised; reported as Global, Romanian-context and per topic"}
       - {name: ro_fresh, status: todo, applies_to: both, note: "about 200 new questions, not on the web"}
-      - {name: ro_bpb, status: todo, applies_to: base, note: "bits per byte per domain on held-out web, Wikipedia and legal text"}
+      - {name: ro_bpb, status: ready, runner: rai_bpb, applies_to: base, note: "bits per byte per domain on held-out web, Wikipedia and legal text"}
       - {name: ro_grammar_pairs, status: todo, applies_to: base, note: "100 grammar minimal pairs; cheap check at 150M"}
       - {name: openllm_ro, status: todo, applies_to: both, note: "for comparability with OpenLLM-Ro"}
       - {name: gmtw_ro, status: todo, applies_to: instruct, note: "regression check for instruct versions"}

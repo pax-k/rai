@@ -7,7 +7,7 @@ from hypothesis import strategies as st
 from tokenizers import pre_tokenizers, trainers
 
 from rai.text import normalize
-from rai.tokenization import N_SPECIAL, build_tokenizer, encode_raw, special_tokens
+from rai.tokenization import N_SPECIAL, build_tokenizer, encode_raw, encode_raw_batch, special_tokens
 
 SPECIALS = special_tokens()
 text = st.lists(st.sampled_from(list("ăâîșțĂÂÎȘȚ abcdefxyz0123456789.,<>|/\n") + ["Ştefan", "ţară"]),
@@ -37,3 +37,11 @@ def test_encode_raw_never_yields_special_ids(left, special, right):
 def test_plain_encode_still_matches_special_tokens():
     """The chat template relies on this: only encode_raw turns matching off."""
     assert tok().encode("<think>", add_special_tokens=False).ids == [SPECIALS.index("<think>")]
+
+
+@settings(max_examples=100, deadline=None)
+@given(st.lists(st.one_of(text, st.just("<think>"), text.map(lambda s: s + "<think>" + s)), max_size=8))
+def test_encode_raw_batch_matches_encode_raw(texts):
+    t = tok()
+    assert encode_raw_batch(t, texts) == [encode_raw(t, s) for s in texts]
+    assert t.encode_special_tokens is False
