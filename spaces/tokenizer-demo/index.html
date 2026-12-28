@@ -158,9 +158,73 @@
 
     <section id="gate" class="panel">
       <div class="card">
+        <h2 style="margin: 0 0 8px; font-size: 1.15rem;">Rai vs. Neurograf-80k &amp; Multilingual Baselines</h2>
+        <p style="margin: 0 0 12px; color: var(--muted);">
+          Byte-level BPE with built-in <code>NFC</code> + cedilla &rarr; comma-below (<code>ş&rarr;ș</code>, <code>ţ&rarr;ț</code>)
+          normalization, 1-digit splitting, and <strong>128 fixed special tokens</strong> (<code>0..127</code>: ChatML,
+          <code>&lt;think&gt;</code>, tools, FIM) + <code>chat_template.jinja</code>.
+        </p>
+        <table>
+          <thead>
+            <tr>
+              <th>Dimension</th>
+              <th><code>neurograf-80k</code> (ref)</th>
+              <th><code>Llama-3</code> / <code>Gemma-3</code> / <code>EuroLLM</code></th>
+              <th>Rai <code>bpe-{64,96,128}k-ro70</code></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>Vocab size</strong></td>
+              <td><code>80,174</code> (padded <code>80,192</code>)</td>
+              <td><code>128k</code> / <code>262k</code> / <code>128k</code></td>
+              <td><code>64k</code> / <code>96k</code> / <code>128k</code> (picked by Exp 2 + Exp 5)</td>
+            </tr>
+            <tr>
+              <td><strong>Diacritic normalizer</strong></td>
+              <td>None (splits <code>ş/ţ</code> vs <code>ș/ț</code>)</td>
+              <td>None / NFC</td>
+              <td>Built-in <code>NFC</code> + cedilla &rarr; comma-below</td>
+            </tr>
+            <tr>
+              <td><strong>Special tokens</strong></td>
+              <td><code>18</code></td>
+              <td>Model-specific</td>
+              <td><code>128</code> fixed (<code>0..127</code>, ChatML + <code>&lt;think&gt;</code> + tools + FIM)</td>
+            </tr>
+            <tr>
+              <td><strong>Curated Ro (wiki+books+legal)</strong></td>
+              <td><code>3.482</code> c/t</td>
+              <td><code>2.909</code> / <code>3.201</code> / <code>3.201</code></td>
+              <td><strong><code>4.036</code> / <code>4.187</code> / <code>4.280</code></strong> (+20.7% to +32.0% fewer tokens)</td>
+            </tr>
+            <tr>
+              <td><strong>Romanian web</strong></td>
+              <td><code>4.706</code> c/t</td>
+              <td><code>3.012</code> / <code>3.423</code> / <code>3.446</code></td>
+              <td><strong><code>4.540</code> / <code>4.697</code> / <code>4.788</code></strong> (+24.1% to +37.1% fewer tokens)</td>
+            </tr>
+            <tr>
+              <td><strong>Legal (<code>legal</code>)</strong></td>
+              <td><code>2.934</code> c/t</td>
+              <td><code>3.197</code> / <code>3.492</code> / <code>3.453</code></td>
+              <td><strong><code>4.648</code> / <code>4.804</code> / <code>4.886</code></strong> (+37% to +40% fewer vs Neurograf)</td>
+            </tr>
+            <tr>
+              <td><strong>English (<code>en</code>)</strong></td>
+              <td><code>3.719</code> c/t</td>
+              <td><code>4.759</code> / <code>4.657</code> / <code>4.335</code></td>
+              <td><strong><code>4.340</code> / <code>4.500</code> / <code>4.597</code></strong> (+14% to +19% fewer vs Neurograf)</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="card">
         <p style="margin-top: 0; color: var(--muted);">
-          Curated held-out set (Wikipedia, books, legal). Gate requirement: <strong>&ge; 20% fewer tokens</strong>
-          than Llama 3, Gemma 3, and EuroLLM-9B with 0 round-trip failures and 100% diacritic preservation.
+          Full Spec 001 gate table across all 6 candidates and baselines (curated held-out set: Wikipedia, books, legal).
+          Gate requirement: <strong>&ge; 20% fewer tokens</strong> than Llama 3, Gemma 3, and EuroLLM-9B with 0 round-trip
+          failures and 100% diacritic preservation.
         </p>
         <table>
           <thead>
@@ -182,7 +246,7 @@
   </div>
 
   <script type="module">
-    import { Tokenizer, AutoTokenizer } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
+    import { PreTrainedTokenizer, AutoTokenizer } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
 
     const PALETTE = ["#dbeafe", "#fef3c7", "#dcfce7", "#fce7f3", "#ede9fe", "#ffedd5", "#cffafe"];
     const PRESETS = {
@@ -200,6 +264,7 @@
       { label: "Rai bpe-64k-ro70", dir: "./tokenizers/bpe-64k-ro70" },
       { label: "Rai bpe-96k-ro70", dir: "./tokenizers/bpe-96k-ro70" },
       { label: "Rai bpe-128k-ro70", dir: "./tokenizers/bpe-128k-ro70" },
+      { label: "Neurograf-80k (ref)", dir: "./tokenizers/neurograf-80k" },
     ];
     const HUB_BASELINES = [
       { label: "EuroLLM-9B (baseline)", repo: "utter-project/EuroLLM-9B" },
@@ -292,7 +357,7 @@
       for (const name of names) {
         const tok = loaded.get(name);
         if (!tok) continue;
-        const ids = tok.encode(text, { add_special_tokens: false });
+        const ids = tok.encode(text, null, { add_special_tokens: false });
         const decoded = tok.decode(ids, { skip_special_tokens: false });
         const pieces = ids.map((id) => tok.decode([id], { skip_special_tokens: false }));
         const nTok = ids.length;
@@ -336,7 +401,7 @@
             fetch(`${item.dir}/tokenizer.json`).then((r) => (r.ok ? r.json() : null)),
             fetch(`${item.dir}/tokenizer_config.json`).then((r) => (r.ok ? r.json() : {})),
           ]);
-          if (tj) loaded.set(item.label, new Tokenizer(tj, tc));
+          if (tj) loaded.set(item.label, new PreTrainedTokenizer(tj, tc));
         } catch (e) {
           console.warn(`Failed loading ${item.label}:`, e);
         }

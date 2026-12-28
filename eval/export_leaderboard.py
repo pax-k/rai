@@ -57,8 +57,13 @@ def rows_from_neurograf_baseline(report: dict) -> list[dict]:
     return rows
 
 
-def export_eval_bundle(*, baselines_path: Path, out_dir: Path) -> Path:
-    """Write normalized leaderboard JSON + copy public report summaries into `out_dir`."""
+def export_eval_bundle(
+    *,
+    baselines_path: Path,
+    out_dir: Path,
+    tokenizer_reports_dir: Path | None = None,
+) -> Path:
+    """Write normalized leaderboard JSON + copy public baseline & tokenizer reports into `out_dir`."""
     out_dir.mkdir(parents=True, exist_ok=True)
     report = json.loads(baselines_path.read_text(encoding="utf-8"))
     rows = rows_from_neurograf_baseline(report)
@@ -75,15 +80,28 @@ def export_eval_bundle(*, baselines_path: Path, out_dir: Path) -> Path:
     if md_path.is_file():
         shutil.copy2(md_path, base_dir / md_path.name)
 
+    if tokenizer_reports_dir is not None and tokenizer_reports_dir.is_dir():
+        tok_out = out_dir / "tokenizer"
+        tok_out.mkdir(parents=True, exist_ok=True)
+        for fname in ("gate.json", "gate.md", "one_pager.md"):
+            src = tokenizer_reports_dir / fname
+            if src.is_file():
+                shutil.copy2(src, tok_out / fname)
+
     return lb_file
 
 
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Export normalized eval results for rai-llm/rai-eval-results.")
     ap.add_argument("--baselines", type=Path, default=Path("reports/baselines/neurograf_bpb.json"))
+    ap.add_argument("--tokenizer-reports", type=Path, default=Path("reports/tokenizer"))
     ap.add_argument("--out", type=Path, default=Path("outputs/eval_publish"))
     args = ap.parse_args(argv)
-    lb_file = export_eval_bundle(baselines_path=args.baselines, out_dir=args.out)
+    lb_file = export_eval_bundle(
+        baselines_path=args.baselines,
+        out_dir=args.out,
+        tokenizer_reports_dir=args.tokenizer_reports,
+    )
     print(f"exported {lb_file}")
     return 0
 
