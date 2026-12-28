@@ -85,6 +85,7 @@ Train our own **byte-level BPE** with Hugging Face `tokenizers`:
   format most open tooling already supports.
 
 ## Open items
+- **Before `final` / public tokenizer freeze (Experiment 5):** fix sequential source exhaustion in `tokenizer/train.py`. In the current `bpe-{64,96,128}k-ro70` candidates (`manifest.json`), reading `corpora/other_full/` in alphabetical order filled the 30% non-Romanian budget (`600M` chars) from `code` (`326.9M`, 16.3%) and `en_edu` (`272.5M`, 13.6%), leaving **`maths` at `0` chars (0.0%)**, while the 70% Romanian share came solely from `outputs/full/capped/` web text (**0% Wikipedia / legal / books**). Single-digit splitting makes these candidates sufficient for Experiment 2's provisional vocab-size screen (`maths` and `code` are scored as guardrails in `eval/bpb.py`), but before freezing the `final` public tokenizer (when S4 `ro_institutional` and ADR 0007 licence verification land), update `tokenizer/train.py` to enforce explicit per-source character quotas (target ~65% Romanian mixing web + wiki/legal/institutional, ~20% English, ~10% code, ~5% maths/LaTeX) and re-run the compression gate.
 - Done in [spec 001](../../specs/001-tokenizer-candidates/): the script and language filter on the
   tokenizer sample, and the 70% Romanian arm (`tokenizer/train.py --ro-share 0.7`).
 - Done on 28 December 2026: the obsolete `bpe-64k`, `bpe-96k` and `bpe-128k`, which carried the
