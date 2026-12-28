@@ -102,15 +102,18 @@ evaluation runner and plan the prototype needs.
 | Tests | 52 passing (`uv run pytest`) | — |
 | Licence | No licence file yet | Apache 2.0 is proposed |
 
-First numbers, from a local sample run (not April-gate results):
+First numbers, from the full data run and the tokenizer gate (not April-gate results):
 
-- **Overlap.** 20,000 documents each from FineWeb-2 and HPLT 2.0: 0.1% removed as near-duplicates, with
-  4 clusters shared across the two. A slice this small says little about overlap at full scale, which
-  is what experiment 1 measures.
-- **Tokenizer.** Romanian-only candidates scored on 1,500 held-out documents from that run: 4.59, 4.72
-  and 4.80 characters per token at 64k, 96k and 128k, against 3.40 for gpt-oss-20b, 2.99 for SmolLM3-3B
-  and 2.95 for Qwen2.5. They were trained without the non-Romanian share and scored on web text rather
-  than the curated set the gate uses, so the gap is overstated.
+- **Overlap.** 500,000 documents each from FineWeb-2 and HPLT 2.0: 0.6% of characters removed as
+  near-duplicates (0.3% of FineWeb-2, 1.0% of HPLT), with 2,866 clusters shared across the two
+  (`outputs/full/overlap.md`). Experiment 1 repeats this on the full sources and adds CulturaX and FuLG.
+- **Tokenizer.** Six BPE candidates (64k, 96k and 128k, each at 48% and 70% Romanian) scored on the
+  curated held-out set (Wikipedia, books, and Wikisource legislation standing in for legal text) in the
+  [gate report](reports/tokenizer/gate.md): 4.00 to 4.28 characters per token, against 3.20 for Gemma 3
+  and EuroLLM-9B and 2.91 for Llama 3. Five pass the 20% bar against every baseline; 64k-ro48 misses it
+  at 19.9%, and 64k-ro70 clears it by 0.7 points. Neurograf's 80k tokenizer gets 3.48 on the same set,
+  but it splits space-aligned legal tables badly; with runs of spaces collapsed, our 96k and 128k
+  candidates are within 2% of it and 64k is 4 to 6% behind.
 
 Next: share the documents and contact partners by 10 January 2027, agree the strategy and gate thresholds
 on 20 January, finish the resource inventory and start the EuroHPC application by 31 January, and run the

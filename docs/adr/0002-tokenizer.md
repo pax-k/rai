@@ -87,9 +87,9 @@ Train our own **byte-level BPE** with Hugging Face `tokenizers`:
 ## Open items
 - Done in [spec 001](../../specs/001-tokenizer-candidates/): the script and language filter on the
   tokenizer sample, and the 70% Romanian arm (`tokenizer/train.py --ro-share 0.7`).
-- Delete the obsolete `bpe-64k`, `bpe-96k` and `bpe-128k` in `artifacts/tokenizers/`: they carry the
-  earlier one-round normaliser. The spec 001 candidates (`bpe-*-ro48`, `bpe-*-ro70`) already carry the
-  two-round normaliser (manifests record commit `6860cc1`, the normaliser commit).
+- Done on 28 December 2026: the obsolete `bpe-64k`, `bpe-96k` and `bpe-128k`, which carried the
+  earlier one-round normaliser, are deleted from `artifacts/tokenizers/`. The spec 001 candidates
+  (`bpe-*-ro48`, `bpe-*-ro70`) carry the two-round normaliser (manifests record commit `6860cc1`).
 - When pretraining data is tokenized, literal special-token strings in raw text (a web page that
   contains `<think>`) must be encoded as ordinary text, not as the special token.
 - Optional: a Unigram arm with a suffix-alignment metric. In

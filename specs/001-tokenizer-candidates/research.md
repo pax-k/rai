@@ -123,8 +123,8 @@ day after `/speckit-analyze` and `/speckit-converge` (tasks.md, Phase 8).
   sample order is fixed (sorted files, interleaving), so the manifest records `seed: null` and the input
   hashes, licences, held-out manifest hash, filter settings and counts, characters per source file, and
   the commit; a fixture test trains twice and compares vocabularies.
-- **Old candidates**: `bpe-64k`, `bpe-96k`, `bpe-128k` have no `manifest.json`, and the gate report
-  refuses candidates without one (FR-011).
+- **Old candidates**: `bpe-64k`, `bpe-96k`, `bpe-128k` had no `manifest.json`, and the gate report
+  refuses candidates without one (FR-011). They were deleted on 28 December 2026.
 
 ## R7. Neurograf reference (FR-008)
 
