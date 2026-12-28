@@ -122,12 +122,15 @@ Unigram.
   Hungarian and other non-Romanian text in FineWeb's Romanian data inflates the vocabulary tail above
   about 200k (Section 3.10). Open, optionally: when inflectional and derivational affixes enter the
   vocabulary (Section 3.5).
-- Gate reading and legal stand-in (27 December 2026, proposed for 20 January): spec 001 gates on the
+- Gate reading and legal stand-in (27 December 2026; confirmed on 28 December by Claude on the
+  user's instruction, open to the team on 20 January): spec 001 gates on the
   point estimate, not the interval's lower bound, and adds round-trip and diacritic checks on every
   held-out document. On the local sample EuroLLM-9B is the binding baseline, and 96k-ro70 sits at
   20.8% [19.9, 21.6] on Wikipedia and books: a lower-bound gate would fail it, the point estimate
   passes it. No institutional crawl exists yet, so Wikisource's legislation stands in for legal
-  text, kept apart from the books domain.
+  text, kept apart from the books domain. On the full run a lower-bound rule would change one verdict:
+  64k-ro70 (18.6% lower bound against Gemma 3) would fail; the point-estimate rule keeps it in
+  experiment 2, where bits per byte decide.
 - Gated baselines (28 December 2026): Llama 3 and Gemma 3 are gated on the Hub, so the gate loads
   `NousResearch/Meta-Llama-3-8B` and `axolotl-mirrors/gemma-3-4b-pt` and checks every tokenizer file
   against the sha256 the Hub publishes for the official repo; all match, and `gate.json` records both

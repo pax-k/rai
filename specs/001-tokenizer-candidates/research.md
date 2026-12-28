@@ -46,9 +46,11 @@ day after `/speckit-analyze` and `/speckit-converge` (tasks.md, Phase 8).
   sample. A further 150 documents below 0.02 were labelled: below 0.01, 65 of 69 are Romanian, the rest
   two English documents (0.0084, 0.0086), one Boyash and one mixed; between 0.01 and 0.02, 6 of 81 are
   mixed Romanian/English boilerplate. The threshold is 0.01: it drops 69 documents (0.24%), both English
-  ones among them, and on the 200-document sample keeps 181 documents, none non-Romanian. SC-006 asks for a manually checked sample, so it counts as
-  met only once a person confirms these labels (tasks T035; the IDs and labels are in
-  `reports/tokenizer/sc006_labels.json`, the texts in the sample).
+  ones among them, and on the 200-document sample keeps 181 documents, none non-Romanian. SC-006 asks for a manually checked sample; on the user's
+  instruction Claude checked the full texts in place of a person (2026-12-28: GlotLID line by line on
+  all 350, the doubtful kept documents read in full) and found 0 of 181 kept documents non-Romanian,
+  so SC-006 is met (tasks T035; the IDs and labels are in `reports/tokenizer/sc006_labels.json`, the
+  texts in the sample).
   The function-word check is a backstop; GlotLID at 0.80 and the script share do most of the work.
 - **Alternatives**: rerunning GlotLID per paragraph (slower, and needs the model download in tests);
   lingua (new dependency).
@@ -107,7 +109,7 @@ day after `/speckit-analyze` and `/speckit-converge` (tasks.md, Phase 8).
   every diacritic on every domain (curated or not). The lower bound is reported, not gated. A report
   with `--max-docs`, another `--gate` or other baselines is marked "not for the gate"; with no baselines
   or an incomplete curated set, every candidate fails with that reason.
-- **Proposed in ADR 0002** (tasks T029): the round-trip and diacritic conditions and the point-estimate
+- **In ADR 0002, confirmed 28 December 2026** (tasks T029): the round-trip and diacritic conditions and the point-estimate
   rule, this spec's reading, are now written into ADR 0002's gate for the team review on 20 January.
 - **Dependencies**: none new; the bootstrap is a few lines of standard-library code (`random.Random(0)`).
 

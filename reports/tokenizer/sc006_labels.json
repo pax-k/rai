@@ -5255,5 +5255,19 @@
     }
    }
   ]
+ },
+ "review": {
+  "date": "2026-12-28",
+  "by": "Claude, on the user's instruction, in place of a person's check",
+  "method": "GlotLID (cis-lmu/glotlid v3) line by line on the full text of all 350 documents; kept documents with under 85% of characters in Romanian lines read in full",
+  "result": "0 of 181 documents kept from random200 is non-Romanian (SC-006 met); kept mixed documents in low_share150 are machine-generated spam, a quality issue",
+  "disagreements": [
+   {
+    "set": "random200",
+    "n": 179,
+    "labels": "not_romanian",
+    "review": "mixed: an English paragraph inside a Romanian travel page; dropped either way"
+   }
+  ]
  }
 }

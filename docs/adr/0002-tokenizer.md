@@ -36,7 +36,7 @@ Train our own **byte-level BPE** with Hugging Face `tokenizers`:
   two seeds of the same run. A larger vocabulary has to earn its cost: the output layer is computed at
   every token, and going from 64k to 128k adds roughly 25–45% compute at 500M
   ([inventory](../inventory/README.md)).
-- **Gate:** at least 20% fewer tokens than **each** of Llama 3, Gemma 3 and EuroLLM-9B's tokenizer (the
+- **Gate** (wording confirmed 28 December 2026, spec 001 T029)**:** at least 20% fewer tokens than **each** of Llama 3, Gemma 3 and EuroLLM-9B's tokenizer (the
   open multilingual baseline) on the curated set: held-out Wikipedia, legal text and books, pooled and
   weighted by tokens, measured with `tokenizer/chars_per_token.py`. All three domains must be present:
   if one is missing, every candidate fails. The 20% bar is on the point estimate of the reduction. The
