@@ -25,6 +25,7 @@ Cost and H100-hour figures come from [../inventory/cost-estimates.csv](../invent
 | Prototype mix | About 20B tokens, about 40% Romanian | Pending a result | The 30/40/50% test at 150M favours another share | [0006](../adr/0006-prototype-mix-and-april-gate.md) |
 | Tokenizer | Our own byte-level BPE; cased, diacritics kept; 64k, 96k or 128k, compared at equal non-embedding parameters by bits per byte and characters per token, the smallest within noise of the best, confirmed at 500M, and chosen for 1B–8B | Pending a result | The April gate's tokenizer condition fails: at least 20% fewer tokens than each of Llama 3, Gemma 3 and EuroLLM-9B's tokenizers on curated Romanian (held-out Wikipedia, legal text, books) | [0002](../adr/0002-tokenizer.md) |
 | Tokenizer gate reading | The 20% bar is on the point estimate of the curated reduction against each baseline; the 95% paired-bootstrap interval is reported, not gated; a candidate fails if any held-out document does not round-trip, or a domain loses any diacritic; reports with `--max-docs`, other baselines or another bar are not for the gate (27 December 2026) | Settled | The team prefers to gate on the lower bound | [0002](../adr/0002-tokenizer.md) |
+| Gated baselines in the tokenizer gate | Llama 3 and Gemma 3 load from ungated copies whose tokenizer files match the official repos' published hashes, recorded in the report; no rerun on the official repos (28 December 2026) | Settled | A copy's files stop matching, or the official tokenizers change | [0002](../adr/0002-tokenizer.md) |
 | Legal text in the tokenizer gate | Romanian Wikisource's legislation (132 pages) stands in until the institutional crawl exists; books are the rest of Wikisource (27 December 2026) | Pending a result | The institutional crawl lands: replace the stand-in and rerun the gate | [0002](../adr/0002-tokenizer.md) |
 | Special tokens | Reserve tokens for chat roles, tool calls and reasoning markers before the tokenizer is frozen | Settled | — | [0002](../adr/0002-tokenizer.md) |
 | Extending an existing tokenizer | Not planned | Settled | A 7–9B study shows gains | [0002](../adr/0002-tokenizer.md) |
@@ -127,6 +128,10 @@ Unigram.
   20.8% [19.9, 21.6] on Wikipedia and books: a lower-bound gate would fail it, the point estimate
   passes it. No institutional crawl exists yet, so Wikisource's legislation stands in for legal
   text, kept apart from the books domain.
+- Gated baselines (28 December 2026): Llama 3 and Gemma 3 are gated on the Hub, so the gate loads
+  `NousResearch/Meta-Llama-3-8B` and `axolotl-mirrors/gemma-3-4b-pt` and checks every tokenizer file
+  against the sha256 the Hub publishes for the official repo; all match, and `gate.json` records both
+  revisions. A rerun on the official repos would score the same files, so it is not required (T037).
 - Extending a tokenizer by continued BPE compressed 9.6% better on average (Qwen-2.5, 32k added tokens),
   but after continued pretraining Llama-3.2-3B scored 48.7 on Belebele-ET against 52.9 with its default
   tokenizer. At 1B there was no gain.

@@ -29,7 +29,7 @@ literal `<think>` is encoded as text.
    uv run python tokenizer/train.py --ro "outputs/full/capped/*.parquet" --other "corpora/other_full/*/train.parquet" --vocab-size 64000 96000 128000 --ro-share 0.475 0.7 --heldout eval/tokenizer artifacts/heldout --max-chars 2e9
    ```
    The budget is lowered to what every share can fill; the manifests record it.
-5. Score (EuroLLM-9B loads directly; Llama 3 and Gemma 3 load from verified identical copies until their licences are accepted on the Hub, T031 and T037):
+5. Score (EuroLLM-9B loads directly; Llama 3 and Gemma 3 load from verified identical copies checked file by file against the official repos' published hashes, T031 and T037):
    ```bash
    uv run python tokenizer/chars_per_token.py --domain "wiki=eval/tokenizer/wiki.jsonl" "books=eval/tokenizer/books.jsonl" "legal=eval/tokenizer/legal.jsonl" "web=artifacts/heldout/web.jsonl" "en=artifacts/heldout/en.jsonl" --tokenizer "artifacts/tokenizers/bpe-*-ro*" --baseline meta-llama/Meta-Llama-3-8B=NousResearch/Meta-Llama-3-8B google/gemma-3-4b-pt=axolotl-mirrors/gemma-3-4b-pt utter-project/EuroLLM-9B --reference neurograf-80k=artifacts/references/neurograf-80k --json reports/tokenizer/gate.json --markdown reports/tokenizer/gate.md
    ```
