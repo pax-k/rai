@@ -300,15 +300,22 @@ Build the stream on CPU (this Mac or a cheap CPU machine) **before** renting H10
   - Build the smoke shard: `uv run python train/tokenize.py --stream outputs/streams/exp2 --tokenizer artifacts/tokenizers/bpe-128k-ro70 --out outputs/shards/smoke --max-docs 130000` (~112.3M tokens = 214 full steps > 200 with zero wrap-around, 428 MB; using 128k also exercises uint32 4-byte tokens).
 - **Done when:** the three shard manifests carry the same `stream.sha256`, the 64k shard holds ~3.0e9 tokens (within 1%), and no `tokens.ds.index` files exist.
 
-#### GPU host setup
+#### GPU host setup (Vast.ai / SSH, single-session or two-stage \$50-budgeted)
 Prerequisites, supplied by the user:
-- an SSH host with 8× H100 80GB, CUDA ≥ 12.6 driver (or CUDA 13+ / r580+ if also running GPU tools from the repo `.venv`), 200 GB of free disk and ≥ 64 CPU cores;
-- `WANDB_API_KEY` set on the host.
+- an on-demand, verified SSH host with `N_GPUS ∈ {1, 2, 4, 8, 16, 32}` NVIDIA H100 80GB (8× or 4× H100 SXM recommended; avoid Blackwell/RTX 5090 on `cu126` and 24 GB GPUs), CUDA ≥ 12.6 driver, **≥ 250 GB** free disk on `/workspace`, and ≥ 32–64 CPU cores;
+- `HF_TOKEN` set on the host (for fast datacenter pulls/pushes with the private `rai-llm/rai-runs` bucket via `tools/sync_hub.py`);
+- `WANDB_API_KEY` optional (if unset, `train/launch.py` logs offline into each run directory).
 
-On the host:
-1. Clone the repo at the commit with Phase A.
-2. `uv sync` (plus `--extra eval` only if CUDA 13+ / CPU eval; on CUDA 12.x hosts, GPU conversion, parity and `eval/bpb.py` run in `train/.venv`) and `bash train/setup_gpu.sh`.
-3. Copy the prebuilt stream and eval inputs from the Mac with `rsync -a`: `outputs/streams/exp2/` (7.0 GB), `artifacts/tokenizers/bpe-{64,96,128}k-ro70/`, `artifacts/heldout/`, and `corpora/other_150m/{code,maths}/heldout.jsonl`. (Raw corpora are not needed on the GPU host because the stream is already built.)
+On the host (inside `tmux new -s exp2`):
+1. Clone the repo into `/workspace/rai` at commit `>= eb1b048`.
+2. `uv sync` and `bash train/setup_gpu.sh` (on CUDA 12.x hosts, GPU conversion, parity and `eval/bpb.py` run in `train/.venv`).
+3. Stage the ~7.1 GB of inputs (`outputs/streams/exp2/`, `artifacts/tokenizers/bpe-{64,96,128}k-ro70/`, `artifacts/heldout/`, and `corpora/other_150m/{code,maths}/heldout.jsonl`) once from Mac into the private `rai-llm/rai-runs` bucket (or `rsync -aP -e "ssh -p $VAST_PORT"` directly), then pull on the GPU host. (Raw corpora are not needed on the GPU host because the stream is already built.)
+
+**Two-stage budgeted execution (e.g. \$50 + \$50 on Vast.ai):**
+Because every 150M arm is independent and global batch size is fixed at `128`, Phase B can be split cleanly across two Vast.ai sessions with zero wasted work:
+- **Stage 1 (~\$40–\$50):** setup + tokenize + B2 smoke gate + `bpe-64k-ro70` seed 0 + `bpe-96k-ro70` seed 0 → per-arm backup to `rai-llm/rai-runs` → **destroy** the instance cleanly before starting a 3rd arm.
+- **Stage 2 (~\$40–\$60):** fresh instance (pulling the same staged inputs from `rai-llm/rai-runs` in <15 s) → tokenize `128k` (and `64k` / `best_s0` for seed 1) → `bpe-128k-ro70` seed 0 + `bpe-64k-ro70` seed 1 (+ `best_s0` seed 1 if `best_s0 != bpe-64k-ro70`) → per-arm backup → pull all `outputs/eval/` to Mac → run `eval/compare_bpb.py` → **destroy** the instance.
+Use `bash train/run_exp2_arm.sh <candidate> <seed>` to run each arm end-to-end (train → convert `--check-parity` → CUDA `eval/bpb.py` → automatic `tools/sync_hub.py push` to `rai-llm/rai-runs`).
 
 #### B2. Smoke run (gates B3)
 - `uv run python train/launch.py --shape tiny --shards outputs/shards/smoke --seed 0 --gpus 8 --max-steps 200 --allow-dirty` (writes to `outputs/runs/exp2/tiny-bpe-128k-ro70-s0/`).
@@ -414,7 +421,7 @@ Before terminating the rented GPU host, pull all non-reproducible run outputs ba
 - **The prebuilt `flash-attn==2.8.3` wheel does not install** for `torch==2.8.0+cu126`: `train/setup_gpu.sh` automatically falls back to building `flash-attn==2.8.3` from source in stage 2 with `--no-build-isolation` (`MAX_JOBS=16`).
 - **The parity check fails** on the smoke run: do not start B3. Check `rope_interleaved: false`, QK-norm tensor axes/placement (before RoPE on both packed and unpacked paths), and tied `lm_head`. The check must pass before any 150M run.
 - **GPU counts other than 8:** global batch stays 128 sequences at `micro_batch_size: 4`, so `n_gpus` must divide `32` (1, 2, 4, 8, 16, or 32).
-- **The Hub organisation is unset** (`org: null`, as now): C2 stops at the dry run. The private upload runs once the user fills `org` in `configs/release/hub.yaml`.
+- **The Hub organisation** is set to `org: rai-llm` (with private working bucket `rai-llm/rai-runs`) in `configs/release/hub.yaml`. C2 uploads the provisional tokenizer privately once `HF_TOKEN` is exported.
 - **Tokenizer training mix bug deferred to Experiment 5 / `final` freeze (recorded in ADR 0002).** In the current `bpe-{64,96,128}k-ro70` manifests, `tokenizer/train.py` read `corpora/other_full/` alphabetically and hit its 30% non-Ro budget from `code` (16.3%) + `en_edu` (13.6%), giving **`maths` 0%** (and 70% Ro came from web only, 0% wiki/legal/books). Because digits are already split 1-by-1 and all three arms share the same mix, this does not block Exp 2's provisional vocab-size screen (`maths`/`code`/`en` are monitored as BPB guardrails); before the `final` public tokenizer freeze (Exp 5, alongside S4 `ro_institutional`), fix `tokenizer/train.py` to use explicit per-source quotas (~65% Ro web+wiki+legal, ~20% En, ~10% code, ~5% maths/LaTeX).
 - **The decision is provisional by design.** If 500M (Exp 5, testing top-2 vocabs) disagrees, `tokenizer/freeze.py --replace` re-freezes, and public release waits for `status: final` AND all training sources having `verified: true`.
 - **The grammar probe (`ro_grammar_pairs`, roadmap E3) does not exist.** Experiment 2 decides on bits per byte alone, which ADR 0002 allows. ADR 0003's mention of the probe for 150M decisions is not applied here.
