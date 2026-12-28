@@ -1,0 +1,55 @@
+# Held-out set for the real run (specs/001-tokenizer-candidates, quickstart steps 1-6; configs/full.yaml).
+# Same as heldout.yaml, except that web reads the full pipeline output (outputs/full/capped) and en the
+# full held-out split of data/fetch_other.py (corpora/other_full).
+# Curated set = wiki + legal + books; web and en are reported, not gated for token reduction.
+# Selection: documents whose stable hash of "<domain>:<id>" is below `fraction`, taken in hash order up to
+# max_chars. `match` / `exclude_match` map a field (metadata, else the record's url or title) to a Python
+# regular expression, applied with re.search; a missing field never matches.
+fraction: 0.02
+min_chars: 1000000        # building fails below this per domain
+max_chars: 5000000
+
+domains:
+  wiki:
+    source: wikimedia/wikipedia 20231101.ro
+    licence: CC BY-SA 4.0
+    verified: false
+    files: ["corpora/wikipedia/20231101.ro/*.parquet"]
+    commit: true            # written to eval/tokenizer/
+  # Provisional stand-in until the institutional crawl exists (tasks T030): the legislation pages of
+  # Romanian Wikisource (constitutions, laws, codes, decrees, ordinances, treaties, conventions, the
+  # Chamber of Deputies' rules), chosen by title. The pattern was checked title by title against the
+  # 20231201.ro dump: it leaves out folk tales ("Legenda ..."), treatises ("Tratat la psihiatrie"),
+  # declarations, proclamations, party documents and addresses to the army; numbered royal decrees
+  # and orders of the day (Înalt decret / Înalt ordin de zi nr. ...) are kept as state acts.
+  # Every other Wikisource page stays in books, so no page counts in both.
+  legal:
+    source: wikimedia/wikisource 20231201.ro (legislation pages; stand-in for the institutional source)
+    licence: "CC BY-SA 4.0 (Wikisource transcriptions; legislation is not subject to copyright, Law 8/1996 art. 9)"
+    verified: false
+    files: ["corpora/wikisource/20231201.ro/*.parquet"]
+    match: {title: &legislation '^(Constitu[țţ]ia (Rom[âa]niei \(\d{4}\)|Republicii )|Legea (nr\. ?\d|cu privire la |cet[ăa][țţ]eniei |presei )|Lege (pentru|privind) |Regulamentul (Camerei|legii) |Codul (penal|silvic) |Tratatul |TRATATUL |Acordul Averescu|Conven[țţ]ie (cu privire la|de armisti[țţ]iu)|Carta Organiza[țţ]iei Na[țţ]iunilor Unite|Decretul (No\.|nr\.) ?\d|[ÎI]nalt ([dD]ecret|ordin de zi) nr\. ?\d|Hot[ăa]r[âa]rea CFSN |Ordonan[țţ]a de urgen[țţ][ăa] |Capitula[țţ]ia din \d)'}
+    fraction: 1.0
+    min_chars: 1000000
+    commit: true            # public Wikisource text, written to eval/tokenizer/
+  books:
+    source: wikimedia/wikisource 20231201.ro
+    licence: CC BY-SA 4.0 (public-domain works)
+    verified: false
+    files: ["corpora/wikisource/20231201.ro/*.parquet"]
+    exclude_match: {title: *legislation}   # the legislation pages are the legal domain
+    commit: true
+  web:
+    source: pipeline output (FineWeb-2, HPLT 2; configs/full.yaml)
+    licence: per source (ADR 0001)
+    verified: false
+    files: ["outputs/full/capped/*.parquet"]
+    exclude: {source: institutional}
+    commit: false           # written to artifacts/heldout/ (ADR 0007)
+  en:
+    source: data/fetch_other.py en_edu held-out split (FineWeb-Edu)
+    licence: ODC-By 1.0
+    verified: false
+    files: ["corpora/other_full/en_edu/heldout.jsonl"]
+    fraction: 1.0           # fetch_other already holds this split out of train.parquet
+    commit: false

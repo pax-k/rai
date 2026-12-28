@@ -7,11 +7,17 @@ over documents. A candidate passes when
   least the gate (20%) against every baseline, with all three curated domains present; and
 - it round-trips every document and keeps every diacritic on every held-out domain, curated or not.
 Web and English text are not gated for token reduction; they are reported.
+
+The report also scores the curated domains with runs of two or more spaces, tabs or no-break spaces
+collapsed to one space (reported, not gated). Layout whitespace, such as the space-aligned tables in
+legal annexes, costs a tokenizer without whitespace-run tokens one token per space, so this check
+shows how much of a lead comes from layout rather than from the language.
 """
 
 from __future__ import annotations
 
 import random
+import re
 from dataclasses import dataclass
 
 from rai.text import RO_DIACRITICS
@@ -19,6 +25,12 @@ from rai.tokenization import encode_raw
 
 CURATED = ("wiki", "legal", "books")
 GATE = 0.20
+WHITESPACE_RUN = re.compile(r"[ \t\u00a0]{2,}")
+
+
+def collapse_whitespace(text: str) -> str:
+    """Runs of two or more spaces, tabs or no-break spaces become one space; newlines are kept."""
+    return WHITESPACE_RUN.sub(" ", text)
 
 
 @dataclass
@@ -134,7 +146,32 @@ def gate_report(
             entry["pass"] = not reasons
             entry["fail_reasons"] = sorted(set(reasons))
         report["tokenizers"][name] = entry
+    report["whitespace_collapsed"] = _collapsed_report(candidates, baselines, references, domains, resamples)
     return report
+
+
+def _collapsed_report(candidates, baselines, references, domains, resamples) -> dict:
+    """The curated domains with whitespace runs collapsed: characters per token and, for candidates,
+    token reduction against every baseline and reference. Reported, not gated."""
+    curated = [d for d in CURATED if d in domains]
+    if not curated:
+        return {"domains": [], "runs": {}, "tokenizers": {}}
+    collapsed = {d: [collapse_whitespace(t) for t in domains[d]] for d in curated}
+    runs = {d: {"runs": sum(len(WHITESPACE_RUN.findall(t)) for t in domains[d]),
+                "chars_removed": sum(len(t) for t in domains[d]) - sum(len(t) for t in collapsed[d])}
+            for d in curated}
+    every = {**candidates, **baselines, **references}
+    counts = {name: {d: count(tok, collapsed[d]) for d in curated} for name, tok in every.items()}
+    for name in every:
+        counts[name]["curated"] = _pool(counts[name], curated)
+    out = {}
+    for name in every:
+        entry = {"chars_per_token": {d: summary(c)["chars_per_token"] for d, c in counts[name].items()}}
+        if name in candidates:
+            entry["vs"] = {b: {d: reduction(counts[name][d].tokens, counts[b][d].tokens, resamples)
+                               for d in counts[name]} for b in [*baselines, *references]}
+        out[name] = entry
+    return {"domains": [*curated, "curated"], "runs": runs, "tokenizers": out}
 
 
 def render_markdown(report: dict) -> str:
@@ -178,4 +215,41 @@ def render_markdown(report: dict) -> str:
             lines.append(f"| {b}{' (reference)' if role == 'reference' else ''} | " + " | ".join(
                 f"{rows[d]['reduction']:+.1%} [{rows[d]['lo']:+.1%}, {rows[d]['hi']:+.1%}]" for d in domains) + " |")
         lines.append("")
+    lines += _render_collapsed(report, ranked)
     return "\n".join(lines) + "\n"
+
+
+def _render_collapsed(report: dict, ranked: list) -> list[str]:
+    wc = report.get("whitespace_collapsed")
+    if not wc or not wc["domains"]:
+        return []
+    doms = wc["domains"]
+    lines = [
+        "## Whitespace-collapsed check (reported, not gated)\n",
+        ("The curated domains again, with every run of two or more spaces, tabs or no-break spaces collapsed to "
+         "one space. A tokenizer without whitespace-run tokens spends one token per space, so layout (for "
+         "example the space-aligned tables in legal annexes) can make a lead look larger than it is on the "
+         "language itself. Runs collapsed: " + "; ".join(
+            f"{d} {r['runs']:,} runs, {r['chars_removed']:,} characters removed" for d, r in wc["runs"].items())
+         + ".\n"),
+        "| tokenizer | role |" + "".join(f" {d} |" for d in doms), "|---|---|" + "---:|" * len(doms),
+    ]
+    toks = report["tokenizers"]
+    for name, e in ranked:
+        cpt = wc["tokenizers"][name]["chars_per_token"]
+        lines.append(f"| {name} | {e['role']} | " + " | ".join(f"{cpt[d]:.3f}" for d in doms) + " |")
+    others = [n for n, e in ranked if e["role"] != "candidate"]
+    if any(e["role"] == "candidate" for _, e in ranked):
+        lines += ["\nCurated token reduction, whitespace collapsed (95% paired-bootstrap interval):\n",
+                  "| candidate |" + "".join(
+                      f" vs {b}{' (reference)' if toks[b]['role'] == 'reference' else ''} |" for b in others),
+                  "|---|" + "---:|" * len(others)]
+        for name, e in ranked:
+            if e["role"] != "candidate":
+                continue
+            vs = wc["tokenizers"][name]["vs"]
+            lines.append(f"| {name} | " + " | ".join(
+                f"{vs[b]['curated']['reduction']:+.1%} [{vs[b]['curated']['lo']:+.1%}, {vs[b]['curated']['hi']:+.1%}]"
+                for b in others) + " |")
+    lines.append("")
+    return lines

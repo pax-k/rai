@@ -37,9 +37,21 @@ Train our own **byte-level BPE** with Hugging Face `tokenizers`:
   every token, and going from 64k to 128k adds roughly 25–45% compute at 500M
   ([inventory](../inventory/README.md)).
 - **Gate:** at least 20% fewer tokens than **each** of Llama 3, Gemma 3 and EuroLLM-9B's tokenizer (the
-  open multilingual baseline) on the curated set: held-out Wikipedia, legal text and books, measured with
-  `tokenizer/chars_per_token.py`. Web text is reported separately and not gated. Neurograf's 80k
-  tokenizer is reported as a reference, not a target.
+  open multilingual baseline) on the curated set: held-out Wikipedia, legal text and books, pooled and
+  weighted by tokens, measured with `tokenizer/chars_per_token.py`. All three domains must be present:
+  if one is missing, every candidate fails. The 20% bar is on the point estimate of the reduction. The
+  95% paired-bootstrap interval (over documents, 1,000 resamples) is reported, not gated. A candidate
+  also fails if any held-out document, in any domain, does not round-trip, or if a domain loses any diacritic. A
+  report built with `--max-docs`, other baselines or another bar is marked "not for the gate". Web
+  text is reported separately and not gated. Neurograf's 80k tokenizer is reported as a reference, not
+  a target. The report also scores the curated set with runs of spaces collapsed, reported and not
+  gated: the legal text's space-aligned tables cost a tokenizer without whitespace-run tokens one token
+  per space. With them collapsed, the candidates are within 2% of Neurograf on Romanian (64k is about 5%
+  behind), so any claimed tokenizer lead over Neurograf is English and layout, not Romanian prose.
+- **Legal text, for now:** until the institutional crawl exists, the curated set's legal text is
+  Romanian Wikisource's legislation (constitutions, laws, EU treaties, the Chamber's rules; 132
+  pages), and books are the rest of Wikisource, so no page counts twice. This is provisional: the
+  institutional source replaces it when it lands, and the gate is rerun.
 
 ## Why
 - Byte level means no character is ever unknown.
@@ -73,18 +85,13 @@ Train our own **byte-level BPE** with Hugging Face `tokenizers`:
   format most open tooling already supports.
 
 ## Open items
-- Retrain the local candidates in `artifacts/tokenizers/` (made before 27 December 2026) before comparing
-  them: they carry the earlier one-round normaliser.
+- Done in [spec 001](../../specs/001-tokenizer-candidates/): the script and language filter on the
+  tokenizer sample, and the 70% Romanian arm (`tokenizer/train.py --ro-share 0.7`).
+- Delete the obsolete `bpe-64k`, `bpe-96k` and `bpe-128k` in `artifacts/tokenizers/`: they carry the
+  earlier one-round normaliser. The spec 001 candidates (`bpe-*-ro48`, `bpe-*-ro70`) already carry the
+  two-round normaliser (manifests record commit `6860cc1`, the normaliser commit).
 - When pretraining data is tokenized, literal special-token strings in raw text (a web page that
   contains `<think>`) must be encoded as ordinary text, not as the special token.
-- A script and language filter on the tokenizer training sample: Cyrillic, German, Hungarian and other
-  non-Romanian text in FineWeb-RO inflates the vocabulary tail above about 200k
-  ([Neurograf, Section 3.10](https://arxiv.org/abs/2610.13134)).
-- A tokenizer-sample arm with about 70% Romanian (`tokenizer/train.py --ro-share 0.7`) next to the
-  45–50% default, weighed against efficiency on English. Neurograf's Romanian vocabulary reaches 96.3%
-  of native efficiency on English only at 800k entries, and 68.7% at 8k
-  ([Neurograf, Section 3.7](https://arxiv.org/abs/2610.13134)), so the effect at 64k–128k is an open
-  question.
 - Optional: a Unigram arm with a suffix-alignment metric. In
   [TF3-RO](https://doi.org/10.48550/arXiv.2601.10410) Unigram gives about 11% longer sequences, and its
   better morphology rests on manual inspection only, so byte-level BPE stays the default.
@@ -96,3 +103,5 @@ Train our own **byte-level BPE** with Hugging Face `tokenizers`:
   legal text or books): the team decides, weighing the curated domains first.
 - The April gate's tokenizer criterion fails: at least 20% fewer tokens than each of Llama 3, Gemma 3
   and EuroLLM-9B's tokenizer on the curated set.
+- The institutional crawl lands: legal text in the curated set moves from Wikisource legislation to
+  the institutional source, and the gate is rerun on every candidate.

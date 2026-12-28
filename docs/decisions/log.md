@@ -24,6 +24,8 @@ Cost and H100-hour figures come from [../inventory/cost-estimates.csv](../invent
 | Domain caps | Canonical URLs; each domain at most 1% of filtered text | Pending a result | Experiment 1 shows a better cap | [0001](../adr/0001-data-pipeline.md) |
 | Prototype mix | About 20B tokens, about 40% Romanian | Pending a result | The 30/40/50% test at 150M favours another share | [0006](../adr/0006-prototype-mix-and-april-gate.md) |
 | Tokenizer | Our own byte-level BPE; cased, diacritics kept; 64k, 96k or 128k, compared at equal non-embedding parameters by bits per byte and characters per token, the smallest within noise of the best, confirmed at 500M, and chosen for 1B–8B | Pending a result | The April gate's tokenizer condition fails: at least 20% fewer tokens than each of Llama 3, Gemma 3 and EuroLLM-9B's tokenizers on curated Romanian (held-out Wikipedia, legal text, books) | [0002](../adr/0002-tokenizer.md) |
+| Tokenizer gate reading | The 20% bar is on the point estimate of the curated reduction against each baseline; the 95% paired-bootstrap interval is reported, not gated; a candidate fails if any held-out document does not round-trip, or a domain loses any diacritic; reports with `--max-docs`, other baselines or another bar are not for the gate (27 December 2026) | Settled | The team prefers to gate on the lower bound | [0002](../adr/0002-tokenizer.md) |
+| Legal text in the tokenizer gate | Romanian Wikisource's legislation (132 pages) stands in until the institutional crawl exists; books are the rest of Wikisource (27 December 2026) | Pending a result | The institutional crawl lands: replace the stand-in and rerun the gate | [0002](../adr/0002-tokenizer.md) |
 | Special tokens | Reserve tokens for chat roles, tool calls and reasoning markers before the tokenizer is frozen | Settled | — | [0002](../adr/0002-tokenizer.md) |
 | Extending an existing tokenizer | Not planned | Settled | A 7–9B study shows gains | [0002](../adr/0002-tokenizer.md) |
 | Architecture | Dense Llama-style decoder: GQA, RoPE, RMSNorm, QK-norm, SwiGLU; 4k context | Settled | — | [0005](../adr/0005-architecture-and-size-ladder.md) |
@@ -115,10 +117,16 @@ Unigram.
 - At 150M the embeddings dominate: Neurograf's untied 80k embeddings are about 77% of its 160M model
   (Section 3.8). Hence vocabulary candidates are compared at equal non-embedding parameters, judged by
   bits per byte, and confirmed at 500M (prototype experiment 5).
-- Open items: a script and language filter on the tokenizer sample, since Cyrillic, German, Hungarian
-  and other non-Romanian text in FineWeb's Romanian data inflates the vocabulary tail above about 200k
-  (Section 3.10); optionally, when inflectional and derivational affixes enter the vocabulary
-  (Section 3.5).
+- The script and language filter on the tokenizer sample is done in spec 001, since Cyrillic, German,
+  Hungarian and other non-Romanian text in FineWeb's Romanian data inflates the vocabulary tail above
+  about 200k (Section 3.10). Open, optionally: when inflectional and derivational affixes enter the
+  vocabulary (Section 3.5).
+- Gate reading and legal stand-in (27 December 2026, proposed for 20 January): spec 001 gates on the
+  point estimate, not the interval's lower bound, and adds round-trip and diacritic checks on every
+  held-out document. On the local sample EuroLLM-9B is the binding baseline, and 96k-ro70 sits at
+  20.8% [19.9, 21.6] on Wikipedia and books: a lower-bound gate would fail it, the point estimate
+  passes it. No institutional crawl exists yet, so Wikisource's legislation stands in for legal
+  text, kept apart from the books domain.
 - Extending a tokenizer by continued BPE compressed 9.6% better on average (Qwen-2.5, 32k added tokens),
   but after continued pretraining Llama-3.2-3B scored 48.7 on Belebele-ET against 52.9 with its default
   tokenizer. At 1B there was no gain.

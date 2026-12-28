@@ -243,7 +243,7 @@ Then the gate report against Llama 3, Gemma 3 and EuroLLM-9B (the default baseli
 paired-bootstrap intervals; web and English are reported, not gated.
 
 ```bash
-uv run python tokenizer/chars_per_token.py --domain "wiki=eval/tokenizer/wiki.jsonl" "books=eval/tokenizer/books.jsonl" "legal=artifacts/heldout/legal.jsonl" "web=artifacts/heldout/web.jsonl" "en=artifacts/heldout/en.jsonl" --tokenizer "artifacts/tokenizers/bpe-*-ro*" --json reports/tokenizer/gate.json --markdown reports/tokenizer/gate.md
+uv run python tokenizer/chars_per_token.py --domain "wiki=eval/tokenizer/wiki.jsonl" "books=eval/tokenizer/books.jsonl" "legal=eval/tokenizer/legal.jsonl" "web=artifacts/heldout/web.jsonl" "en=artifacts/heldout/en.jsonl" --tokenizer "artifacts/tokenizers/bpe-*-ro*" --json reports/tokenizer/gate.json --markdown reports/tokenizer/gate.md
 ```
 
 `--ro-share` defaults to 0.475. All shares use one character budget, `--max-chars` (default 1e9) or

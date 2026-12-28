@@ -1,6 +1,6 @@
 {
-  "created": "2026-12-27T20:52:22+00:00",
-  "commit": "1045d216fe89fcfc7a8835605e1ba5d620514606-dirty",
+  "created": "2026-12-28T00:28:13+00:00",
+  "commit": "6860cc1082e8b57fd97c84b04c234f85679650c5-dirty",
   "fraction": 0.02,
   "min_chars": 1000000,
   "max_chars": 5000000,
@@ -13,6 +13,8 @@
       "fraction": 0.02,
       "where": null,
       "exclude": null,
+      "match": null,
+      "exclude_match": null,
       "files": {
         "corpora/wikipedia/20231101.ro/train-00000-of-00002.parquet": "3caae45c692dfa9b205225d2700ab756922700e522c9824aefeb43a075ce653a",
         "corpora/wikipedia/20231101.ro/train-00001-of-00002.parquet": "c8ee8de1caeac0abd6895db203c740fec4e699f54a3734239a4ec23bceaad565"
@@ -22,6 +24,26 @@
       "cnp_masked": 0,
       "path": "eval/tokenizer/wiki.jsonl"
     },
+    "legal": {
+      "source": "wikimedia/wikisource 20231201.ro (legislation pages; stand-in for the institutional source)",
+      "licence": "CC BY-SA 4.0 (Wikisource transcriptions; legislation is not subject to copyright, Law 8/1996 art. 9)",
+      "verified": false,
+      "committed": true,
+      "fraction": 1.0,
+      "where": null,
+      "exclude": null,
+      "match": {
+        "title": "^(Constitu[țţ]ia (Rom[âa]niei \\(\\d{4}\\)|Republicii )|Legea (nr\\. ?\\d|cu privire la |cet[ăa][țţ]eniei |presei )|Lege (pentru|privind) |Regulamentul (Camerei|legii) |Codul (penal|silvic) |Tratatul |TRATATUL |Acordul Averescu|Conven[țţ]ie (cu privire la|de armisti[țţ]iu)|Carta Organiza[țţ]iei Na[țţ]iunilor Unite|Decretul (No\\.|nr\\.) ?\\d|[ÎI]nalt ([dD]ecret|ordin de zi) nr\\. ?\\d|Hot[ăa]r[âa]rea CFSN |Ordonan[țţ]a de urgen[țţ][ăa] |Capitula[țţ]ia din \\d)"
+      },
+      "exclude_match": null,
+      "files": {
+        "corpora/wikisource/20231201.ro/train-00000-of-00001.parquet": "eb52fd71543a52bd0f90f2be18354ae09f8cef441e6d9affb5dc75127d693a40"
+      },
+      "docs": 132,
+      "chars": 4075814,
+      "cnp_masked": 0,
+      "path": "eval/tokenizer/legal.jsonl"
+    },
     "books": {
       "source": "wikimedia/wikisource 20231201.ro",
       "licence": "CC BY-SA 4.0 (public-domain works)",
@@ -30,16 +52,20 @@
       "fraction": 0.02,
       "where": null,
       "exclude": null,
+      "match": null,
+      "exclude_match": {
+        "title": "^(Constitu[țţ]ia (Rom[âa]niei \\(\\d{4}\\)|Republicii )|Legea (nr\\. ?\\d|cu privire la |cet[ăa][țţ]eniei |presei )|Lege (pentru|privind) |Regulamentul (Camerei|legii) |Codul (penal|silvic) |Tratatul |TRATATUL |Acordul Averescu|Conven[țţ]ie (cu privire la|de armisti[țţ]iu)|Carta Organiza[țţ]iei Na[țţ]iunilor Unite|Decretul (No\\.|nr\\.) ?\\d|[ÎI]nalt ([dD]ecret|ordin de zi) nr\\. ?\\d|Hot[ăa]r[âa]rea CFSN |Ordonan[țţ]a de urgen[țţ][ăa] |Capitula[țţ]ia din \\d)"
+      },
       "files": {
         "corpora/wikisource/20231201.ro/train-00000-of-00001.parquet": "eb52fd71543a52bd0f90f2be18354ae09f8cef441e6d9affb5dc75127d693a40"
       },
-      "docs": 237,
-      "chars": 2051739,
+      "docs": 235,
+      "chars": 2009651,
       "cnp_masked": 0,
       "path": "eval/tokenizer/books.jsonl"
     },
     "web": {
-      "source": "pipeline sample output (FineWeb-2, HPLT 2)",
+      "source": "pipeline output (FineWeb-2, HPLT 2; configs/full.yaml)",
       "licence": "per source (ADR 0001)",
       "verified": false,
       "committed": false,
@@ -48,12 +74,16 @@
       "exclude": {
         "source": "institutional"
       },
+      "match": null,
+      "exclude_match": null,
       "files": {
-        "outputs/sample/filtered/000_00000.parquet": "c2c3083261ebe1a5eee564626aa6ef537c44983f46966dabfe107264a2fb6b88",
-        "outputs/sample/filtered/000_00001.parquet": "310489c62571e0ea4017ff2120d288e532136fa0c12c715de058c501f4ec5daf"
+        "outputs/full/capped/000_00000.parquet": "4c840ec92667285de873a62965417aa0d91bd47a2e200bc274a041fd9542609c",
+        "outputs/full/capped/000_00001.parquet": "264ee3fd350e27cf1468c5f7b4bf5acd370acc512ffb4d623e109367ff99cf96",
+        "outputs/full/capped/000_00002.parquet": "d8f77969363dbfd1b0b8d72d6b5e88892134de168d8ef445052a4b02fff1118e",
+        "outputs/full/capped/000_00003.parquet": "11fde2d335fbf75166ac5eec9937234b14e7ba15c7a1ff94333e7837386ad746"
       },
-      "docs": 570,
-      "chars": 2089884,
+      "docs": 1526,
+      "chars": 5049056,
       "cnp_masked": 0,
       "path": "artifacts/heldout/web.jsonl"
     },
@@ -65,8 +95,10 @@
       "fraction": 1.0,
       "where": null,
       "exclude": null,
+      "match": null,
+      "exclude_match": null,
       "files": {
-        "corpora/other/en_edu/heldout.jsonl": "8737e4b8c974f9805c3ce3ede6255c13cab61f8c78229971476114ca395de50b"
+        "corpora/other_full/en_edu/heldout.jsonl": "8737e4b8c974f9805c3ce3ede6255c13cab61f8c78229971476114ca395de50b"
       },
       "docs": 230,
       "chars": 1001867,
@@ -74,7 +106,5 @@
       "path": "artifacts/heldout/en.jsonl"
     }
   },
-  "skipped": {
-    "legal": "no institutional source in the local sample (tasks T030)"
-  }
+  "skipped": {}
 }

@@ -59,11 +59,14 @@ day after `/speckit-analyze` and `/speckit-converge` (tasks.md, Phase 8).
   - Wikipedia: `wikimedia/wikipedia`, config `20231101.ro` (two parquet files, 467 MB), CC BY-SA 4.0.
   - Books: `wikimedia/wikisource`, config `20231201.ro` (one parquet file, 81 MB, 12,921 works),
     public-domain works, transcriptions CC BY-SA 4.0 (clarified in the spec). Romanian Wikisource also
-    holds legislation (e.g. *Constituția României (2003)*), which counts as books here unless the team
-    decides otherwise.
-  - Legal: the institutional source, selected from the pipeline output by `where: {source:
-    institutional}` on `metadata.source`; the pipeline merges sources into rank-named files, so a file
-    glob cannot select it. Not in the local sample run.
+    holds legislation (e.g. *Constituția României (2003)*), which is the legal domain for now and is
+    excluded from books (`exclude_match` on the title, the same pattern as legal's `match`).
+  - Legal, for now (tasks T030): Romanian Wikisource's legislation, 132 pages selected by a regex on the
+    title (`match`, `re.search`; the pattern is in `configs/tokenizer/heldout-full.yaml`), `fraction: 1.0`,
+    4.1M characters, committed. Provisional: the institutional source replaces it when crawled, selected
+    from the pipeline output by `where: {source: institutional}` (the pipeline merges sources into
+    rank-named files, so a file glob cannot select it), and the gate is rerun. The stand-in is older and
+    more formal than current legislation, and its annexes are space-aligned tables.
   - Web: pipeline output with `exclude: {source: institutional}`.
   - English: `corpora/other/en_edu/heldout.jsonl`, the split `data/fetch_other.py` already holds out of
     `train.parquet` (about 1.0M characters), with `fraction: 1.0`.
@@ -104,9 +107,8 @@ day after `/speckit-analyze` and `/speckit-converge` (tasks.md, Phase 8).
   every diacritic on every domain (curated or not). The lower bound is reported, not gated. A report
   with `--max-docs`, another `--gate` or other baselines is marked "not for the gate"; with no baselines
   or an incomplete curated set, every candidate fails with that reason.
-- **Open**: ADR 0002 and ADR 0006 state the 20% bar only. The round-trip and diacritic conditions and
-  the point-estimate rule are this spec's reading; they should be added to ADR 0002's gate when the team
-  reviews it.
+- **Proposed in ADR 0002** (tasks T029): the round-trip and diacritic conditions and the point-estimate
+  rule, this spec's reading, are now written into ADR 0002's gate for the team review on 20 January.
 - **Dependencies**: none new; the bootstrap is a few lines of standard-library code (`random.Random(0)`).
 
 ## R6. Candidate names, budget and reproducibility (FR-001, FR-005, SC-001)
@@ -128,6 +130,15 @@ day after `/speckit-analyze` and `/speckit-converge` (tasks.md, Phase 8).
 
 - Neurograf's 80k tokenizer is published with its models, e.g. `Neurograf/Neurograf-160M-Base`, as
   `tokenizer.pkl` (nanochat format) only. Unpickling a downloaded file runs code, so it is not loaded
-  here. It can be added with `--reference` once someone converts it to `tokenizer.json` with a reviewed,
-  non-executing reader (or asks the authors for a `tokenizer.json`). Until then the report has no
-  Neurograf row, and FR-008's reference is open (tasks T036).
+  here. `tokenizer/neurograf_to_json.py` checks the opcodes first (protocol 4, one `STACK_GLOBAL` for
+  `tiktoken.core.Encoding`, `NEWOBJ` on an empty tuple, one literal state dict, `BUILD`), then unpickles
+  with a `find_class` that returns a recording stub for that one class and refuses every other, and
+  converts the ranks and `pat_str` to a byte-level BPE `tokenizer.json` (merges ordered by rank, as
+  transformers' `TikTokenConverter` does). It encodes every wiki, books and legal document as a rank-based BPE
+  does, and matches the `tokenizer.json` that `Neurograf/Neurograf-6B-Instruct` publishes, a second
+  source that needs no pickle. The report carries it with `--reference neurograf-80k=artifacts/references/neurograf-80k`.
+  Its vocabulary has no whitespace-run tokens, so the legal annexes' space-aligned tables cost it one
+  token per space; the gate report's whitespace-collapsed check (runs of 2+ spaces, tabs or no-break
+  spaces collapsed to one, curated domains only, reported and not gated) separates that layout effect
+  from Romanian: collapsed, the candidates range from 5.5% more tokens than Neurograf (64k-ro48) to 1.8%
+  fewer (128k-ro70).

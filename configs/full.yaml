@@ -1,0 +1,86 @@
+# Tokenizer-scale run (specs/001-tokenizer-candidates, quickstart steps 1 and 4): about 1M documents
+# (500k per open web source) through every stage, enough for ~1.4B Romanian characters after
+# filtering, held-out exclusion and the domain cap. Same settings as configs/sample.yaml otherwise.
+# `limit` is per task: 4 tasks x 125,000 = 500,000 documents per source.
+# CulturaX (gated) and FuLG stay off; the institutional source does not exist yet (tasks T030).
+output_dir: outputs/full
+workers: 4
+
+lid:
+  enabled: true
+  backend: glotlid        # used by FineWeb-2; "ft176" is the fallback
+  threshold: 0.65         # TODO tune on the gold set (ADR 0001)
+
+diacritics:
+  threshold: 0.005        # below this share of letters = nearly diacritic-free
+  min_letters: 200
+
+lexical:                  # Neurograf, Section 2.7; fits per source come from data/lexical.py
+  max_ratio: 0.15         # distinct/total words below this, at min_words or more = degenerate
+  min_words: 500
+  punct_threshold: 0.3    # punctuation share of visible characters; prose is a few percent
+  punct_min_chars: 200
+
+dedup:
+  tasks: 4
+  num_buckets: 14         # FineWeb settings
+  hashes_per_bucket: 8
+  n_grams: 5
+
+line_filter:               # RoBaseLM and Neurograf Appendix A.2; removed lines are counted in metadata
+  min_chars: 8            # RoBaseLM uses 40, which also drops dialogue and headings
+  max_nonletter: 0.5      # digit tables and symbol runs
+  boilerplate_max_chars: 120
+  min_doc_chars: 200      # documents shorter than this after cleaning go to removed/lines
+
+filters:
+  tasks: 4
+  fineweb_quality: {}     # defaults; FineWeb-2 tunes these per language
+  gopher_quality: {}      # TODO calibrate on Romanian (FuLG did not)
+
+decontamination:
+  n: 13                   # word n-grams shared with any evaluation item
+  min_words: 6            # shorter items match whole; items under 6 words are counted as unchecked
+  paths: []               # exported items, e.g. eval/decontam/*.jsonl; empty = skipped until the sets exist
+  text_keys: []           # fields joined per item, e.g. [question, choices, answer]; empty = `text`
+
+domain_cap:
+  max_share: 0.01         # no domain above 1% of all filtered characters; TODO tune on experiment 1
+  exempt_sources: []      # curated sources not capped, e.g. institutional portals
+
+sources:
+  - name: fineweb2
+    kind: hf
+    dataset: HuggingFaceFW/fineweb-2
+    options: {name: ron_Latn, split: train}
+    limit: 125000
+    tasks: 4
+    shuffle_files: true       # files are ordered by crawl; without this the sample is all 2014–2017
+
+  - name: hplt2
+    kind: hf
+    dataset: HPLT/HPLT2.0_cleaned
+    options: {name: ron_Latn, split: train}
+    limit: 125000
+    tasks: 4
+    shuffle_files: true
+
+  - name: culturax
+    kind: hf
+    dataset: uonlp/CulturaX   # gated: accept terms on the Hub, then `hf auth login`
+    options: {name: ro, split: train}
+    limit: 20000
+    enabled: false
+
+  - name: fulg
+    kind: hf
+    dataset: faur-ai/fulg     # ODC-BY; about 150B tokens
+    options: {split: train}
+    limit: 20000
+    enabled: false
+
+  - name: institutional
+    kind: jsonl               # extracted legal/administrative text, one {"text": ...} per line
+    path: corpora/institutional
+    glob: "*.jsonl*"
+    enabled: false

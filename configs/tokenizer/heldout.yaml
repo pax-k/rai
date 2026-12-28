@@ -5,6 +5,8 @@
 #   uv run hf download wikimedia/wikisource --repo-type dataset --include "20231201.ro/*" --local-dir corpora/wikisource
 # Selection: documents whose stable hash of "<domain>:<id>" is below `fraction`, taken in hash order up to
 # max_chars, so the set does not depend on file order. Per-domain fraction/min_chars/max_chars override.
+# `match` / `exclude_match` map a field (metadata, else the record's url or title) to a Python regular
+# expression, applied with re.search; a missing field never matches.
 fraction: 0.02
 min_chars: 1000000        # building fails below this per domain
 max_chars: 5000000
@@ -16,24 +18,31 @@ domains:
     verified: false
     files: ["corpora/wikipedia/20231101.ro/*.parquet"]
     commit: true            # written to eval/tokenizer/
+  # Provisional stand-in until the institutional crawl exists (tasks T030): the legislation pages of
+  # Romanian Wikisource, chosen by title (the pattern is explained in heldout-full.yaml). Every other
+  # Wikisource page stays in books, so no page counts in both. Once the crawl exists, legal reads the
+  # pipeline output with where: {source: institutional} and commit: false (ADR 0007).
+  legal:
+    source: wikimedia/wikisource 20231201.ro (legislation pages; stand-in for the institutional source)
+    licence: "CC BY-SA 4.0 (Wikisource transcriptions; legislation is not subject to copyright, Law 8/1996 art. 9)"
+    verified: false
+    files: ["corpora/wikisource/20231201.ro/*.parquet"]
+    match: {title: &legislation '^(Constitu[țţ]ia (Rom[âa]niei \(\d{4}\)|Republicii )|Legea (nr\. ?\d|cu privire la |cet[ăa][țţ]eniei |presei )|Lege (pentru|privind) |Regulamentul (Camerei|legii) |Codul (penal|silvic) |Tratatul |TRATATUL |Acordul Averescu|Conven[țţ]ie (cu privire la|de armisti[țţ]iu)|Carta Organiza[țţ]iei Na[țţ]iunilor Unite|Decretul (No\.|nr\.) ?\d|[ÎI]nalt ([dD]ecret|ordin de zi) nr\. ?\d|Hot[ăa]r[âa]rea CFSN |Ordonan[țţ]a de urgen[țţ][ăa] |Capitula[țţ]ia din \d)'}
+    fraction: 1.0
+    min_chars: 1000000
+    commit: true            # public Wikisource text, written to eval/tokenizer/
   books:
     source: wikimedia/wikisource 20231201.ro
     licence: CC BY-SA 4.0 (public-domain works)
     verified: false
     files: ["corpora/wikisource/20231201.ro/*.parquet"]
+    exclude_match: {title: *legislation}   # the legislation pages are the legal domain
     commit: true
-  legal:
-    source: institutional (configs/mix/prototype.yaml ro_institutional)
-    licence: public-sector reuse; check per publisher
-    verified: false
-    files: ["outputs/sample/capped/*.parquet"]
-    where: {source: institutional}        # metadata.source written by the pipeline's prepare stage
-    commit: false           # written to artifacts/heldout/ (ADR 0007)
   web:
     source: pipeline output (FineWeb-2, HPLT, CulturaX, FuLG)
     licence: per source (ADR 0001)
     verified: false
-    files: ["outputs/sample/capped/*.parquet"]
+    files: ["outputs/sample/capped/*.parquet"]   # needs the pipeline's cap stage (data/pipeline.py)
     exclude: {source: institutional}
     commit: false
   en:

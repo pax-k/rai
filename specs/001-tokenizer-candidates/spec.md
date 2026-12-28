@@ -213,7 +213,9 @@ tests/test_properties_encode_raw.py tests/test_properties_tokenizer_sample.py`, 
 - **Romanian Wikipedia** (held-out): Hub dump id to be fixed in the plan; CC BY-SA 4.0; `verified: false`
   until checked; no personal-data handling beyond CNP masking.
 - **Romanian legal text** (held-out): the institutional source already in `configs/mix/prototype.yaml`;
-  public-sector reuse, checked per publisher; CNP-masked upstream.
+  public-sector reuse, checked per publisher; CNP-masked upstream. Until it is crawled, Romanian
+  Wikisource's legislation stands in (tasks T030; legislation is not protected by copyright, Law 8/1996
+  art. 9).
 - **Romanian books** (held-out): Romanian Wikisource (ro.wikisource.org) dump, id to be fixed in the
   plan; public-domain works, transcriptions under CC BY-SA 4.0 (attribution kept in the manifest);
   `verified: false` until checked; no personal data expected.
@@ -253,7 +255,7 @@ tests/test_properties_encode_raw.py tests/test_properties_tokenizer_sample.py`, 
 - The character budget, minimum frequency and seed stay as in the current script unless the plan
   justifies a change; training is CPU-only and fits on one machine.
 - The held-out set's manifests are committed. The Wikipedia and Wikisource texts may be committed too,
-  since CC BY-SA allows it with attribution; legal and web texts stay in `artifacts/`, outside the
+  since CC BY-SA allows it with attribution (so is the Wikisource legal stand-in); institutional legal and web texts stay in `artifacts/`, outside the
   repository and the Hub (ADR 0007).
 - Minimum size per domain: 1M characters, enough for stable bootstrap intervals over documents; the plan
   may raise it.

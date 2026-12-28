@@ -312,3 +312,85 @@ def test_romanian_only_sample_fails_when_empty(tmp_path):
     parts = prepare_parts([f], None, workdir=tmp_path / "w")
     with pytest.raises(SampleError):
         list(sample_texts(parts, 1.0, common_budget(parts, [1.0], 10**9)))
+
+
+# --- held-out selection by regex on a field (tasks T030) -------------------------
+
+LEGISLATION = r"^(Constituția |Legea nr\.|Tratatul )"
+
+
+def wikisource_like(tmp_path):
+    return write_jsonl(tmp_path / "ws.jsonl", [
+        {"id": "c", "title": "Constituția României (2003)", "text": "Art. 1. România este stat național."},
+        {"id": "l", "title": "Legea nr.59 din 1974", "text": "Art. 1. Sistematizarea teritoriului."},
+        {"id": "t", "title": "Tratatul privind Uniunea Europeană/Titlul II", "text": "Articolul 2. Uniunea."},
+        {"id": "g", "title": "Legenda ciocârliei", "text": "A fost odată o fată de împărat."},
+        {"id": "p", "title": "Tratat la psihiatrie", "text": "Un tratat, nu o lege."},
+        {"id": "n", "text": "O pagină fără titlu."},
+    ])
+
+
+def selected_ids(cfg, tmp_path, domain, public=True):
+    build_heldout(cfg, tmp_path / "p", tmp_path / "q")
+    path = tmp_path / ("p" if public else "q") / f"{domain}.jsonl"
+    return sorted(json.loads(x)["id"] for x in path.read_text().splitlines())
+
+
+def test_match_selects_by_title_regex(tmp_path):
+    f = wikisource_like(tmp_path)
+    cfg = {"fraction": 1.0, "min_chars": 0, "domains": {
+        "legal": {"source": "s", "licence": "l", "files": [f], "match": {"title": LEGISLATION}, "commit": True}}}
+    # search, anchored by ^: "Legenda" and "Tratat la" do not match; a page without a title never does
+    assert selected_ids(cfg, tmp_path, "legal") == ["c", "l", "t"]
+
+
+def test_match_uses_search_and_metadata_before_title(tmp_path):
+    f = write_jsonl(tmp_path / "m.jsonl", [
+        {"id": "a", "title": "Despre Legea nr. 8", "text": "un text"},
+        {"id": "b", "title": "Altceva", "text": "alt text", "metadata": {"title": "Legea nr. 8"}},
+    ])
+    out, _ = select_heldout(iter_docs([f]), "x", 1.0, 100, match={"title": r"Legea nr\."})
+    assert sorted(d.id for d in out) == ["a", "b"]  # re.search: anywhere in the value; metadata wins
+    out, _ = select_heldout(iter_docs([f]), "x", 1.0, 100, match={"missing": "."})
+    assert out == []  # a missing field never matches
+
+
+def test_exclude_match_drops_and_domains_are_disjoint(tmp_path):
+    f = wikisource_like(tmp_path)
+    dom = {"source": "s", "licence": "l", "files": [f], "commit": True}
+    cfg = {"fraction": 1.0, "min_chars": 0, "domains": {
+        "legal": {**dom, "match": {"title": LEGISLATION}},
+        "books": {**dom, "exclude_match": {"title": LEGISLATION}},
+    }}
+    legal = selected_ids(cfg, tmp_path, "legal")
+    books = sorted(json.loads(x)["id"] for x in (tmp_path / "p/books.jsonl").read_text().splitlines())
+    summary = json.loads((tmp_path / "p/manifest.json").read_text())["domains"]
+    assert books == ["g", "n", "p"]  # a page without a title is kept by exclude_match
+    assert not set(legal) & set(books) and len(legal) + len(books) == 6
+    assert summary["legal"]["match"] == {"title": LEGISLATION} and summary["legal"]["exclude_match"] is None
+    assert summary["books"]["exclude_match"] == {"title": LEGISLATION} and summary["books"]["match"] is None
+
+
+@pytest.mark.parametrize("key,value", [("match", {"title": "(unclosed"}), ("exclude_match", {"title": "[a-"}),
+                                       ("match", {"title": 3}), ("match", "^Legea")])
+def test_bad_match_is_a_config_error_before_reading(tmp_path, key, value):
+    cfg = heldout_cfg()
+    cfg["domains"]["wiki"][key] = value
+    cfg["domains"]["web"]["files"] = [str(tmp_path / "nothing*.jsonl")]  # not reached: checked first
+    with pytest.raises(HeldoutError, match=f"'wiki'.*{key}"):
+        build_heldout(cfg, tmp_path / "p", tmp_path / "q")
+    assert not (tmp_path / "p").exists()
+
+
+def test_bad_regex_prints_error(tmp_path):
+    import importlib.util
+
+    spec = importlib.util.spec_from_file_location("heldout_cli", Path(__file__).parents[1] / "tokenizer/heldout.py")
+    cli = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli)
+    cfg = heldout_cfg()
+    cfg["domains"]["books"]["match"] = {"title": "(unclosed"}
+    (tmp_path / "c.yaml").write_text(json.dumps(cfg))  # JSON is YAML
+    with pytest.raises(SystemExit) as e:
+        cli.main([str(tmp_path / "c.yaml"), "--out-public", str(tmp_path / "p"), "--out-private", str(tmp_path / "q")])
+    assert str(e.value).startswith("error: held-out domain 'books': match.title is not a valid regular expression")

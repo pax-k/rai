@@ -36,7 +36,8 @@ all four hold:
    multilingual baseline's tokenizer (EuroLLM-9B's, whichever open multilingual model experiment 7
    scores) on the curated set (held-out Wikipedia, legal text
    and books), measured with `tokenizer/chars_per_token.py`. Web text is reported separately and not
-   gated. Neurograf's 80k tokenizer is reported as a reference, not a target.
+   gated. Neurograf's 80k tokenizer is reported as a reference, not a target. How the bar is read
+   (point estimate, round-trip and diacritics) and what stands in for legal text are in ADR 0002's gate.
 3. At least 30B Romanian tokens pass the quality bar.
 4. Compute is allocated for the next runs.
 

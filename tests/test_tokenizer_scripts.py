@@ -357,3 +357,34 @@ def test_verify_copy_compares_published_hashes(monkeypatch):
     assert verify("off", "same")["identical"] is True
     assert verify("off", "changed")["identical"] is False
     assert verify("off", "missing")["identical"] is False  # cannot check: not verified
+
+
+def test_collapse_whitespace_keeps_newlines_and_single_spaces():
+    from rai.tokenizer_gate import collapse_whitespace
+
+    assert collapse_whitespace("a  b\t\tc\u00a0\u00a0 d\n\ne f") == "a b c d\n\ne f"
+    assert collapse_whitespace("Bacău    12\n  Iași") == "Bacău 12\n Iași"
+
+
+def test_whitespace_collapsed_check_is_reported_not_gated(trained):
+    good = Tokenizer.from_file(str(trained / "a/bpe-0k-ro48/tokenizer.json"))
+    domains = fixture_domains()
+    domains["legal"] = [t.replace(" ", "      ") for t in domains["legal"]]
+    rep = gate_report({"cand": good}, {"same": good}, {"ref": weak_tokenizer()}, domains, resamples=20)
+    wc = rep["whitespace_collapsed"]
+    assert wc["domains"] == ["wiki", "legal", "books", "curated"]
+    assert wc["runs"]["legal"]["runs"] > 0 and wc["runs"]["wiki"]["chars_removed"] == 0
+    assert wc["tokenizers"]["cand"]["chars_per_token"]["legal"] != rep["tokenizers"]["cand"]["domains"]["legal"]["chars_per_token"]
+    assert set(wc["tokenizers"]["cand"]["vs"]) == {"same", "ref"}
+    assert wc["tokenizers"]["cand"]["vs"]["same"]["curated"]["reduction"] == pytest.approx(0)
+    assert "vs" not in wc["tokenizers"]["ref"]
+    assert rep["tokenizers"]["cand"]["fail_reasons"] == ["curated reduction vs same is 0.00%, below 20%"]
+    md = render_markdown(rep)
+    assert "## Whitespace-collapsed check (reported, not gated)" in md and "vs ref (reference)" in md
+
+
+def test_whitespace_collapsed_check_without_curated_domains(trained):
+    good = Tokenizer.from_file(str(trained / "a/bpe-0k-ro48/tokenizer.json"))
+    rep = gate_report({"c": good}, {"w": weak_tokenizer()}, {}, {"web": ["un  text"]}, resamples=5)
+    assert rep["whitespace_collapsed"]["domains"] == []
+    assert "Whitespace-collapsed" not in render_markdown(rep)

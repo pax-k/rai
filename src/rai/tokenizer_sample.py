@@ -13,6 +13,7 @@ import datetime as _dt
 import gzip
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -223,17 +224,58 @@ def _matches_where(doc: Doc, where: dict | None, exclude: dict | None) -> bool:
     return not (exclude and hit(exclude))
 
 
+def _field(doc: Doc, key: str):
+    """A metadata value, or the record's url/title (Doc.extra) when metadata has no such key."""
+    return doc.metadata[key] if key in doc.metadata else doc.extra.get(key)
+
+
+def compile_match(cond: dict | None, what: str = "match") -> dict[str, re.Pattern]:
+    """{field: compiled regex} from a `match` / `exclude_match` config; HeldoutError if it is not one."""
+    if not cond:
+        return {}
+    if not isinstance(cond, dict):
+        raise HeldoutError(f"{what} must map a field to a regular expression, not {cond!r}")
+    out = {}
+    for k, v in cond.items():
+        if not isinstance(v, str):
+            raise HeldoutError(f"{what}.{k} must be a regular expression string, not {v!r}")
+        try:
+            out[k] = re.compile(v)
+        except re.error as e:
+            raise HeldoutError(f"{what}.{k} is not a valid regular expression: {e}") from None
+    return out
+
+
+def _matches_regex(doc: Doc, match: dict[str, re.Pattern], exclude_match: dict[str, re.Pattern]) -> bool:
+    """`match`: every field must be present and match; `exclude_match`: any present field that matches drops it.
+
+    Patterns use re.search, so they match anywhere in the value unless anchored with ^ or $. A field is
+    looked up in the metadata first, then in the record's url and title. A missing field never matches.
+    """
+
+    def hit(k: str, pat: re.Pattern) -> bool:
+        v = _field(doc, k)
+        return v is not None and pat.search(str(v)) is not None
+
+    if not all(hit(k, p) for k, p in match.items()):
+        return False
+    return not any(hit(k, p) for k, p in exclude_match.items())
+
+
 def select_heldout(docs: Iterable[Doc], domain: str, fraction: float, max_chars: int,
-                   where: dict | None = None, exclude: dict | None = None) -> tuple[list[Doc], int]:
+                   where: dict | None = None, exclude: dict | None = None,
+                   match: dict | None = None, exclude_match: dict | None = None) -> tuple[list[Doc], int]:
     """Held-out documents for one domain, independent of file order, and the number of CNPs masked.
 
-    Every document passing `where`/`exclude` with stable_fraction(domain:id) < fraction is a candidate;
+    Every document passing `where`/`exclude` (metadata values) and `match`/`exclude_match` (regular
+    expressions, see _matches_regex) with stable_fraction(domain:id) < fraction is a candidate;
     candidates are taken in order of that hash until max_chars is reached (a soft limit: the
     last document is taken whole, so a domain can exceed it by one document). Texts are normalised, then CNP-masked.
     """
+    inc, exc = compile_match(match, "match"), compile_match(exclude_match, "exclude_match")
     cands = []
     for d in docs:
-        if not _matches_where(d, where, exclude):
+        if not _matches_where(d, where, exclude) or not _matches_regex(d, inc, exc):
             continue
         key = stable_fraction(f"{domain}:{d.id}")
         if key < fraction:
@@ -256,7 +298,9 @@ def build_heldout(cfg: dict, out_public: Path, out_private: Path, created: str |
     All domains are selected and checked first; nothing is written if any fails (no licence, a duplicate
     ID, fewer than min_chars characters). Each directory is written to a temporary directory and moved
     into place. The manifest describes every domain, public and private, and is written to both
-    directories. Domains with `enabled: false` are skipped and listed as such.
+    directories. Domains with `enabled: false` are skipped and listed as such. A domain selects documents
+    with `where`/`exclude` (metadata values) and `match`/`exclude_match` ({field: regex}, re.search on a
+    metadata value or the record's url/title; an invalid regex is an error before any file is read).
     """
     fraction = float(cfg.get("fraction", 0.02))
     min_chars, max_chars = int(float(cfg.get("min_chars", 1e6))), int(float(cfg.get("max_chars", 5e6)))
@@ -269,6 +313,11 @@ def build_heldout(cfg: dict, out_public: Path, out_private: Path, created: str |
         for key in ("source", "licence", "files"):
             if not d.get(key):
                 raise HeldoutError(f"held-out domain {domain!r} has no {key}")
+        for key in ("match", "exclude_match"):
+            try:
+                compile_match(d.get(key), key)
+            except HeldoutError as e:
+                raise HeldoutError(f"held-out domain {domain!r}: {e}") from None
     selected: dict[str, tuple[dict, list[Doc], dict]] = {}
     skipped = {k: d.get("reason", "disabled in config") for k, d in cfg["domains"].items() if k not in enabled}
     for domain, d in enabled.items():
@@ -280,7 +329,7 @@ def build_heldout(cfg: dict, out_public: Path, out_private: Path, created: str |
         dmin = int(float(d.get("min_chars", min_chars)))
         dmax = int(float(d.get("max_chars", max_chars)))
         docs, masked = select_heldout(iter_docs(files, d.get("text_key", "text")), domain, frac, dmax,
-                                      d.get("where"), d.get("exclude"))
+                                      d.get("where"), d.get("exclude"), d.get("match"), d.get("exclude_match"))
         ids = Counter(x.id for x in docs)
         if dup := [i for i, c in ids.items() if c > 1]:
             raise HeldoutError(f"held-out domain {domain!r} has duplicate document IDs, e.g. {dup[:3]}")
@@ -290,7 +339,8 @@ def build_heldout(cfg: dict, out_public: Path, out_private: Path, created: str |
         entry = {
             "source": d["source"], "licence": d["licence"], "verified": bool(d.get("verified", False)),
             "committed": bool(d.get("commit")), "fraction": frac, "where": d.get("where"),
-            "exclude": d.get("exclude"), "files": {_rel(p): file_sha256(p) for p in files},
+            "exclude": d.get("exclude"), "match": d.get("match"), "exclude_match": d.get("exclude_match"),
+            "files": {_rel(p): file_sha256(p) for p in files},
             "docs": len(docs), "chars": chars, "cnp_masked": masked,
             "path": str((out_public if d.get("commit") else out_private) / f"{domain}.jsonl"),
         }

@@ -7,14 +7,15 @@ so older candidates are not scored by accident; globs are expanded, quote them).
 
     uv run python tokenizer/chars_per_token.py \
         --domain "wiki=eval/tokenizer/wiki.jsonl" "books=eval/tokenizer/books.jsonl" \
-                 "legal=artifacts/heldout/legal.jsonl" "web=artifacts/heldout/web.jsonl" \
+                 "legal=eval/tokenizer/legal.jsonl" "web=artifacts/heldout/web.jsonl" \
                  "en=artifacts/heldout/en.jsonl" \
         --tokenizer "artifacts/tokenizers/bpe-*-ro*" \
         --json reports/tokenizer/gate.json --markdown reports/tokenizer/gate.md
 
 wiki, legal and books form the curated set the 20% bar is measured on; other domains are reported for
 token reduction, though round-trip failures and lost diacritics fail a candidate on any domain.
-Literal special-token strings in the texts are encoded as ordinary text by every tokenizer. Texts are
+The curated domains are also scored with whitespace runs collapsed (reported, not gated; see
+rai.tokenizer_gate). Literal special-token strings in the texts are encoded as ordinary text by every tokenizer. Texts are
 normalised (NFC, cedilla -> comma-below) before scoring, so the comparison is fair to every tokenizer.
 The report embeds the held-out and candidate manifests and the commit. A run with --max-docs, another
 --gate or other baselines is marked "not for the gate".
@@ -30,9 +31,9 @@ gate" unless its tokenizer files (tokenizer.json, tokenizer_config.json, special
 added_tokens.json, tokenizer.model) have the same hashes as the official repo's, which the Hub publishes
 even for gated repos.
 
-Neurograf's 80k tokenizer (--reference) is published only as a pickle (Neurograf/Neurograf-160M-Base,
-tokenizer.pkl); unpickling a downloaded file runs code, so it needs a reviewed conversion to
-tokenizer.json before it can be passed here.
+Neurograf's 80k tokenizer (--reference) is published as a pickle (Neurograf/Neurograf-160M-Base,
+tokenizer.pkl); tokenizer/neurograf_to_json.py converts it without running it:
+--reference neurograf-80k=artifacts/references/neurograf-80k.
 """
 
 from __future__ import annotations
