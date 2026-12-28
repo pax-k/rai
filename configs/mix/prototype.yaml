@@ -30,9 +30,9 @@ sources:
     verified: false
 
   code:
-    description: Educational code, mostly Python
-    hub: HuggingFaceTB/stack-edu
-    licence: per-file licences from The Stack v2; contents come from Software Heritage
+    description: Educational code in many languages (Stack-Edu, with file contents)
+    hub: common-pile/stackv2_edu_filtered   # Stack-Edu with contents; HuggingFaceTB/stack-edu ships ids only
+    licence: per-file licences from The Stack v2 (openly licensed repositories); permissive files only, see data/fetch_other.py
     verified: false
 
   maths:

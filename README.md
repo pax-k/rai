@@ -225,10 +225,17 @@ sample run), and the script sizes the others to match:
 uv run python data/fetch_other.py --ro-chars 96.6e6
 ```
 
-It streams FineWeb-Edu, FineMath and, until Stack-Edu's file contents are fetched, permissively licensed
-Python from codeparrot-clean, and writes `corpora/other/<name>/` with `train.parquet`, a held-out
+It streams FineWeb-Edu, FineMath and Stack-Edu code with file contents (Common Pile's
+`stackv2_edu_filtered`, files under a permissive licence only), and writes `corpora/other/<name>/` with `train.parquet`, a held-out
 `heldout.jsonl` and a `manifest.json` that records the dataset, licence, seed and sizes. To set sizes
-directly, pass `--chars code=3e7` and so on.
+directly, pass `--chars code=3e7` and so on. The tokenizer candidates of spec 001 were trained with
+permissively licensed Python from codeparrot-clean in place of Stack-Edu, and their manifests say so.
+
+For the 150M runs (experiment 2), the non-Romanian part at training volume, about 1.8B tokens:
+
+```bash
+uv run python data/fetch_other.py --chars en_edu=4.6e9 code=2.05e9 maths=1.03e9 --out corpora/other_150m
+```
 
 Build the held-out set first ([specs/001-tokenizer-candidates](specs/001-tokenizer-candidates/quickstart.md)):
 Wikipedia and Wikisource go to `eval/tokenizer/` (committed, CC BY-SA), legal, web and English text to

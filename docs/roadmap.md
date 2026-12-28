@@ -51,7 +51,8 @@ The critical path is to milestone A: the provenance helper, the training scaffol
 the launcher, checkpoint conversion and the bits-per-byte evaluator. The Romanian data is enough for
 it: `outputs/full/capped` holds about 0.6B tokens, and a 150M run's Romanian share (about 1.2B tokens)
 is 2 passes over it. The non-Romanian data is not: the `data/fetch_other.py` samples hold about 0.26B
-tokens against about 1.8B needed, so S5 must first fetch at the 150M volume (one run of the script).
+tokens against about 1.8B needed, so S5 fetched them at the 150M volume into `corpora/other_150m`
+(about 2.0B tokens; the tokenizer's English held-out documents are held out there too).
 The 500M confirmation (experiment 5) needs at least 1B unique Romanian tokens, so S4 has to process
 more of FineWeb-2 and HPLT before it.
 
@@ -129,7 +130,7 @@ What reaches the pipeline, and how the training mix is assembled from it. ADR 00
 | S2 | Institutional collection | Rate-limited downloaders for legislatie.just.ro, Monitorul Oficial and Parliament transcripts (ReJust after its reuse terms are recorded), respecting robots and TDM opt-outs; raw files with a manifest of URL, date, reuse terms and sha256; output `corpora/institutional/*.jsonl` | S1; reuse terms in the decision log | planned |
 | S3 | Institutional source on | Source enabled in the configs and exempt from the domain cap; a real selector for `ro_institutional` in `src/rai/mix.py`; the Wikisource legal stand-in in the tokenizer held-out set replaced and the gate rerun | S2, D6 | planned |
 | S4 | Experiment 1 at scale | CulturaX and FuLG enabled with FineWeb-2 and HPLT; full sources (or a recorded fixed fraction) through prepare and dedup; overlap and unique Romanian tokens per source, counted in tokens; `available_tokens` filled in `configs/mix/prototype.yaml`; domain cap tuned | D3; a gate-passing candidate tokenizer (counts redone with the frozen one as a follow-up); CulturaX terms accepted | planned |
-| S5 | Non-Romanian sources at training volume | FineWeb-Edu, FineMath and Stack-Edu contents (replacing the codeparrot-clean stand-in) fetched to the token budgets of the mix, permissive code licences only, with manifests. In two steps: first the 150M volume for experiment 2 (about 1.8B tokens across en_edu, code and maths, with Stack-Edu replacing codeparrot-clean), then the 1B mix's budgets | F1 | next (150M volume); planned (1B) |
+| S5 | Non-Romanian sources at training volume | FineWeb-Edu, FineMath and Stack-Edu contents (replacing the codeparrot-clean stand-in) fetched to the token budgets of the mix, permissive code licences only, with manifests. In two steps: first the 150M volume for experiment 2 (about 1.8B tokens across en_edu, code and maths, with Stack-Edu replacing codeparrot-clean), then the 1B mix's budgets | F1 | done for the 150M volume (`corpora/other_150m`: 4.6B, 2.05B and 1.03B characters, about 2.0B tokens with `bpe-64k-ro70`); planned (1B) |
 | S6 | Licence register | CulturaX and HPLT licence checks (ADR 0007 open item); every source's licence URL, date checked, redistribution and attribution recorded; `verified: true` only with that evidence; a `--release` mode in the mix validator that fails on any unverified source | — | planned |
 | S7 | Mix builder | Budgets per source and stage turned into document streams; parameterised Romanian share (experiment 3) and diacritic arms (experiment 4); tokenizer held-out documents excluded; four-epoch limit and no source exhaustion enforced; composition logged; manifest. The 150M arms use a provisional mix from `outputs/full/capped` and the `data/fetch_other.py` samples. For experiment 2 the provisional version must give every vocabulary arm the same documents | M2 for the 150M arms; S4 (`available_tokens`), S5 and D4 (anneal tier) for the 1B mix | planned |
 
@@ -223,8 +224,7 @@ guards in code.
 The priority is choosing the vocabulary (T2): experiment 2 at 150M, then its 500M confirmation.
 
 1. **F1 run provenance**: done ([spec 002](../specs/002-run-provenance/spec.md)); every later item writes a manifest with `rai.manifest`.
-2. **M1 training scaffold**, **E1 eval provenance** and **S5 at the 150M volume** (a fetch, *no spec* if
-   only sizes change), in parallel. Experiment 2's arms are the three ro70 candidates.
+2. **M1 training scaffold**, **E1 eval provenance** and **S5 at the 150M volume** (done), in parallel. Experiment 2's arms are the three ro70 candidates.
 3. **M2 tokenized shards**, **M4 checkpoint conversion**, **E2 `ro_bpb`** and the provisional **S7**
    (same documents for every vocabulary arm, held-out documents excluded), in parallel.
 4. **M3 launch and run manifest**: milestone A, the first 150M run.
