@@ -41,16 +41,19 @@ Technical checkpoints, each reached when the items listed are done.
 
 | Milestone | Needs | Unlocks |
 |---|---|---|
-| **A. First 150M run scored** | F1, M1, M2, M3, M4, E1, E2 | Experiment 2; experiments 3 and 4 once S7 exists |
+| **A. First 150M run scored** | F1, M1, M2, M3, M4, E1, E2; S5 and S7 at the 150M volume | Experiment 2; experiments 3 and 4 once S7 exists |
 | **B. Vocabulary frozen** | T3 (after T1 and T2: X2, X5) | Tokenizer release (R4); final token counts |
 | **C. Prototype mix frozen** | D1, D4, S4, S5, S7, E7 (decontamination on), B | Experiment 6 |
 | **D. 1B trained and scored** | X6, X7, E9, M5 | The April gate |
 | **E. Released** | R1–R7 | Public tokenizer, models, results |
 
 The critical path is to milestone A: the provenance helper, the training scaffold, tokenized shards,
-the launcher, checkpoint conversion and the bits-per-byte evaluator. None of it waits on new data: the
-first 150M runs can train on `outputs/full/capped` and the non-Romanian samples from
-`data/fetch_other.py`.
+the launcher, checkpoint conversion and the bits-per-byte evaluator. The Romanian data is enough for
+it: `outputs/full/capped` holds about 0.6B tokens, and a 150M run's Romanian share (about 1.2B tokens)
+is 2 passes over it. The non-Romanian data is not: the `data/fetch_other.py` samples hold about 0.26B
+tokens against about 1.8B needed, so S5 must first fetch at the 150M volume (one run of the script).
+The 500M confirmation (experiment 5) needs at least 1B unique Romanian tokens, so S4 has to process
+more of FineWeb-2 and HPLT before it.
 
 ```mermaid
 flowchart LR
@@ -62,6 +65,7 @@ flowchart LR
     F1 --> E1["E1 eval provenance"]
     E1 --> E2["E2 ro_bpb"]
     M3 --> A{{"A. first 150M run"}}
+    S5 --> A
     M4 --> A
     E2 --> A
     A --> X2["X2 vocab at 150M"] --> X5["X5 500M"]
@@ -125,9 +129,9 @@ What reaches the pipeline, and how the training mix is assembled from it. ADR 00
 | S2 | Institutional collection | Rate-limited downloaders for legislatie.just.ro, Monitorul Oficial and Parliament transcripts (ReJust after its reuse terms are recorded), respecting robots and TDM opt-outs; raw files with a manifest of URL, date, reuse terms and sha256; output `corpora/institutional/*.jsonl` | S1; reuse terms in the decision log | planned |
 | S3 | Institutional source on | Source enabled in the configs and exempt from the domain cap; a real selector for `ro_institutional` in `src/rai/mix.py`; the Wikisource legal stand-in in the tokenizer held-out set replaced and the gate rerun | S2, D6 | planned |
 | S4 | Experiment 1 at scale | CulturaX and FuLG enabled with FineWeb-2 and HPLT; full sources (or a recorded fixed fraction) through prepare and dedup; overlap and unique Romanian tokens per source, counted in tokens; `available_tokens` filled in `configs/mix/prototype.yaml`; domain cap tuned | D3; a gate-passing candidate tokenizer (counts redone with the frozen one as a follow-up); CulturaX terms accepted | planned |
-| S5 | Non-Romanian sources at training volume | FineWeb-Edu, FineMath and Stack-Edu contents (replacing the codeparrot-clean stand-in) fetched to the token budgets of the mix, permissive code licences only, with manifests | F1 | planned |
+| S5 | Non-Romanian sources at training volume | FineWeb-Edu, FineMath and Stack-Edu contents (replacing the codeparrot-clean stand-in) fetched to the token budgets of the mix, permissive code licences only, with manifests. In two steps: first the 150M volume for experiment 2 (about 1.8B tokens across en_edu, code and maths, with Stack-Edu replacing codeparrot-clean), then the 1B mix's budgets | F1 | next (150M volume); planned (1B) |
 | S6 | Licence register | CulturaX and HPLT licence checks (ADR 0007 open item); every source's licence URL, date checked, redistribution and attribution recorded; `verified: true` only with that evidence; a `--release` mode in the mix validator that fails on any unverified source | — | planned |
-| S7 | Mix builder | Budgets per source and stage turned into document streams; parameterised Romanian share (experiment 3) and diacritic arms (experiment 4); tokenizer held-out documents excluded; four-epoch limit and no source exhaustion enforced; composition logged; manifest. The 150M arms use a provisional mix from `outputs/full/capped` and the `data/fetch_other.py` samples | M2 for the 150M arms; S4 (`available_tokens`), S5 and D4 (anneal tier) for the 1B mix | planned |
+| S7 | Mix builder | Budgets per source and stage turned into document streams; parameterised Romanian share (experiment 3) and diacritic arms (experiment 4); tokenizer held-out documents excluded; four-epoch limit and no source exhaustion enforced; composition logged; manifest. The 150M arms use a provisional mix from `outputs/full/capped` and the `data/fetch_other.py` samples. For experiment 2 the provisional version must give every vocabulary arm the same documents | M2 for the 150M arms; S4 (`available_tokens`), S5 and D4 (anneal tier) for the 1B mix | planned |
 
 ## Phase 3: Tokenizer
 
@@ -150,7 +154,7 @@ ADR 0003 governs it; ADR 0006 sets the gate it feeds.
 |---|---|---|---|---|
 | E0 | Runner and English suites | `eval/run.py` over `eval/suites.yaml`; English base and instruct suites; Colab baseline notebook; Neurograf nanochat-to-Transformers converter with logit checks | F0 | done |
 | E1 | Eval provenance and per-item logs | `--log_samples` always on, so paired bootstrap over items is possible; Hub revisions pinned; a manifest per run (F1); `--limit` results marked not for report (ADR 0003); byte-normalised multiple-choice scoring for cross-tokenizer comparison | F1 | next |
-| E2 | `ro_bpb` evaluator | Bits per byte per domain (web, Wikipedia, legal, as ADR 0003 sets; books reported, not used for decisions) on the held-out set for any Transformers model, with per-document outputs; generalised from the converter's check in `tools/convert_neurograf_model.py`; `ro_bpb` set to ready | E1; held-out set from spec 001 | next |
+| E2 | `ro_bpb` evaluator | Bits per byte per domain (web, Wikipedia, legal, as ADR 0003 sets; books reported, not used for decisions) on the held-out set for any Transformers model, with per-document outputs; generalised from the converter's check in `tools/convert_neurograf_model.py`; `ro_bpb` set to ready. Tests: bits per byte from per-token losses equals the byte-level total divided by UTF-8 bytes, whatever the tokenizer (a property test with two tokenizers on one text); per-document values summed match the pooled value; paired bootstrap over documents | E1; held-out set from spec 001 | next |
 | E3 | Grammar minimal pairs | 100 items with phenomenon tags as an lm-eval task; validator for NFC and comma-below | E1 | planned |
 | E4 | Native multiple-choice tasks | GRILE, RoMath and WWTBM-Ro as lm-eval tasks after licence checks; WWTBM breakdown (global, Romanian context, per topic) | E1 | planned |
 | E5 | Fresh question set | About 200 private questions; schema, validator and a task that reads from a private path, never the Hub | E1 | planned |
@@ -181,10 +185,10 @@ Each is an experiment spec with hypothesis, metric, pass/fail rule, H100-hour bu
 | ID | Experiment | Decision it informs | Depends on | Status |
 |---|---|---|---|---|
 | X1 | 1: cross-source overlap | Unique Romanian text; usable volume | = S4 | partial (500k documents each of FineWeb-2 and HPLT) |
-| X2 | 2: vocabulary at 150M | 64k, 96k or 128k, by bits per byte per domain at equal body, two seeds for the best | milestone A; gate-passing candidates | planned |
+| X2 | 2: vocabulary at 150M | 64k, 96k or 128k, by bits per byte per domain at equal body, two seeds for the best. Arms: one Romanian share for the three sizes (proposed: ro70, since 64k-ro48 fails the gate and the 70% candidates are better on Romanian; to confirm before the runs). Every arm trains on the same documents in the same order, so arms differ in tokens, not text, and bits per byte compare like with like. Tokenizer held-out documents excluded from training (S7). About 18 H100-hours | milestone A (with S5 and S7 at the 150M volume); gate-passing candidates | planned |
 | X3 | 3: Romanian share at 150M | 30%, 40% or 50% in the 1B mix | milestone A; S7 | planned |
 | X4 | 4: diacritics at 150M | Keep, drop or restore the nearly diacritic-free fifth | milestone A; D5; S7 | planned |
-| X5 | 5: 500M confirmation | Final 1B configuration; confirms or overturns the vocabulary | X2, X3, X4 | planned |
+| X5 | 5: 500M confirmation | Final 1B configuration; confirms or overturns the vocabulary. Needs at least 1B unique Romanian tokens (4 passes at most) | X2, X3, X4; S4 for at least 1B unique Romanian tokens | planned |
 | X6 | 6: 1B run, 20B tokens | The April result | X5, milestone C, M5 | planned |
 | X7 | 7: baselines in our harness | Where the prototype stands (Neurograf 560M and 1.5B, LLMic-3B, an open multilingual model) | E1 and E2 to start (English suites, `ro_bpb`); E4 and E5 for the native suite; E9 for the comparison | planned |
 | X8 | 8: Muon against AdamW | Optimizer for the next stage; also checks whether Megatron Core has layer-wise distributed Muon (ADR 0004 open item) | M3 | optional |
@@ -216,12 +220,19 @@ guards in code.
 
 ## Next specs, in order
 
+The priority is choosing the vocabulary (T2): experiment 2 at 150M, then its 500M confirmation.
+
 1. **F1 run provenance**: done ([spec 002](../specs/002-run-provenance/spec.md)); every later item writes a manifest with `rai.manifest`.
-2. **M1 training scaffold** and **E1 eval provenance**, in parallel.
-3. **M2 tokenized shards**, **M4 checkpoint conversion** and **E2 `ro_bpb`**, in parallel.
+2. **M1 training scaffold**, **E1 eval provenance** and **S5 at the 150M volume** (a fetch, *no spec* if
+   only sizes change), in parallel. Settle experiment 2's Romanian share (proposed: ro70).
+3. **M2 tokenized shards**, **M4 checkpoint conversion**, **E2 `ro_bpb`** and the provisional **S7**
+   (same documents for every vocabulary arm, held-out documents excluded), in parallel.
 4. **M3 launch and run manifest**: milestone A, the first 150M run.
-5. Meanwhile, off the critical path: **F2** (CI and licence), **D5** (diacritic
-   restoration, needed by experiment 4), **E4** and **E5** (native tasks and the fresh set, which the
+5. **X2**: three 150M runs and a second seed for the best; the smallest vocabulary within noise of the
+   best is the provisional choice.
+6. **S4** (enough of FineWeb-2 and HPLT for at least 1B unique Romanian tokens) and **D5**, then X3 and
+   X4, then **X5** at 500M; **T3** freezes the vocabulary (milestone B).
+7. Meanwhile, off the critical path: **F2** (CI and licence), **E4** and **E5** (native tasks and the fresh set, which the
    baselines and decontamination need). Baseline scoring (X7) can start on the English suites and
    `ro_bpb` as soon as E1 and E2 exist.
 
