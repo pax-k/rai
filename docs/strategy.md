@@ -135,7 +135,10 @@ what makes the model ours, and getting Romanian right here is cheap. Recorded in
   `tokenizer/chars_per_token.py`; web text is reported separately and not gated. Neurograf's 80k
   tokenizer is a reference, not a target: it needs only about 18% fewer tokens than the original Gemma tokenizer on lightly
   curated text (4.33 against 3.56 characters per token) and about 28% on heavily curated text (4.42
-  against 3.17) (Table 1); Gemma 3's is measured, not inferred. An English vocabulary loses most on legal text and
+  against 3.17) (Table 1); Gemma 3's is measured, not inferred. In our gate, with runs of spaces
+  collapsed (it spends a token per space, which inflates its count on tabular legal text), our 96k and
+  128k candidates are within 2% of it on the curated set and the 64k ones 4–6% behind
+  ([reports/tokenizer/gate.md](../reports/tokenizer/gate.md)); our lead is on English, not Romanian. An English vocabulary loses most on legal text and
   books (Section 3.7).
   Then bits per byte of 150M models trained with each candidate, as above.
 
