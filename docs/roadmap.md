@@ -185,7 +185,7 @@ Each is an experiment spec with hypothesis, metric, pass/fail rule, H100-hour bu
 | ID | Experiment | Decision it informs | Depends on | Status |
 |---|---|---|---|---|
 | X1 | 1: cross-source overlap | Unique Romanian text; usable volume | = S4 | partial (500k documents each of FineWeb-2 and HPLT) |
-| X2 | 2: vocabulary at 150M | 64k, 96k or 128k, by bits per byte per domain at equal body, two seeds for the best. Arms: one Romanian share for the three sizes (proposed: ro70, since 64k-ro48 fails the gate and the 70% candidates are better on Romanian; to confirm before the runs). Every arm trains on the same documents in the same order, so arms differ in tokens, not text, and bits per byte compare like with like. Tokenizer held-out documents excluded from training (S7). About 18 H100-hours | milestone A (with S5 and S7 at the 150M volume); gate-passing candidates | planned |
+| X2 | 2: vocabulary at 150M | 64k, 96k or 128k, by bits per byte per domain at equal body, two seeds for the best. Arms: `bpe-64k-ro70`, `bpe-96k-ro70` and `bpe-128k-ro70` (decided 28 December 2026: all three pass the gate, 64k-ro48 does not, and the 70% candidates are better on Romanian). Every arm trains on the same documents in the same order, so arms differ in tokens, not text, and bits per byte compare like with like. Tokenizer held-out documents excluded from training (S7). About 18 H100-hours | milestone A (with S5 and S7 at the 150M volume); gate-passing candidates | planned |
 | X3 | 3: Romanian share at 150M | 30%, 40% or 50% in the 1B mix | milestone A; S7 | planned |
 | X4 | 4: diacritics at 150M | Keep, drop or restore the nearly diacritic-free fifth | milestone A; D5; S7 | planned |
 | X5 | 5: 500M confirmation | Final 1B configuration; confirms or overturns the vocabulary. Needs at least 1B unique Romanian tokens (4 passes at most) | X2, X3, X4; S4 for at least 1B unique Romanian tokens | planned |
@@ -224,7 +224,7 @@ The priority is choosing the vocabulary (T2): experiment 2 at 150M, then its 500
 
 1. **F1 run provenance**: done ([spec 002](../specs/002-run-provenance/spec.md)); every later item writes a manifest with `rai.manifest`.
 2. **M1 training scaffold**, **E1 eval provenance** and **S5 at the 150M volume** (a fetch, *no spec* if
-   only sizes change), in parallel. Settle experiment 2's Romanian share (proposed: ro70).
+   only sizes change), in parallel. Experiment 2's arms are the three ro70 candidates.
 3. **M2 tokenized shards**, **M4 checkpoint conversion**, **E2 `ro_bpb`** and the provisional **S7**
    (same documents for every vocabulary arm, held-out documents excluded), in parallel.
 4. **M3 launch and run manifest**: milestone A, the first 150M run.

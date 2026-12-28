@@ -25,6 +25,7 @@ Cost and H100-hour figures come from [../inventory/cost-estimates.csv](../invent
 | Prototype mix | About 20B tokens, about 40% Romanian | Pending a result | The 30/40/50% test at 150M favours another share | [0006](../adr/0006-prototype-mix-and-april-gate.md) |
 | Tokenizer | Our own byte-level BPE; cased, diacritics kept; 64k, 96k or 128k, compared at equal non-embedding parameters by bits per byte and characters per token, the smallest within noise of the best, confirmed at 500M, and chosen for 1B–8B | Pending a result | The April gate's tokenizer condition fails: at least 20% fewer tokens than each of Llama 3, Gemma 3 and EuroLLM-9B's tokenizers on curated Romanian (held-out Wikipedia, legal text, books) | [0002](../adr/0002-tokenizer.md) |
 | Tokenizer gate reading | The 20% bar is on the point estimate of the curated reduction against each baseline; the 95% paired-bootstrap interval is reported, not gated; a candidate fails if any held-out document does not round-trip, or a domain loses any diacritic; reports with `--max-docs`, other baselines or another bar are not for the gate (27 December 2026) | Settled | The team prefers to gate on the lower bound | [0002](../adr/0002-tokenizer.md) |
+| Experiment 2 arms | The three 70% Romanian candidates: `bpe-64k-ro70`, `bpe-96k-ro70`, `bpe-128k-ro70`, trained on the same documents (28 December 2026) | Settled | Experiment 2's 64k arm wins and a lower Romanian share is wanted for English | [0002](../adr/0002-tokenizer.md) |
 | Gated baselines in the tokenizer gate | Llama 3 and Gemma 3 load from ungated copies whose tokenizer files match the official repos' published hashes, recorded in the report; no rerun on the official repos (28 December 2026) | Settled | A copy's files stop matching, or the official tokenizers change | [0002](../adr/0002-tokenizer.md) |
 | Legal text in the tokenizer gate | Romanian Wikisource's legislation (132 pages) stands in until the institutional crawl exists; books are the rest of Wikisource (27 December 2026) | Pending a result | The institutional crawl lands: replace the stand-in and rerun the gate | [0002](../adr/0002-tokenizer.md) |
 | Special tokens | Reserve tokens for chat roles, tool calls and reasoning markers before the tokenizer is frozen | Settled | — | [0002](../adr/0002-tokenizer.md) |
@@ -131,6 +132,10 @@ Unigram.
   text, kept apart from the books domain. On the full run a lower-bound rule would change one verdict:
   64k-ro70 (18.6% lower bound against Gemma 3) would fail; the point-estimate rule keeps it in
   experiment 2, where bits per byte decide.
+- Experiment 2 arms (28 December 2026, user decision): one Romanian share for every size, so the sweep
+  varies only the vocabulary. The 70% candidates all pass the gate (64k-ro48 fails at 19.94%), and
+  they need 0.5–0.9% fewer tokens than the 48% ones on curated Romanian, at a cost of 2–4% more tokens
+  on English (gate report).
 - Gated baselines (28 December 2026): Llama 3 and Gemma 3 are gated on the Hub, so the gate loads
   `NousResearch/Meta-Llama-3-8B` and `axolotl-mirrors/gemma-3-4b-pt` and checks every tokenizer file
   against the sha256 the Hub publishes for the official repo; all match, and `gate.json` records both
