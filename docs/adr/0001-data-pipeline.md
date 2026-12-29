@@ -98,3 +98,8 @@ residual spread and the word mass flagged as degenerate or punctuation-dominated
   boilerplate lines up to 120 characters. Its other rules (prices, SKU-like tokens, lines without a
   common Romanian verb form) are not adopted; test them only against the gold set
   ([Neurograf, Appendix A.2](https://arxiv.org/abs/2610.13134)).
+- Decontamination hardening (before freezing the 1B mix, roadmap `E7`): check benchmark fields
+  separately (`question`, `solution`, `answer`) rather than only their concatenation in
+  `rai.io.iter_items`; add a diacritic-folded secondary matching channel so diacritic-stripped web
+  copies of Romanian benchmark items are caught; verify with synthetic tests covering exact,
+  normalised and approximate matches (aligned with the RAI G2–G4 data-integrity protocol).

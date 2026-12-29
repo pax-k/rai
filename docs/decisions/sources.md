@@ -49,6 +49,8 @@ The sources behind the decisions in [log.md](log.md) and the ADRs in [../adr](..
 - [Replay and data efficiency, Kotha and Liang](https://arxiv.org/abs/2603.04964)
 - [Megatron-LM releases](https://github.com/NVIDIA/Megatron-LM/releases) (µP in Core 0.17.0)
 - [FP8 training on AMD GPUs with TorchTitan](https://pytorch.org/blog/fp8-training-on-amd-gpus-with-torchtitan-and-torchao-upstreaming-performance-improvements/)
+- [Token-length Bias in Minimal-pair Paradigm Datasets](https://aclanthology.org/2024.lrec-main.1410/),
+  Ueda, Mita, Oka and Komachi, LREC-COLING 2024
 
 **Licences and law**
 

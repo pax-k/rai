@@ -20,6 +20,17 @@ no published numbers (`eval/suites.yaml`, `eval/run.py`):
   at a mid-plateau checkpoint.
 - Multiple-choice tasks compared across tokenizers use byte-normalised continuation log-likelihood: the
   summed log-likelihood of the answer divided by its UTF-8 bytes, not per-token normalisation.
+- Minimal-pair grammar probes (`ro_grammar_pairs`) include counterbalanced pairs (inverting the
+  grammatical context so each form alternates as the correct continuation) and report raw
+  log-likelihood, byte-normalised log-likelihood and the preference flip rate between the two
+  ([Ueda et al., LREC-COLING 2024](https://aclanthology.org/2024.lrec-main.1410/)).
+- Generative Romanian math and QA tasks (`romath`, `openllm_ro` / `ro_gsm8k`) separate **answer
+  extraction**, **normalisation** and **final comparison**; keep the original strict score for
+  comparability and report format-normalised scores separately (Romanian thousand separators `.`,
+  decimal comma `,`, percentages, currencies/units, dates/times, spelled-out numbers and
+  cedilla `ş/ţ` vs. comma-below `ș/ț`), with a regression test for every confirmed parser bug.
+- Every new evaluation task includes **evaluator negative controls** (trivial baselines such as
+  constant, irrelevant or always-refuse outputs) to verify the scorer cannot be gamed.
 - Knowledge benchmarks are not used to judge 150M runs. 150M decisions use bits per byte per domain
   (web, Wikipedia, legal) and the grammar probe.
 - Baselines up to about 8B fit on one GPU, so they can be scored before the allocation, including on
@@ -44,8 +55,14 @@ Neurograf's evaluation shows why the rules above are needed
   same items is tighter than comparing two separate intervals.
 
 ## Open items
-- Add the Romanian task configs under `eval/tasks/`, after checking each dataset's licence.
-- Build the 100-item grammar probe (`ro_grammar_pairs`): a shared prefix with a correct and an
-  incorrect continuation, scored by log-likelihood.
-- Export each Romanian task's items to `eval/decontam/` (question, options and answer per item) so the
-  pipeline's decontamination step reads them (ADR 0001); weigh fresh items most.
+- Add the Romanian task configs under `eval/tasks/`, after checking each dataset's licence; check
+  reuse of Apache-2.0 task plugins from `Romanian-AI-Initiative/evaluation` (G4) where aligned.
+- Build the 100-item grammar probe (`ro_grammar_pairs`): counterbalanced minimal pairs with a shared
+  prefix and a correct/incorrect continuation, reporting raw log-likelihood, byte-normalised
+  log-likelihood and preference flip rate.
+- Export each Romanian task's items to `eval/decontam/` (question, solution and answer fields
+  checked separately, plus diacritic-folded matching) so the pipeline's decontamination step reads
+  them (ADR 0001); weigh fresh items most.
+- For post-training / instruct releases (roadmap `U4`), add two-axis Safety & Robustness evaluation
+  (Security × Task Utility, Secure Task Completion Rate, multi-seed consistency and always-refuse /
+  irrelevant negative controls, e.g. `rai-eval-sec` / `ro_injection`).
