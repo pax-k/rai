@@ -375,7 +375,11 @@ def compute_parity_metrics(
         raise ConversionError(
             f"logit shape mismatch: nanotron={tuple(nanotron_logits.shape)} vs hf={tuple(hf_logits.shape)}"
         )
-    tol = tolerance if tolerance is not None else (1e-2 if dtype == "bfloat16" else 1e-3)
+    # In bfloat16 (7 mantissa bits), 1 ULP for |logit| in [8, 16) is 0.0625, so comparing
+    # FlashAttention-2 + TritonRMSNorm (nanotron) vs SDPA + PyTorch RMSNorm (HF) over 8M logits
+    # legitimately sees 1-3 ULPs max_abs_diff while mean_abs_diff stays tiny (~3e-3..1e-2).
+    tol = tolerance if tolerance is not None else (0.25 if dtype == "bfloat16" else 1e-3)
+    mean_tol = (tolerance if tolerance is not None else 2e-2) if dtype == "bfloat16" else tol
     a = nanotron_logits.detach().cpu().float()
     b = hf_logits.detach().cpu().float()
     all_finite = bool(torch.isfinite(a).all().item() and torch.isfinite(b).all().item())
@@ -383,10 +387,11 @@ def compute_parity_metrics(
     max_abs_diff = float(diff.max().item()) if all_finite else float("inf")
     mean_abs_diff = float(diff.mean().item()) if all_finite else float("inf")
     return {
-        "passed": bool(all_finite and max_abs_diff < tol),
+        "passed": bool(all_finite and max_abs_diff < tol and mean_abs_diff < mean_tol),
         "max_abs_diff": max_abs_diff,
         "mean_abs_diff": mean_abs_diff,
         "tolerance": float(tol),
+        "mean_tolerance": float(mean_tol),
         "dtype": dtype,
         "all_finite": all_finite,
         "probe_shape": list(hf_logits.shape[:2]),
