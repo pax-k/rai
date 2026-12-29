@@ -462,7 +462,9 @@ def nanotron_forward_logits(checkpoint: Path, config_path: Path, probe_ids, *, d
         bsz, seq_len = probe_ids.shape
         device = torch.device("cuda")
         ids_cuda = probe_ids.to(device=device, dtype=torch.long)
-        pos_cuda = torch.arange(seq_len, device=device, dtype=torch.long).unsqueeze(0).expand(bsz, seq_len)
+        pos_cuda = (
+            torch.arange(seq_len, device=device, dtype=torch.long).unsqueeze(0).expand(bsz, seq_len).contiguous()
+        )
         with torch.no_grad():
             sharded_logits = model.model(input_ids=ids_cuda, position_ids=pos_cuda)
         return sharded_logits.view(bsz, seq_len, -1).detach().cpu()
