@@ -279,6 +279,30 @@ index 638d27d9..00000000 100644
  
          num_local_experts = config.moe_config.num_experts // parallel_config.expert_parallel_size
          self.merged_gate_up_proj = nn.Parameter(
+diff --git a/src/nanotron/nn/rotary.py b/src/nanotron/nn/rotary.py
+index 00000000..00000000 100644
+--- a/src/nanotron/nn/rotary.py
++++ b/src/nanotron/nn/rotary.py
+@@ -158,13 +158,13 @@ class FlashRotaryEmbedding(OrigFlashRotaryEmbedding):
+         seq_len_interpolation_factor=None,
+     ):
+         super().__init__(
+-            dim,
+-            base,
+-            interleaved,
+-            scale_base,
+-            pos_idx_in_fp32,
+-            device,
++            dim=dim,
++            base=base,
++            interleaved=interleaved,
++            scale_base=scale_base,
++            device=device,
+         )
++        self.pos_idx_in_fp32 = pos_idx_in_fp32
+         self.seq_len_interpolation_factor = seq_len_interpolation_factor
+ 
+     def _update_cos_sin_cache(self, seqlen, device=None, dtype=None):
 diff --git a/src/nanotron/optim/zero.py b/src/nanotron/optim/zero.py
 index b7beccdf..44c1ae52 100644
 --- a/src/nanotron/optim/zero.py
