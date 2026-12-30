@@ -8,6 +8,7 @@ The plan, decisions and resources for the Romanian LLM. Start with the overview,
 |---|---|
 | [overview.md](overview.md) | The story so far, in plain English |
 | [strategy.md](strategy.md) | The full strategy proposal: scaling, costs, capabilities and post-training |
+| [architecture-benchmark.md](architecture-benchmark.md) | 1B/3B/8B architecture benchmark vs. top open models, scientific papers, `X9` ablations and `U2` scale-up checklist |
 | [roadmap.md](roadmap.md) | Technical roadmap: phases, specs, milestones and the critical path to the first 150M run |
 | [plan/prototype-2027.md](plan/prototype-2027.md) | Prototype plan, February to April 2027: workstreams, experiments, the April gate |
 | [decisions/log.md](decisions/log.md) | Every decision with the options weighed and the evidence |
@@ -19,7 +20,8 @@ The plan, decisions and resources for the Romanian LLM. Start with the overview,
 | [adr/0007-hugging-face-hub.md](adr/0007-hugging-face-hub.md) | Releases on the Hugging Face Hub |
 | [adr/0008-development-process.md](adr/0008-development-process.md) | Development process: Spec Kit and property tests |
 | [../.specify/memory/constitution.md](../.specify/memory/constitution.md) | Constitution: the rules every spec, plan and change is checked against |
-| [diagrams.md](diagrams.md) | Diagrams: sovereignty ladder, roadmap and gate, timeline, pipeline, layers, size ladder, consortium, capabilities |
+| [diagrams.md](diagrams.md) | Diagrams: end-to-end master blueprint (executive + granular per-ID), sovereignty ladder, roadmap and gate, timeline, pipeline, layers, size ladder, consortium, capabilities |
+| [blueprint.html](blueprint.html) | Offline interactive end-to-end blueprint (executive flow, clickable per-ID dependency highlighter, live H100 cost & data supply calculator); synced by `tests/test_docs_sync.py` |
 | [inventory/README.md](inventory/README.md) | Resource inventory: how the CSVs are kept and regenerated |
 | [inventory/data-sources.csv](inventory/data-sources.csv) | Romanian and other data sources, with licences |
 | [inventory/compute.csv](inventory/compute.csv) | Compute options |

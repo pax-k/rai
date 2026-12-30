@@ -12,6 +12,7 @@ from datatrove.data import DocumentsPipeline
 from datatrove.pipeline.base import PipelineStep
 from datatrove.pipeline.formatters.base import BaseFormatter
 
+from rai.restore import Restorer, build_restorer, restore_safe
 from rai.text import (
     CNP_PLACEHOLDER,
     canonical_url,
@@ -86,6 +87,67 @@ class DiacriticAnnotator(PipelineStep):
                 doc.metadata["nearly_diacritic_free"] = free
             self.stat_update("total")
             self.stat_update("nearly_diacritic_free" if free else "has_diacritics")
+            yield doc
+
+
+class DiacriticRestorer(PipelineStep):
+    """Restore diacritics on documents flagged `nearly_diacritic_free` (D5 / Experiment 4).
+
+    Enforces D5 invariants via `rai.restore.restore_safe`: existing Romanian diacritics and
+    non-diacriticizable characters are never altered. Records per-document restoration metadata
+    (`diacritics_restored`, `diacritics_restorer`, `restore_non_diacritic_edits`).
+    """
+
+    name = "🇷🇴 Diacritic restorer"
+    type = "✂️ - FORMAT"
+
+    def __init__(
+        self,
+        restorer: str | Restorer = "identity",
+        *,
+        only_flagged: bool = True,
+        restore_fraction: float = 1.0,
+    ):
+        super().__init__()
+        if not (0.0 <= restore_fraction <= 1.0):
+            raise ValueError(f"restore_fraction must be in [0.0, 1.0], got {restore_fraction}")
+        self._restorer_spec = restorer if isinstance(restorer, str) else restorer.name
+        self._restorer: Restorer | None = None if isinstance(restorer, str) else restorer
+        self.only_flagged = only_flagged
+        self.restore_fraction = restore_fraction
+
+    def _get_restorer(self) -> Restorer:
+        if self._restorer is None:
+            self._restorer = build_restorer(self._restorer_spec)
+        return self._restorer
+
+    def _selected(self, doc_id: str) -> bool:
+        if self.restore_fraction >= 1.0:
+            return True
+        if self.restore_fraction <= 0.0:
+            return False
+        bucket = int.from_bytes(hashlib.blake2b(doc_id.encode("utf-8"), digest_size=8).digest(), "big") / (1 << 64)
+        return bucket < self.restore_fraction
+
+    def run(self, data: DocumentsPipeline, rank: int = 0, world_size: int = 1) -> DocumentsPipeline:
+        restorer = self._get_restorer()
+        for doc in data:
+            self.stat_update("total")
+            flagged = bool(doc.metadata.get("nearly_diacritic_free", False))
+            should_restore = (flagged or not self.only_flagged) and self._selected(str(doc.id))
+            if not should_restore:
+                doc.metadata["diacritics_restored"] = False
+                self.stat_update("skipped")
+                yield doc
+                continue
+            with self.track_time():
+                inv, _ = restore_safe(restorer, doc.text)
+                doc.text = inv.text
+                doc.metadata["diacritics_restored"] = True
+                doc.metadata["diacritics_restorer"] = restorer.name
+                doc.metadata["restore_existing_diacritic_edits"] = inv.existing_diacritic_edits
+                doc.metadata["restore_non_diacritic_edits"] = inv.non_diacritic_edits
+            self.stat_update("restored")
             yield doc
 
 

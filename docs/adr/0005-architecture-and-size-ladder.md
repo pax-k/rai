@@ -9,9 +9,9 @@ A standard **dense decoder-only transformer, Llama-style**, grown in three steps
 - **Positions:** RoPE, extended later with YaRN.
 - **Layers:** RMSNorm pre-norm, QK-norm, SwiGLU.
 - **Context:** **4k tokens in the prototype**, 8k or more at scale.
-- **Embeddings:** input and output embeddings **tied for 150M, 500M and 1B**; tying for 3B and 8B is
-  decided after April.
-- **Dense up to about 8B**; mixture-of-experts only later, at larger scale.
+- **Embeddings:** input and output embeddings **tied for 150M, 500M, 1B, and (default candidate) 3B**; **untied at 8B** (matches Qwen3, Llama 3.1/3.2, SmolLM3, Ministral 3, Gemma 3, Apertus; see [architecture-benchmark.md](../architecture-benchmark.md)).
+- **Ecosystem isomorphism:** preserve **1:1 `Qwen3ForCausalLM` weight compatibility** (`GQA` + `RoPE` + `Pre-RMSNorm` + `QK-norm` + `SwiGLU`, no `no_rope_layer`) so checkpoints serve out of the box in `Transformers`, `vLLM`, `SGLang`, `llama.cpp`, `Megatron Core`, and `TorchTitan` (enforced in `tools/convert_nanotron_model.py`).
+- **Dense up to about 8B**; mixture-of-experts, hybrid SSM/linear-attention layers (Gated DeltaNet, Mamba 2/3), gated short convolutions (LFM3), KV-compression schemes (CSA2/YOCO, LastKV), Looped Transformers / MoR, tokenizer-free byte models (H-Net), JEPA, Per-Layer Embeddings (Gemma 4 PLE), and custom activations (xIELU) are deliberately skipped until post-8B scale or clear evidence ([architecture-benchmark.md](../architecture-benchmark.md)).
 - **Size ladder**, each at about 20 tokens per parameter; each run decides the next. Parameter counts
   are non-embedding parameters:
 
@@ -50,5 +50,8 @@ computed with tied embeddings, adds roughly 50–100% at 150M, 25–45% at 500M 
 
 ## Open items
 - Done (30 December 2026, Spec 003): final 150M, 500M, and 1B ladder shapes live in `src/rai/model_shapes.py` (fixed `head_dim=128`, power-of-2 TP-divisible KV heads: `150m` `12×1024` 8Q/4KV, `500m` `20×1536` 12Q/4KV, `1b` `22×2048` 16Q/8KV, `rope_theta=500_000.0`).
-- When to extend context: a mid-training stage after pretraining, see the [strategy](../strategy.md).
-- Shapes for 3B and about 8B, after the April gate.
+- Recorded (30 December 2026, [architecture-benchmark.md](../architecture-benchmark.md)): post-April 3B and 8B candidate shapes live in `SCALE_CANDIDATES` in `src/rai/model_shapes.py` and are invariant-tested in `tests/test_model_shapes.py`:
+  - **3B (tied embeddings, `3:1–4:1` GQA):** `3b-deep` (`36×2048`, `16Q/4KV`, `FFN=11008`, `2.81B` body / `3.01B` total, SmolLM3-3B geometry) vs. `3b-balanced` (`28×3072`, `24Q/8KV`, `FFN=8192`, `2.82B` body / `3.11B` total, Llama 3.2 3B geometry); decide after the April gate (`U2`).
+  - **8B (untied embeddings, `4:1` GQA):** `8b` (`32×4096`, `32Q/8KV`, `FFN=14336`, `6.98B` body / `7.77B` total, Llama 3.1 / Apertus geometry) vs. `8b-deep` (`36×4096`, `32Q/8KV`, `FFN=12288`, `6.95B` body / `7.73B` total, Qwen3-8B geometry); decide in `U2`.
+- **Stability fallback (`U2`):** enable `z_loss` (`1e-4`) at 3B/8B and under FP8; switch from Pre-RMSNorm to Peri-LN (4 RMSNorms/block) or OLMo-2 Post-Norm *only* if unrecovered spikes occur despite QK-norm + z-loss + µP.
+- **Long-context (`U2`):** pure RoPE (`θ=500k` → YaRN) up to 32k–64k preserves `Qwen3ForCausalLM` isomorphism; evaluate NoPE every 4th layer (`SmolLM3ForCausalLM`) or 3:1/5:1 SWA (verified via a bounded 3B-token 150M proxy on `rai`'s `exp2` stream + long-context retrieval eval) only if legal/institutional workloads strictly require ≥64k–128k serving and the team approves leaving `Qwen3ForCausalLM`.

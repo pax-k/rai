@@ -29,6 +29,7 @@ class Shape:
     context: int = 4096
     rope_theta: float = 500_000.0
     rms_norm_eps: float = 1e-6
+    tie_word_embeddings: bool = True
 
 
 SHAPES: dict[str, Shape] = {s.name: s for s in (
@@ -38,11 +39,30 @@ SHAPES: dict[str, Shape] = {s.name: s for s in (
     Shape("1b", depth=22, width=2048, n_heads=16, n_kv_heads=8, head_dim=128, intermediate=5376),
 )}
 
+# Post-April scale-up candidates (ADR 0005, roadmap U2, docs/architecture-benchmark.md).
+# Kept separate from prototype `SHAPES` until the April gate selects direction A or C.
+SCALE_CANDIDATES: dict[str, Shape] = {s.name: s for s in (
+    # SmolLM3-3B geometry: deep-thin, 4:1 GQA, tied embeddings (~2.81B body / ~3.01B total at 96k)
+    Shape("3b-deep", depth=36, width=2048, n_heads=16, n_kv_heads=4, head_dim=128, intermediate=11008, tie_word_embeddings=True),
+    # Llama 3.2 3B geometry: balanced depth/width, 3:1 GQA, tied embeddings (~2.82B body / ~3.11B total at 96k)
+    Shape("3b-balanced", depth=28, width=3072, n_heads=24, n_kv_heads=8, head_dim=128, intermediate=8192, tie_word_embeddings=True),
+    # Llama 3.1 8B / Apertus 8B geometry: 4:1 GQA, untied embeddings (~6.98B body / ~7.77B total at 96k)
+    Shape("8b", depth=32, width=4096, n_heads=32, n_kv_heads=8, head_dim=128, intermediate=14336, tie_word_embeddings=False),
+    # Qwen3-8B geometry: deeper 4:1 GQA, untied embeddings (~6.95B body / ~7.73B total at 96k)
+    Shape("8b-deep", depth=36, width=4096, n_heads=32, n_kv_heads=8, head_dim=128, intermediate=12288, tie_word_embeddings=False),
+)}
+
 
 def non_embedding_params(s: Shape) -> int:
-    """Parameters outside the (tied) embedding: attention, SwiGLU MLP, the two norms per layer, the per-head
-    QK-norm weights and the final norm."""
+    """Parameters outside the embedding and output head: attention, SwiGLU MLP, the two norms per layer,
+    the per-head QK-norm weights and the final norm."""
     q = s.n_heads * s.head_dim
     kv = s.n_kv_heads * s.head_dim
     per_layer = s.width * q + 2 * s.width * kv + q * s.width + 3 * s.width * s.intermediate + 2 * s.width + 2 * s.head_dim
     return s.depth * per_layer + s.width
+
+
+def total_params(s: Shape, vocab_size: int) -> int:
+    """Total parameters including token embeddings (and separate lm_head when untied)."""
+    emb_tables = 1 if s.tie_word_embeddings else 2
+    return non_embedding_params(s) + emb_tables * vocab_size * s.width

@@ -35,7 +35,14 @@ from rai.manifest import (
     write_manifest,
 )
 from rai.model_shapes import SHAPES
-from rai.train_config import DEFAULT_LR, nanotron_config
+from rai.train_config import (
+    DEFAULT_LR,
+    DEFAULT_LR_DECAY_STYLE,
+    DEFAULT_MIN_DECAY_LR_RATIO,
+    DEFAULT_Z_LOSS_COEFFICIENT,
+    VALID_LR_DECAY_STYLES,
+    nanotron_config,
+)
 
 PINNED_NANOTRON_COMMIT = "a1d47c7ef0f2442a25871e9d5aa4105313d1c37a"
 DEFAULT_OUT_ROOT = Path("outputs/runs/exp2")
@@ -48,10 +55,29 @@ def format_lr(lr: float) -> str:
     return f"{mantissa}e{int(exp)}"
 
 
-def default_run_name(shape_name: str, tokenizer_name: str, seed: int, lr: float) -> str:
+def default_run_name(
+    shape_name: str,
+    tokenizer_name: str,
+    seed: int,
+    lr: float,
+    *,
+    lr_decay_style: str = DEFAULT_LR_DECAY_STYLE,
+    min_decay_lr_ratio: float = DEFAULT_MIN_DECAY_LR_RATIO,
+    exclude_embed_weight_decay: bool = False,
+    z_loss_enabled: bool = False,
+) -> str:
     name = f"{shape_name}-{tokenizer_name}-s{seed}"
     if lr != DEFAULT_LR:
         name += f"-lr{format_lr(lr)}"
+    if lr_decay_style != DEFAULT_LR_DECAY_STYLE:
+        name += f"-decay-{lr_decay_style}"
+    if min_decay_lr_ratio != DEFAULT_MIN_DECAY_LR_RATIO:
+        ratio_tag = f"{min_decay_lr_ratio:g}"
+        name += f"-minlr{ratio_tag}"
+    if exclude_embed_weight_decay:
+        name += "-noembwd"
+    if z_loss_enabled:
+        name += "-zloss"
     return name
 
 
@@ -145,6 +171,34 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--seed", type=int, required=True, help="random seed")
     ap.add_argument("--gpus", type=int, required=True, help="number of GPUs (DP replicas)")
     ap.add_argument("--lr", type=float, default=DEFAULT_LR, help=f"peak learning rate (default: {DEFAULT_LR})")
+    ap.add_argument(
+        "--lr-decay-style",
+        choices=VALID_LR_DECAY_STYLES,
+        default=DEFAULT_LR_DECAY_STYLE,
+        help=f"WSD decay curve (default: {DEFAULT_LR_DECAY_STYLE}; X9 ablates 1-sqrt)",
+    )
+    ap.add_argument(
+        "--min-decay-lr-ratio",
+        type=float,
+        default=DEFAULT_MIN_DECAY_LR_RATIO,
+        help=f"final decay LR as fraction of peak LR (default: {DEFAULT_MIN_DECAY_LR_RATIO}; X9 ablates 0.0)",
+    )
+    ap.add_argument(
+        "--exclude-embed-wd",
+        action="store_true",
+        help="exclude token_embedding (and tied lm_head) from weight decay (X9 ablation)",
+    )
+    ap.add_argument(
+        "--z-loss",
+        action="store_true",
+        help="enable output-logit z-loss regularization (U2 stability guard)",
+    )
+    ap.add_argument(
+        "--z-loss-coef",
+        type=float,
+        default=DEFAULT_Z_LOSS_COEFFICIENT,
+        help=f"z-loss coefficient when --z-loss is enabled (default: {DEFAULT_Z_LOSS_COEFFICIENT})",
+    )
     ap.add_argument("--max-steps", type=int, default=None, help="override train_steps (smoke/dry-run)")
     ap.add_argument("--run-name", type=str, default=None, help="explicit run directory name under --out-root")
     ap.add_argument(
@@ -181,7 +235,16 @@ def main(argv: list[str] | None = None) -> int:
     tokenizer_dir = _resolve_tokenizer_dir(raw_tok_dir, ROOT)
     tokenizer_name = Path(raw_tok_dir).name
 
-    run_name = args.run_name or default_run_name(args.shape, tokenizer_name, args.seed, args.lr)
+    run_name = args.run_name or default_run_name(
+        args.shape,
+        tokenizer_name,
+        args.seed,
+        args.lr,
+        lr_decay_style=args.lr_decay_style,
+        min_decay_lr_ratio=args.min_decay_lr_ratio,
+        exclude_embed_weight_decay=args.exclude_embed_wd,
+        z_loss_enabled=args.z_loss,
+    )
     run_dir = args.out_root / run_name
     if run_dir.is_file():
         print(f"error: {run_dir} exists and is a file", file=sys.stderr)
@@ -201,6 +264,11 @@ def main(argv: list[str] | None = None) -> int:
             n_gpus=args.gpus,
             lr=args.lr,
             max_steps=args.max_steps,
+            lr_decay_style=args.lr_decay_style,
+            min_decay_lr_ratio=args.min_decay_lr_ratio,
+            exclude_embed_weight_decay=args.exclude_embed_wd,
+            z_loss_enabled=args.z_loss,
+            z_loss_coefficient=args.z_loss_coef,
         )
     except (FileNotFoundError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)

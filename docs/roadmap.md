@@ -1,11 +1,13 @@
 # Technical roadmap
 
-Status: proposed (28 December 2026)
+Status: proposed (updated 30 December 2026)
 
 What has to be built, in what order, to go from this repository to a trained, scored and released
 Romanian model. It lists the technical work only; people, dates, funding and partners are in the
-[prototype plan](plan/prototype-2027.md) and the [strategy](strategy.md). Decisions live in the
-[ADRs](adr/README.md); this file never overrides one.
+[prototype plan](plan/prototype-2027.md) and the [strategy](strategy.md). Visual end-to-end maps of
+this file live in [diagrams.md](diagrams.md#end-to-end-master-blueprint-executive-view) (Mermaid,
+executive + per-ID dependency graph) and [blueprint.html](blueprint.html) (offline interactive view).
+Decisions live in the [ADRs](adr/README.md); this file never overrides one.
 
 ## How to read it
 
@@ -23,17 +25,17 @@ Romanian model. It lists the technical work only; people, dates, funding and par
 
 ## Where things stand
 
-| Phase | State |
+| Phase | State (30 December 2026) |
 |---|---|
-| 0. Foundation | Scaffold done ([spec 000](../specs/000-foundation/spec.md)); run provenance done ([spec 002](../specs/002-run-provenance/spec.md)); no CI |
+| 0. Foundation | Scaffold done ([spec 000](../specs/000-foundation/spec.md)); run provenance done ([spec 002](../specs/002-run-provenance/spec.md)); `tests/test_docs_sync.py` guards roadmap/diagram/blueprint sync; no CI (`F2`) |
 | 1. Data pipeline | All five stages run end to end (full run: 741,476 documents, 2.53B characters); thresholds uncalibrated, decontamination inert, local executor only |
-| 2. Data sources | FineWeb-2 and HPLT 2.0 wired and run; CulturaX, FuLG and institutional text off; no extraction, no mix builder |
-| 3. Tokenizer | Six candidates trained and gated ([spec 001](../specs/001-tokenizer-candidates/spec.md), closed); vocabulary not chosen, nothing frozen |
-| 4. Evaluation | English suites and runner work; Neurograf 560M and 1.5B convert; all eight Romanian tasks `todo` |
-| 5. Training | Nothing in `train/`; no nanotron dependency |
-| 6. Experiments | Experiment 1 run only on 500k documents each of FineWeb-2 and HPLT 2.0 (`outputs/full/overlap.md`); experiments 2–8 not started |
-| 7. Release | Hub layout (`R1`), card generator (`R2`), publish & sync tools (`R3`), and Space scaffolds done; licence file pending (`F2`) |
-| 8. Scale-up | Conditional on the April gate |
+| 2. Data sources | FineWeb-2 and HPLT 2.0 wired and run; non-Ro fetched at 150M volume (`S5`) and provisional 150M stream built (`S7`); CulturaX, FuLG, FinePDFs and institutional text off; no extraction |
+| 3. Tokenizer | Six candidates gated ([spec 001](../specs/001-tokenizer-candidates/spec.md)); `X2` provisionally chose and froze `bpe-96k-ro70` (`T2`, `T3`); per-source quota fix + 500M confirmation (`X5`) before final freeze |
+| 4. Evaluation | `E0`, `E1`, `E2` (`ro_bpb` + paired bootstrap), `E10` (serving efficiency & KV benchmark) done; Neurograf 560M/1.5B and Exp 2 150M scored; native Romanian MC tasks & grammar probe (`E3`–`E9`) planned |
+| 5. Training | `M1`–`M4` done (`train/launch.py`, nanotron + QK-norm, `Qwen3ForCausalLM` parity converter, `X9`/`U2` recipe knobs & `SCALE_CANDIDATES`); `M5` cooldown fit & `M6` output-layer cost planned |
+| 6. Experiments | `X2` (vocab at 150M, 5 runs) done; `X1` partial (500k FineWeb-2 + 500k HPLT); `X3`, `X4`, `X9` (recipe ablations), `X5`, `X6`, `X7` planned; `X8` optional |
+| 7. Release | Hub layout (`R1`), card generator (`R2`), publish & sync tools (`R3`), and private provisional tokenizer (`R4`) done; public releases wait on `F2`, `S6`, `X5`, `X6` |
+| 8. Scale-up | Conditional on the April gate; `3b`/`8b` candidate shapes recorded in `src/rai/model_shapes.py` and [architecture-benchmark.md](architecture-benchmark.md) |
 
 ## Milestones
 
@@ -117,7 +119,7 @@ calibrated, scalable and complete. ADR 0001 governs it.
 | D2 | Paragraph dedup and legal boilerplate | Paragraph-level exact dedup before MinHash; exact-substring removal for legal boilerplate, gated by source | F1; S2 to tune the legal part | planned |
 | D3 | Cluster execution | Executor chosen by config (local or Slurm); domain character counts computed per rank and merged, replacing the single-process count in the cap stage; GopherRepetition cost addressed | F1; cluster access | planned |
 | D4 | Quality classifier and tiers | Per-document quality score and topic labels; a top tier for the anneal stage and gate condition 3 (30B quality tokens); threshold chosen by volume; topic rebalancing of the Romanian share from the topic labels and a lightly filtered slice for everyday Romanian (ADR 0001 and 0006 open items). FineWeb2-Edu-Ro after a licence check, or re-annotation with an Apache 2.0 model | D1; S4 for volumes | planned |
-| D5 | Diacritic restoration | `src/rai/restore.py` and a front-end over documents flagged `nearly_diacritic_free`; accuracy measured on gold text with diacritics stripped; property tests (restoration never changes a letter that already has a diacritic) | F1 | planned; priority for experiment 4 |
+| D5 | Diacritic restoration | `src/rai/restore.py` and a front-end over documents flagged `nearly_diacritic_free` (~21–27% web mass); benchmark fast taggers (UPB, UTCN, RoBERT, optional two-stage detect-then-restore) vs. ByT5 upper bound on `DER`, `WDER`, **sentence-level accuracy** (`sentence_accuracy` for context-sensitive pairs like *fata*/*fața*), `CER`, `chars/sec`, and non-diacritic edit rate (using MEID-style rule synthesis on clean Rai text if needed, plus RoNACC/RoComments as noisy eval); property tests (restoration never changes an existing diacritic or non-diacritic letter) | F1 | planned; priority for experiment 4 |
 | D6 | Extended PII | IBAN (with checksum) and ID-card series masked with the validate-then-mask pattern of CNPs; property tests | D1 (evidence of these identifiers); S2 | planned |
 
 ## Phase 2: Data sources
@@ -161,8 +163,9 @@ ADR 0003 governs it; ADR 0006 sets the gate it feeds.
 | E5 | Fresh question set | About 200 private questions; schema, validator and a task that reads from a private path, never the Hub | E1 | planned |
 | E6 | OpenLLM-Ro and GMTW-Ro | Translated suite for comparability and the instruct regression set; for `ro_gsm8k`, separate extraction, Romanian numerical/unit/date/`ş/ţ` normalisation and comparison with dual strict/format-normalised scores and regression tests; check reuse of Apache-2.0 task plugins from `Romanian-AI-Initiative/evaluation` | E1 | planned |
 | E7 | Decontamination on | Every Romanian task's items exported to `eval/decontam/` (the fresh set to a private path only); check `question`, `solution` and `answer` fields separately (not only concatenated); add a diacritic-folded matching channel for stripped web copies; `decontamination.paths` and `text_keys` filled in the pipeline configs; property and synthetic tests for exact, normalised and approximate matches | E3, E4, E5 | planned |
-| E8 | Diacritic accuracy on generation | Fixed Romanian prompts, generated continuations, accuracy of comma-below letters against a reference; paired diacritics vs. plain-ASCII diagnostic (e.g. `rai-diacritics-108` with repeat control and ambiguity filtering on stripped pairs), isolating diacritic effects from score normalisation | E1; D5 for the reference | planned |
+| E8 | Diacritic accuracy on generation | Fixed Romanian prompts, generated continuations, `DER`/`WDER`/`CER` of comma-below letters against a reference; paired diacritics vs. plain-ASCII diagnostic (`rai-diacritics-108` + contextual robustness on non-ambiguous stripped prompts, avoiding static `fata`/`fată` cosine), isolating diacritic effects from score normalisation | E1; D5 for the reference | planned |
 | E9 | Gate comparison and results table | Paired bootstrap over items of ours minus reference, with Neurograf interpolated log-linearly in total parameter count (586M and 1,516M; ours with tied embeddings, ADR 0006) inside each resample; the −3-point lower-bound check; one results table with 95% intervals | E1, E4, E5 | planned |
+| E10 | Serving efficiency & KV benchmark | `eval/efficiency.py`: `batch=1` and `batch=N` TTFT, TPOT, `tok/s`, tokenizer-adjusted `ro_words/s`, peak VRAM, and offline analytic KV-cache / tokenizer–SWA co-design calculator across all `SHAPES` and `SCALE_CANDIDATES`, writing `results.json`, `report.md`, and `manifest.json` (ADR 0003) | E1, M1 | done |
 
 ## Phase 5: Training infrastructure
 
@@ -188,11 +191,12 @@ Each is an experiment spec with hypothesis, metric, pass/fail rule, H100-hour bu
 | X1 | 1: cross-source overlap | Unique Romanian text; usable volume | = S4 | partial (500k documents each of FineWeb-2 and HPLT) |
 | X2 | 2: vocabulary at 150M | 64k, 96k or 128k, by bits per byte per domain at equal body, two seeds for the best. Arms: `bpe-64k-ro70`, `bpe-96k-ro70` and `bpe-128k-ro70` (decided 28 December 2026: all three pass the gate, 64k-ro48 does not, and the 70% candidates are better on Romanian). Every arm trains on the same documents in the same order, so arms differ in tokens, not text, and bits per byte compare like with like. Tokenizer held-out documents excluded from training (S7). About 18 H100-hours | milestone A (with S5 and S7 at the 150M volume); gate-passing candidates | done (30 December 2026: `bpe-96k-ro70`, `all_three`, [bpb.md](../reports/exp2/bpb.md), [spec 003](../specs/003-vocabulary-choice/spec.md)) |
 | X3 | 3: Romanian share at 150M | 30%, 40% or 50% in the 1B mix | milestone A; S7 | planned |
-| X4 | 4: diacritics at 150M | Keep, drop or restore the nearly diacritic-free fifth; evaluate with `ro_bpb` and a diacritic vs. plain-ASCII diagnostic (`E8` / `diacritics-108`-style with ambiguity filtering), keeping score normalisation constant | milestone A; D5; S7 | planned |
+| X4 | 4: diacritics at 150M | Keep, drop, restore 100%, or restore 85–90% (keeping 10–15% *natural* stripped web text — never cloned duplicates) on the ~21–27% nearly diacritic-free slice; evaluate with `ro_bpb` and `E8` (`DER`/`WDER` + plain-ASCII probe), keeping score normalisation constant | milestone A; D5; S7 | planned |
 | X5 | 5: 500M confirmation | Final 1B configuration; confirms or overturns the vocabulary. Needs at least 1B unique Romanian tokens (4 passes at most) | X2, X3, X4; S4 for at least 1B unique Romanian tokens | planned |
 | X6 | 6: 1B run, 20B tokens | The April result | X5, milestone C, M5 | planned |
-| X7 | 7: baselines in our harness | Where the prototype stands (Neurograf 560M and 1.5B, LLMic-3B, an open multilingual model) | E1 and E2 to start (English suites, `ro_bpb`); E4 and E5 for the native suite; E9 for the comparison | planned |
+| X7 | 7: baselines in our harness | Where the prototype stands (Neurograf 560M and 1.5B, RoBaseLM-S/M 125M/260M once weights are public on Hub, LLMic-3B, an open multilingual model) | E1 and E2 to start (English suites, `ro_bpb`); E4 and E5 for the native suite; E9 for the comparison | planned |
 | X8 | 8: Muon against AdamW | Optimizer for the next stage; also checks whether Megatron Core has layer-wise distributed Muon (ADR 0004 open item) | M3 | optional |
+| X9 | 9: Recipe ablations at 150M | WSD decay floor (`min_decay_lr_ratio=0.0` vs `0.05`) & shape (`1-sqrt` vs `linear`), plus excluding token embeddings from weight decay (`--exclude-embed-wd`), evaluated by `ro_bpb` with paired bootstrap before locking `X5` (500M) and `X6` (1B). Keeps `X2`–`X4` defaults untouched. ~12–18 H100-hours ([architecture-benchmark.md](architecture-benchmark.md)) | X2; M3 | planned (before X5) |
 
 ## Phase 7: Release
 
@@ -215,9 +219,9 @@ guards in code.
 | ID | Item | Scope and deliverables | Depends on | Status |
 |---|---|---|---|---|
 | U1 | Framework port (A or C) | The 1B recipe on the awarded machine's framework (Megatron Core on NVIDIA or TorchTitan on AMD, not both), Slurm launch, µP transfer, cooldown branches, conversion to Transformers, parity test against nanotron at small scale | April gate; machine known (ADR 0004 open item) | conditional |
-| U2 | 3B and about 8B shapes and context extension | Shapes per ADR 0005; long-context mid-training | U1 | conditional (A or C) |
+| U2 | 3B and about 8B shapes and context extension | Select 3B (`3b-deep` `36×2048` 16Q/4KV vs `3b-balanced` `28×3072` 24Q/8KV, **tied embeddings**) and 8B (`8b` `32×4096` vs `8b-deep` `36×4096`, `32Q/8KV`, **untied embeddings**) from `SCALE_CANDIDATES` in `src/rai/model_shapes.py` using quality + `E10` serving efficiency; enable `z_loss` (`1e-4`) for 3B/8B and FP8; preserve `Qwen3ForCausalLM` isomorphism (RoPE `θ=500k` → YaRN) up to 32k–64k unless ≥64k–128k serving justifies NoPE (`SmolLM3ForCausalLM`) or 3:1/5:1 SWA (gated on a bounded 3B-token 150M proxy + long-context retrieval eval); keep Peri-LN/Post-Norm as stability fallback ([ADR 0005](adr/0005-architecture-and-size-ladder.md), [architecture-benchmark.md](architecture-benchmark.md)) | U1 | conditional (A or C) |
 | U3 | Continued-pretraining yardstick | An open model of about 8B adapted with our mix, scored as base and after instruction tuning in our harness; compared with our 8B's predicted bits per byte and native-suite score. Direction B's main line; required before the 8B decision (ADR 0006 open item) | milestone C, E9; a machine | conditional (optional for April) |
-| U4 | Post-training | Instruct versions per size (SFT, DPO, later GRPO; licensed teacher models only, per the decision log); add two-axis Safety & Robustness evaluation (Security × Task Utility, Secure Task Completion Rate, multi-seed consistency and always-refuse/irrelevant negative controls, e.g. `rai-eval-sec` / `ro_injection`) | a base model; E6 for the instruct regression set | conditional; specified after April |
+| U4 | Post-training | Instruct versions per size (config-driven SFT, DPO, later GRPO; licensed Apache-2.0/MIT teacher models only, per the decision log); add two-axis Safety & Robustness evaluation (`rai-eval-sec` / `ro_injection`) and domain eval modelled on RO-FIN-LLM (closed-book vs. RAG, legal citations, validity dates, expert rubrics) | a base model; E6 for the instruct regression set | conditional; specified after April |
 
 ## Next specs, in order
 
@@ -241,4 +245,4 @@ The priority is choosing the vocabulary (T2): experiment 2 at 150M, then its 500
 - When `/speckit-specify` starts an item, add the spec link to its row and set it in progress.
 - When a spec converges, set the row to done. A spec that splits or merges items says so here.
 - A new item gets the next ID in its phase. Items are never renumbered.
-- Status here and in the README's status table change in the same commit.
+- Status here, in the README's status table, in [diagrams.md](diagrams.md) (executive + per-ID blueprint), and in [blueprint.html](blueprint.html) change in the same commit — enforced automatically by `tests/test_docs_sync.py` (`uv run pytest`).

@@ -42,5 +42,14 @@ Rules from ADR 0003:
 - Judge 150M runs on bits per byte per domain (web, Wikipedia, legal) and the grammar probe, not on
   knowledge benchmarks.
 
+## Serving efficiency & KV-cache benchmark (`E10`)
+
+`efficiency.py` measures `batch=1` and `batch=N` TTFT, TPOT, `tok/s`, tokenizer-adjusted Romanian `words/s`, peak VRAM, and analytic KV-cache / tokenizer–SWA co-design savings:
+
+```bash
+uv run python eval/efficiency.py --shape 150m 1b 3b-deep 8b --seq-lens 4096 8192 --batch-sizes 1 16 --out outputs/eval/efficiency_analytic
+uv run --extra eval python eval/efficiency.py --model artifacts/models/exp2/150m-bpe-96k-ro70-s0 --seq-lens 512 4096 --batch-sizes 1 16 --out outputs/eval/efficiency_150m
+```
+
 On Colab: [notebooks/eval_baseline.ipynb](../notebooks/eval_baseline.ipynb) (GPU runtime; a T4 up to about 1.7B,
 an L4 for 3B, an A100 for 8B).

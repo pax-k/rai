@@ -20,12 +20,20 @@ The sources behind the decisions in [log.md](log.md) and the ADRs in [../adr](..
   SFT datasets
 - [FuLG: 150B Romanian corpus](https://doi.org/10.48550/arXiv.2407.13657), Bădoiu et al. 2024
 - [FineWeb2-Edu-Ro](https://doi.org/10.18653/v1/2026.loreslm-1.13), Negoiță, Masala and Rebedea, LoResLM 2026
-- [RoBaseLM](https://doi.org/10.3390/ai7020061), Diac et al., AI 2026
+- [RoBaseLM](https://doi.org/10.3390/ai7020061), Diac et al., AI 2026 (125M/260M edge-ready Romanian LMs, 4.3B tokens, 4k context; same-size BPB baseline candidate once weights are public)
 - [TF3-RO](https://doi.org/10.48550/arXiv.2601.10410), Nadăș et al. 2026
 - [„Vorbești Românește?”](https://doi.org/10.18653/v1/2024.findings-emnlp.681), Masala et al.,
   Findings of EMNLP 2024 (OpenLLM-Ro)
 - [Diacritic restoration with LLMs](https://doi.org/10.48550/arXiv.2511.13182), Nadăș and Dioșan 2025
   (abstract only)
+- [UPB Romanian diacritic restoration](https://arxiv.org/abs/2009.02743), Ruseti and Dascălu, 2020 (encoder baseline for `D5`)
+- [UTCN Romanian diacritic restoration](https://doi.org/10.1109/ICCP48234.2019.8959712), Nuțu, Lőrincz and Stan, ICCP 2019 (baseline for `D5`)
+- [ByT5 multilingual diacritic & typo restoration](https://doi.org/10.3390/app12052636), Applied Sciences 2022 (accuracy reference for `D5`; byte-level seq2seq, too slow / hallucination-prone for raw web scale)
+- [Two-stage Romanian social-media error detection & correction (RoComments + 345k synthetic)](https://doi.org/10.3390/info16030242), Information 2025 (two-stage detect-then-restore pattern and noisy eval reference for `D5`; licence check required before any SFT reuse)
+- [MEID (1.5M Romanian error-injection pairs & RoNACC)](https://www.mdpi.com/2076-3417/16/24/12394), Applied Sciences 2026 (rule-based error-injection synthesis method reusable on clean Rai corpora for `D5`)
+- [Dedicated mT5 diacritization vs frontier LLMs (Yoruba)](https://www.mdpi.com/2076-3417/16/12/6195), Applied Sciences 2026 (evaluation metrics: DER, WDER, CER, WER, BLEU, ChrF)
+- [Arabic diacritic-free duplication augmentation caveat](https://www.mdpi.com/2078-2489/15/7/419), Information 2024 (evidence against duplicating diacriticised + stripped copies; drives `X4` ablation design)
+- [RO-FIN-LLM: Romanian tax & accounting domain benchmark](https://www.mdpi.com/2079-8954/14/3/244), Systems 2026 (closed-book vs RAG, legal citations, validity dates, expert rubrics; reference pattern for `U4` domain eval)
 - [OpenLLM-Ro models](https://huggingface.co/OpenLLM-Ro) and the
   [RoLlama2-7b-Base card](https://huggingface.co/OpenLLM-Ro/RoLlama2-7b-Base)
 - [GRILE benchmark](https://doi.org/10.26615/978-954-452-098-4-039), RANLP 2025
@@ -72,6 +80,25 @@ The sources behind the decisions in [log.md](log.md) and the ADRs in [../adr](..
 - H100 prices: [GetDeploying index](https://getdeploying.com/gpus/nvidia-h100),
   [Hackceleration price index](https://hackceleration.com/labs/pricing-index/gpu-cloud-pricing),
   [ValueAdd VC provider prices](https://valueaddvc.com/blog/best-gpu-cloud-providers-2026-coreweave-lambda-nebius-together)
+
+**Architecture & training foundations**
+
+- [GQA: Training Generalized Multi-Query Transformer Models from Multi-Head Checkpoints](https://arxiv.org/abs/2305.13245), Ainslie et al., EMNLP 2023
+- [RoFormer: Enhanced Transformer with Rotary Position Embedding](https://arxiv.org/abs/2104.09864), Su et al., 2021
+- [YaRN: Efficient Context Window Extension of Large Language Models](https://arxiv.org/abs/2309.00071), Peng et al., ICLR 2024
+- [GLU Variants Improve Transformer](https://arxiv.org/abs/2002.05202), Shazeer, 2020 (SwiGLU)
+- [Root Mean Square Layer Normalization](https://arxiv.org/abs/1910.07467), Zhang & Sennrich, NeurIPS 2019 (RMSNorm)
+- [Scaling Vision Transformers to 22 Billion Parameters](https://arxiv.org/abs/2302.05442), Dehghani et al., ICML 2023 (QK-norm)
+- [Small-scale proxies for large-scale Transformer training instabilities](https://arxiv.org/abs/2309.14322), Wortsman et al., ICML 2024 (QK-norm, z-loss)
+- [Peri-LN: Revisiting Layer Normalization in the Transformer Architecture](https://arxiv.org/abs/2502.02732), Kim et al., ICML 2025
+- [2 OLMo 2 Furious (OLMo 2 technical report)](https://arxiv.org/abs/2501.00656), AI2, 2025 (Post-RMSNorm, QK-norm, z-loss, embedding weight decay)
+- [MobileLLM: Optimizing Sub-billion Parameter Language Models for On-Device Use Cases](https://arxiv.org/abs/2402.14905), Liu et al., ICML 2024 (deep-and-thin scaling, tied embeddings)
+- [Scaling Laws and Compute-Optimal Training Beyond Fixed Training Durations](https://arxiv.org/abs/2405.18392), Hägele et al., NeurIPS 2024 (WSD schedule, `1-sqrt` & decay-to-0, cooldown branches)
+- [Tensor Programs V: Tuning Large Neural Networks via Zero-Shot Hyperparameter Transfer](https://arxiv.org/abs/2203.03466), Yang et al., ICML 2022 (µP)
+- [Scaling Laws with Vocabulary: Larger Models Deserve Larger Vocabularies](https://arxiv.org/abs/2407.13623), Tao et al., NeurIPS 2024
+- [Qwen3 Technical Report](https://arxiv.org/abs/2505.09388), Qwen Team, 2025
+- [Gemma 3 Technical Report](https://arxiv.org/abs/2503.19786), Google DeepMind, 2025
+- [The Llama 3 Herd of Models](https://arxiv.org/abs/2407.21783), Meta, 2024
 
 **Capabilities and comparable models**
 

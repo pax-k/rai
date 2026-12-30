@@ -50,6 +50,7 @@ The canonical figures are in
 | 6 | 1B prototype run, 20B tokens | ~84 H100-hours, plus margin for restarts | The April result | `train/` (to write), mix from `configs/mix/prototype.yaml` |
 | 7 | Baselines scored in our harness: LLMic-3B, Neurograf models (at least 560M and 1.5B), one open multilingual model | ~150–300 H100-hours | Where the prototype stands | `eval/run.py` |
 | 8 | Optional: Muon vs AdamW at 150M and 500M | ~35 H100-hours | Optimizer for the next stage | `train/` (to write) |
+| 9 | Pre-500M recipe ablations at 150M: WSD decay floor (`0.0` vs `0.05×`), decay shape (`1-sqrt` vs `linear`), and excluding token embeddings from weight decay (`--exclude-embed-wd`), judged by `ro_bpb` with paired bootstrap ([architecture-benchmark.md](../architecture-benchmark.md)) | ~12–18 H100-hours | Final WSD + weight-decay recipe for 500M (`X5`) and 1B (`X6`), keeping Exp 2–4 defaults comparable | `train/launch.py --lr-decay-style 1-sqrt --min-decay-lr-ratio 0.0 --exclude-embed-wd` |
 
 Experiment 2 compares vocabularies at an equal model body because at 150M the embeddings dominate the
 model: Neurograf's untied 80k embeddings are about 77% of its 160M model

@@ -30,11 +30,11 @@ Cost and H100-hour figures come from [../inventory/cost-estimates.csv](../invent
 | Legal text in the tokenizer gate | Romanian Wikisource's legislation (132 pages) stands in until the institutional crawl exists; books are the rest of Wikisource (27 December 2026) | Pending a result | The institutional crawl lands: replace the stand-in and rerun the gate | [0002](../adr/0002-tokenizer.md) |
 | Special tokens | Reserve tokens for chat roles, tool calls and reasoning markers before the tokenizer is frozen | Settled | — | [0002](../adr/0002-tokenizer.md) |
 | Extending an existing tokenizer | Not planned | Settled | A 7–9B study shows gains | [0002](../adr/0002-tokenizer.md) |
-| Architecture | Dense Llama-style decoder: GQA, RoPE, RMSNorm, QK-norm, SwiGLU; 4k context | Settled | — | [0005](../adr/0005-architecture-and-size-ladder.md) |
-| Size ladder | 150M, 500M, then 1B non-embedding parameters, about 20 tokens per parameter; tied embeddings up to 1B, for 3B and 8B decided after April | Settled | — | [0005](../adr/0005-architecture-and-size-ladder.md) |
+| Architecture | Dense Llama/Qwen3-isomorphic decoder: GQA, RoPE (`θ=500k`), Pre-RMSNorm, QK-norm, SwiGLU, doc masking; 4k context ([architecture-benchmark.md](../architecture-benchmark.md)) | Settled | — | [0005](../adr/0005-architecture-and-size-ladder.md) |
+| Size ladder | 150M, 500M, 1B non-embedding parameters at ~20 tokens/param; tied embeddings through 3B (`3b-deep` vs `3b-balanced` candidates), untied at 8B (`8b` vs `8b-deep` candidates, `4:1` GQA) | Settled (≤1B); Pending April (3B/8B) | April gate or 500M/1B depth-vs-width evidence | [0005](../adr/0005-architecture-and-size-ladder.md) |
 | Prototype framework | nanotron; nanochat the alternative considered | Settled | — | [0004](../adr/0004-training-framework.md) |
 | Framework at scale | Megatron Core on NVIDIA, TorchTitan on AMD | Pending a result | Decided by the hardware awarded | [0004](../adr/0004-training-framework.md) |
-| Optimizer and schedule | AdamW, warmup-stable-decay (confirmed by Neurograf), µP; Muon optional on NVIDIA | Pending a result | Muon reaches equal loss with 5% fewer tokens at 1B | [0004](../adr/0004-training-framework.md) |
+| Optimizer and schedule | AdamW, warmup-stable-decay (confirmed by Neurograf), µP; WSD decay-to-0 / `1-sqrt` and embedding weight-decay exclusion tested in `X9`; `z_loss` at 3B/8B and FP8; Muon optional on NVIDIA | Pending a result | `X9` shows a clear `ro_bpb` win; or Muon reaches equal loss with 5% fewer tokens at 1B | [0004](../adr/0004-training-framework.md) |
 | Precision | bf16; FP8 once runs are stable | Settled | — | [0004](../adr/0004-training-framework.md) |
 | Evaluation | One harness; native Romanian sets, fresh questions, bits per byte per domain, diacritic accuracy; paired-bootstrap 95% intervals; base models scored after the final decay; byte-normalised log-likelihood across tokenizers; a 100-item grammar probe, not knowledge benchmarks, at 150M | Settled | — | [0003](../adr/0003-evaluation.md) |
 | English comparison suite | MMLU-Pro, GSM8K, HumanEval, HellaSwag, ARC-Challenge (base) and IFEval (instruct) in the same harness, to compare with SmolLM3, Gemma 4 and Ministral 3 at each size | Settled | — | [0003](../adr/0003-evaluation.md) |
@@ -84,8 +84,9 @@ text, not volume, is the constraint.
 - Four web sources hold about 345B Romanian tokens gross, counting FuLG at its paper's 156B. FineWeb-2's 35.0B words are converted at
   1.417 tokens per word, Neurograf's corpus ratio. Their overlap has never been measured: at 30% to 80%
   overlap, 242B to 69B unique tokens would remain.
-- In Neurograf's corpus, 20.8% of text mass has almost no diacritics. The figure is corpus-wide, not
-  web-only.
+- In Neurograf's corpus, 20.8% of text mass has almost no diacritics (22.1% in FineWeb-2 RO, 27.3% in HPLT — not 60–70%). The figure is corpus-wide, not web-only.
+- **Diacritic restoration (`D5`) and `X4` arms:** restoration runs in the data pipeline before tokenization, never inside the tokenizer (`ADR 0002`). `D5` benchmarks fast encoder/tagger baselines (UPB, UTCN, RoBERT character/subword tagger, optional two-stage detect-then-restore per `info16030242`) against ByT5 (`app12052636`) as an accuracy upper bound on `DER`, `WDER`, `CER`, throughput (`chars/sec`), and non-diacritic edit rate (invariant: never alter existing diacritics or non-diacritic letters). ByT5 is not deployed raw at multi-billion-token web scale due to byte-level autoregressive latency and typo-rewrite hallucination risk. Rule-based error-injection synthesis (MEID pattern, `16/24/12394`) can be re-run on licence-clean Rai corpora to train a fast tagger; noisy sets (RoNACC, RoComments) serve as `D5` eval only until licences are cleared (`S6`).
+- **No diacritic-free duplication:** duplicating documents in both diacriticised and stripped forms wastes token budget (`15/7/419`). `X4` tests `keep` vs `drop` vs `restore 100%` vs (optional) `restore 85–90%` (leaving 10–15% *naturally* stripped web text, never cloned copies). Evaluation never strips Romanian diacritics (unlike Arabic *harakat*); folding is used only for decontamination (`E7`) and the paired diagnostic (`E8`).
 - Oversampling clean sources barely helps. Wikipedia at 10× and institutional text at 3× moved degraded
   exposure from 20.77% to 20.56%. Cleaning the web majority is the stronger lever.
 - The 20B-token prototype needs only about 8B Romanian tokens, so it can use the cleanest tier.
@@ -148,18 +149,17 @@ Unigram.
 
 ## Architecture
 
-Decision: see [ADR 0005](../adr/0005-architecture-and-size-ladder.md). A standard design keeps
-research effort on data and evaluation, so any failure points to the data or tokenizer.
+Decision: see [ADR 0005](../adr/0005-architecture-and-size-ladder.md) and the full 1B/3B/8B peer comparison and literature review in [architecture-benchmark.md](../architecture-benchmark.md). A standard **Qwen3-isomorphic** dense design keeps research effort on data and evaluation, preserves zero-friction `Qwen3ForCausalLM` serving (`vLLM`, `SGLang`, `llama.cpp`, `Megatron Core`, `TorchTitan`), and ensures any failure points to the data or tokenizer.
 
 | Choice | Options weighed | Pick and why |
 | --- | --- | --- |
-| Dense vs MoE | Dense: simple to train and serve. MoE: more quality per FLOP, hard to train and serve | Dense up to about 8B; MoE only later at larger scale |
-| Attention | MHA, GQA, MLA, sliding-window hybrids | GQA, 8 KV heads at 1B: a smaller serving cache. Neurograf's full multi-head attention is costly to serve |
-| Positions | RoPE, ALiBi, NoPE | RoPE, extended later with YaRN |
-| Norm and MLP | LayerNorm or RMSNorm; GELU or SwiGLU | RMSNorm pre-norm, QK-norm, SwiGLU: stable, current practice |
+| Dense vs MoE / Hybrids | Dense; MoE; hybrid linear-attention/SSM (Gated DeltaNet, Mamba-2); Gemma 4 PLE | Dense up to about 8B; MoE, SSM hybrids, and PLE skipped for now (kernel/ROCm risk, serving/quantization friction, overkill for 4k–32k context) |
+| Attention | MHA, GQA, MLA, sliding-window hybrids, NoPE | GQA (`head_dim=128`, power-of-2 KV heads: 4 at 150M/500M, 8 at 1B, `3:1–4:1` at 3B/8B). NoPE / SWA reconsidered in `U2` only if ≥64k–128k serving is required and leaving `Qwen3ForCausalLM` is approved |
+| Positions | RoPE, ALiBi, NoPE | RoPE (`θ=500,000`), extended later with YaRN; doc-level masking enabled |
+| Norm and MLP | Pre-RMSNorm, Post-Norm (OLMo 2), Peri-LN (Gemma 3); SwiGLU, xIELU | Pre-RMSNorm + per-head QK-norm + SwiGLU (Qwen3 exact stack); `z_loss` (`1e-4`) enabled at 3B/8B & FP8; Peri-LN/Post-Norm kept as fallback only if spikes occur despite QK-norm + z-loss + µP |
 | Context | 2k, 4k–8k, 32k+ | 4k in the prototype, 8k or more at scale. Neurograf calls its 2,048-token context too short for legal documents |
-| Size ladder | — | 150M, 500M, 1B non-embedding parameters at about 20 tokens per parameter; each run decides the next |
-| Embeddings | Tied, untied | Tied at 150M, 500M and 1B, where the vocabulary is a large share of the model; 3B and 8B decided after April |
+| Size ladder | — | 150M, 500M, 1B non-embedding parameters at about 20 tokens per parameter; 3B candidates (`3b-deep` `36×2048` vs `3b-balanced` `28×3072`) and 8B candidates (`8b` `32×4096` vs `8b-deep` `36×4096`) in `src/rai/model_shapes.py` |
+| Embeddings | Tied, untied | Tied through 1B and 3B (matches Llama 3.2 3B, Qwen3-4B, SmolLM3-3B, Ministral 3 3B, Gemma 3 4B); untied at 8B (matches Llama 3.1 8B, Qwen3-8B, Ministral 3 8B, Apertus 8B, OLMo 2/3 7B) |
 
 ## Training framework and recipe
 
@@ -201,8 +201,10 @@ Evaluation is built in February, before training, because it decides every later
 | LLM-as-judge plus linguists | Measures fluency and correctness | Costly; judge bias |
 
 **Baselines:** LLMic-3B; Neurograf models of matching size, with 560M and 1.5B scored in our harness as
-the April gate's reference; one open multilingual model (EuroLLM-9B, Apertus-8B or Qwen3-8B). An open ~8B model adapted by continued pretraining is optional in the
+the April gate's reference; **RoBaseLM-S/M** (125M/260M, 4.3B tokens, 4k context) as same-size BPB baseline for `rai-150m` once weights are public on the Hub (never citing paper perplexity); one open multilingual model (EuroLLM-9B, Apertus-8B or Qwen3-8B). An open ~8B model adapted by continued pretraining is optional in the
 prototype but required before the 8B decision, as the yardstick our own 8B must beat.
+
+**Evaluation rejections & domain pattern:** static embedding cosine similarity between minimal pairs such as `fata`/`fată` is **not** adopted (they are distinct morphological/lexical items — *fata*, *fată*, *față* — and static cosine is non-comparable across tokenizers); instead `E8` adds a contextual prompt-robustness probe on non-ambiguous stripped inputs (`Romania`, `caine`, `Constitutie`) alongside `DER`/`WDER` on generated output. For post-April instruct & RAG releases (`U4`), adopt the **RO-FIN-LLM** domain-eval pattern (`2079-8954/14/3/244`: closed-book vs RAG, legal source citations, validity dates, expert rubrics) without blocking the April 1B base gate.
 
 **Evidence**
 

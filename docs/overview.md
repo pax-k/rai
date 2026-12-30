@@ -3,8 +3,9 @@
 *Ported from [The Romanian LLM: the story so far](https://claude.ai/artifact/A8qrGv9paUCbrTQq9e5vsD) on 27 December 2026. This file is the source of truth; the artifact is a view of it.*
 
 The plain-English version for newcomers. The full plan is in [strategy.md](strategy.md), the prototype
-in [plan/prototype-2027.md](plan/prototype-2027.md), and every decision with its evidence in
-[decisions/log.md](decisions/log.md).
+in [plan/prototype-2027.md](plan/prototype-2027.md), the end-to-end visual blueprints in
+[diagrams.md](diagrams.md#end-to-end-master-blueprint-executive-view) and [blueprint.html](blueprint.html),
+and every decision with its evidence in [decisions/log.md](decisions/log.md).
 
 ## What we are trying to do
 

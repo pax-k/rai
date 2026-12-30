@@ -13,7 +13,7 @@ no published numbers (`eval/suites.yaml`, `eval/run.py`):
 - **English, for comparison with SmolLM3, Gemma 4 and Ministral 3 at the same size:** MMLU-Pro,
   GSM8K, HumanEval, plus HellaSwag and ARC-Challenge, which still give signal at 1B. IFEval for
   instruct versions.
-- Outside the harness: diacritic accuracy on generated text; characters per token.
+- Outside the harness: diacritic accuracy on generated text (`DER`, `WDER`, **sentence-level accuracy** `sentence_accuracy` to catch context-sensitive single-word errors like *fata* vs *fața*, `CER`, plus a paired diacritics vs. plain-ASCII robustness probe on non-ambiguous prompts — never static embedding cosine similarity on ambiguous pairs like `fata`/`fată`, which conflates distinct forms and is non-comparable across tokenizers); characters per token; and **serving efficiency** (`eval/efficiency.py`, `E10`: `batch=1` and `batch=16` TTFT, TPOT, `tok/s`, tokenizer-adjusted `ro_words/s`, peak VRAM, and analytic KV-cache footprint at 512–32k).
 - Only full runs are reported. `eval/run.py --limit` is for checking that a model and the tasks load.
 - Every model comparison uses a paired bootstrap over items and reports 95% intervals.
 - Base models are scored after the final learning-rate decay (end of run or a cooldown branch), never
@@ -65,4 +65,9 @@ Neurograf's evaluation shows why the rules above are needed
   them (ADR 0001); weigh fresh items most.
 - For post-training / instruct releases (roadmap `U4`), add two-axis Safety & Robustness evaluation
   (Security × Task Utility, Secure Task Completion Rate, multi-seed consistency and always-refuse /
-  irrelevant negative controls, e.g. `rai-eval-sec` / `ro_injection`).
+  irrelevant negative controls, e.g. `rai-eval-sec` / `ro_injection`), and adopt a domain-evaluation
+  pattern modelled on [RO-FIN-LLM](https://www.mdpi.com/2079-8954/14/3/244) (closed-book vs. RAG,
+  legal source citations, validity dates, expert rubrics) for 1B-instruct / 3B+ regulated domains.
+- For 150M BPB leaderboard comparability (`X7`), add [RoBaseLM-S/M](https://doi.org/10.3390/ai7020061)
+  (125M/260M, 4.3B tokens) to `eval/bpb.py` once weights are publicly hosted on the Hub (never
+  citing published paper perplexity).

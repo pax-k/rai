@@ -98,11 +98,11 @@ As of 30 December 2026. Experiment 2 (150M vocabulary ablation on 3B tokens, 5 r
 | Data pipeline | Runs end to end: prepare, dedup, filter, cap, overlap report; full run of 500k FineWeb-2 and 500k HPLT documents (741,476 kept, 2.53B characters) | HTML and PDF extraction (trafilatura, docling); FinePDFs/FinePDFs-Edu, CulturaX, FuLG and institutional sources (`S4`); quality classifier (`D4`) |
 | Tokenizer | Six candidates gated ([spec 001](specs/001-tokenizer-candidates/spec.md)); Experiment 2 chose `bpe-96k-ro70` ([bpb.md](reports/exp2/bpb.md)); provisionally frozen in `tokenizer/frozen/bpe-96k-ro70/` with pinned SHA256 test | Fix `tokenizer/train.py` per-source quotas (~65% Ro web+wiki+legal+`finepdfs-edu`, ~20% En, ~10% code, ~5% maths), confirm top-2 (`96k` vs `128k`) at 500M (`X5`), final public freeze |
 | Training mix | Provisional 3B-token stream built (`outputs/streams/exp2`); shares set in `configs/mix/prototype.yaml` | `available_tokens` from experiment 1 (`S4`); Exp 3 Ro-share ablation; licence verification (`verified: true`) |
-| Training | End-to-end nanotron + QK-norm + WSD pipeline (`train/launch.py`, `train/run_exp2_arm.sh`, `tools/convert_nanotron_model.py` with verified bf16 logit parity); 5× 150M runs completed on H100 | Exp 3 (Ro share), Exp 4 (diacritics), 500M confirmation (`X5`), 1B prototype (`X6`) |
-| Evaluation | `ro_bpb` (`eval/bpb.py`, `eval/compare_bpb.py`) and English suites run; Neurograf 560M/1.5B and Exp 2 150M BPB scored and exported to `rai-llm/rai-eval-results` | Native Romanian multiple-choice tasks (`GRILE`, `RoMath`, `WWTBM-Ro`) and grammar probe (`E3`–`E5`) |
+| Training | End-to-end nanotron + QK-norm + WSD pipeline (`train/launch.py`, `train/run_exp2_arm.sh`, `tools/convert_nanotron_model.py` with verified bf16 logit parity); 5× 150M runs completed on H100; `X9` recipe knobs & `3b`/`8b` `SCALE_CANDIDATES` wired | Exp 3 (Ro share), Exp 4 (diacritics), Exp 9 (WSD decay-to-0 / `1-sqrt` & embed WD), 500M confirmation (`X5`), 1B prototype (`X6`) |
+| Evaluation | `ro_bpb` (`eval/bpb.py`, `eval/compare_bpb.py`), serving efficiency (`eval/efficiency.py`, `E10`), and English suites run; Neurograf 560M/1.5B and Exp 2 150M BPB scored and exported to `rai-llm/rai-eval-results` | Native Romanian multiple-choice tasks (`GRILE`, `RoMath`, `WWTBM-Ro`) and grammar probe (`E3`–`E5`) |
 | Cost model | `tools/costs.py` writes `cost-estimates.csv`, checked by tests | — |
 | Colab | Smoke-test and baseline-evaluation notebooks | — |
-| Tests | 430+ passing (`uv run pytest`), including pinned frozen-tokenizer tests | CI (roadmap item F2) |
+| Tests | 450+ passing (`uv run pytest`), including pinned frozen-tokenizer tests and `tests/test_docs_sync.py` (roadmap ↔ diagrams ↔ blueprint ↔ costs sync) | CI (roadmap item F2) |
 | Licence | Apache 2.0 (`LICENSE`, `NOTICE`, CC BY-SA 4.0 notice for `eval/tokenizer/`) | — |
 
 First numbers, from the full data run and the tokenizer gate (not April-gate results):
@@ -334,12 +334,14 @@ run on the cluster. More in [notebooks/README.md](notebooks/README.md).
 |---|---|
 | [overview.md](docs/overview.md) | The story so far, in plain English |
 | [strategy.md](docs/strategy.md) | Full strategy: scaling, costs, capabilities, post-training, governance, risks |
+| [architecture-benchmark.md](docs/architecture-benchmark.md) | 1B/3B/8B architecture benchmark vs. top open models, scientific papers, `X9` ablations and `U2` scale-up checklist |
 | [roadmap.md](docs/roadmap.md) | Technical roadmap: phases, specs, milestones and the critical path |
-| [plan/prototype-2027.md](docs/plan/prototype-2027.md) | Prototype plan: six workstreams, eight experiments, the April validation |
+| [plan/prototype-2027.md](docs/plan/prototype-2027.md) | Prototype plan: six workstreams, nine experiments, the April validation |
 | [adr/](docs/adr/README.md) | One architecture decision record per choice (0001–0008) |
 | [decisions/log.md](docs/decisions/log.md) | Every decision with the options weighed, the evidence and what would reopen it |
 | [decisions/sources.md](docs/decisions/sources.md) | Sources behind the decision log |
-| [diagrams.md](docs/diagrams.md) | All diagrams, in Mermaid |
+| [diagrams.md](docs/diagrams.md) | End-to-end master blueprint (executive + granular per-ID) and all architecture/timeline diagrams, in Mermaid |
+| [blueprint.html](docs/blueprint.html) | Offline interactive end-to-end blueprint (executive view, clickable per-ID dependency map, live cost & data supply calculator) |
 | [inventory/](docs/inventory/README.md) | Data sources, compute, funding, partners and cost estimates, as CSV |
 | [team/contributor-profile.md](docs/team/contributor-profile.md) | Template for introducing yourself to the team |
 | [eval/README.md](eval/README.md), [notebooks/README.md](notebooks/README.md), [train/README.md](train/README.md) | Component notes |

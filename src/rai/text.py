@@ -346,3 +346,80 @@ def mask_cnp(text: str, placeholder: str = CNP_PLACEHOLDER) -> tuple[str, int]:
         return m.group()
 
     return _CNP_RE.sub(sub, text), n
+
+
+# --- Extended Romanian PII (D6: IBAN mod-97, RO phone, e-mail) -------------
+# Pure-Python, zero external dependencies — shared by `rai` and `sft-quality-toolkit`.
+IBAN_PLACEHOLDER = "<IBAN>"
+PHONE_PLACEHOLDER = "<PHONE_RO>"
+EMAIL_PLACEHOLDER = "<EMAIL>"
+
+_IBAN_CANDIDATE_RE = re.compile(
+    r"(?<![A-Za-z0-9])[A-Za-z]{2}[0-9]{2}(?:[A-Za-z0-9]{11,30}|(?:[ -][A-Za-z0-9]{4}){2,7}(?:[ -][A-Za-z0-9]{1,4})?)(?![A-Za-z0-9])"
+)
+_EMAIL_RE = re.compile(r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?![A-Za-z0-9.-])")
+_PHONE_RO_RE = re.compile(
+    r"(?<!\d)(?:\+40|0040|0)[\s.-]?(?:7[0-9]{2}[\s.-]?\d{3}[\s.-]?\d{3}|[23]1[\s.-]?\d{3}[\s.-]?\d{4}|[23][2-6][0-9][\s.-]?\d{3}[\s.-]?\d{3})(?!\d)"
+)
+
+
+def is_valid_iban(s: str) -> bool:
+    """True for an ISO 13616 IBAN passing MOD-97 checksum (spaces/hyphens allowed); never raises.
+
+    Enforces Romania's 24-character structure (`RO` + 2 check digits + 4-letter bank code + 16 alnum)
+    when the country prefix is `RO`.
+    """
+    compact = s.replace(" ", "").replace("-", "").upper()
+    if not (15 <= len(compact) <= 34) or not compact.isascii():
+        return False
+    if not (compact[:2].isalpha() and compact[2:4].isdigit() and compact[4:].isalnum()):
+        return False
+    if compact.startswith("RO") and (len(compact) != 24 or not compact[4:8].isalpha()):
+        return False
+    rearranged = compact[4:] + compact[:4]
+    expanded = "".join(str(ord(ch) - 55) if ch.isalpha() else ch for ch in rearranged)
+    return int(expanded) % 97 == 1
+
+
+def mask_iban(text: str, placeholder: str = IBAN_PLACEHOLDER) -> tuple[str, int]:
+    """Replace every MOD-97-valid IBAN with `placeholder`; return (text, count)."""
+    n = 0
+
+    def sub(m: re.Match) -> str:
+        nonlocal n
+        raw = m.group()
+        if is_valid_iban(raw):
+            n += 1
+            return placeholder
+        # If a spaced IBAN was followed by a short 1-4 char word (e.g. `RO49 ... 0001 in`),
+        # trim trailing space-separated tokens until valid.
+        parts = re.split(r"([ -])", raw)
+        while len(parts) >= 3:
+            tail = parts[-2] + parts[-1]
+            parts = parts[:-2]
+            prefix = "".join(parts)
+            if is_valid_iban(prefix):
+                n += 1
+                return placeholder + tail + raw[len(prefix) + len(tail) :]
+        return raw
+
+    return _IBAN_CANDIDATE_RE.sub(sub, text), n
+
+
+def mask_email(text: str, placeholder: str = EMAIL_PLACEHOLDER) -> tuple[str, int]:
+    """Replace e-mail addresses with `placeholder`; return (text, count)."""
+    return _EMAIL_RE.subn(placeholder, text)
+
+
+def mask_phone_ro(text: str, placeholder: str = PHONE_PLACEHOLDER) -> tuple[str, int]:
+    """Replace Romanian mobile/landline phone numbers with `placeholder`; return (text, count)."""
+    return _PHONE_RO_RE.subn(placeholder, text)
+
+
+def mask_pii(text: str) -> tuple[str, dict[str, int]]:
+    """Mask CNPs, IBANs, e-mails, and Romanian phone numbers in safe order; return (text, counts)."""
+    out, n_cnp = mask_cnp(text)
+    out, n_iban = mask_iban(out)
+    out, n_email = mask_email(out)
+    out, n_phone = mask_phone_ro(out)
+    return out, {"cnp": n_cnp, "iban": n_iban, "email": n_email, "phone_ro": n_phone}

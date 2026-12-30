@@ -54,3 +54,7 @@ A small, readable framework for the prototype; the full-scale framework chosen b
 - Which machine the EuroHPC award lands on; it fixes the scale-up framework.
 - Unverified: whether Megatron Core 0.16 added layer-wise distributed Muon.
 - Done (30 December 2026, Spec 003 / Exp 2): **W&B** chosen for experiment tracking (online when `WANDB_API_KEY` is set, offline otherwise); **nanotron** pinned at commit `a1d47c7` with `train/nanotron-qk-norm.patch` in `train/.venv`; **WSD** emulated via `lr_decay_starting_step` (80% stable / 20% linear decay); Exp 2 used Standard Parameterization (SP), with µP applying from 500M onward; launch script and run manifest implemented in `train/launch.py` and `train/run_exp2_arm.sh`.
+- **Recipe ablations before 500M confirmation (`X9`, [architecture-benchmark.md](../architecture-benchmark.md)):** keep Exp 2/3/4 defaults unchanged for comparability, then test at 150M (knobs wired in `src/rai/train_config.py` and `train/launch.py`):
+  - WSD decay floor (`min_decay_lr_ratio=0.0` vs `0.05`) and decay shape (`1-sqrt` / `cosine` vs `linear`, Hägele et al. 2024);
+  - Excluding token embeddings from weight decay (`[".*norm.*", ".*token_embedding.*"]`, OLMo 2 / SmolLM3);
+  - Enabling `z_loss` (`1e-4`) as standard insurance at 3B/8B and FP8 (`U2`).

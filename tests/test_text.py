@@ -1,5 +1,8 @@
 import unicodedata
 
+from hypothesis import given
+from hypothesis import strategies as st
+
 from rai.text import diacritic_rate, normalize
 
 
@@ -157,3 +160,65 @@ def test_word_ngrams_normalise_and_fold_case():
 
     assert word_ngrams("Ştefan cel Mare", 2) == {("ștefan", "cel"), ("cel", "mare")}
     assert word_ngrams("prea scurt", 3) == set()
+
+
+def _make_valid_ro_iban(bank: str = "AAAA", account: str = "1B31007593840000") -> str:
+    rearranged = bank + account + "RO00"
+    expanded = "".join(str(ord(ch) - 55) if ch.isalpha() else ch for ch in rearranged)
+    check = 98 - (int(expanded) % 97)
+    return f"RO{check:02d}{bank}{account}"
+
+
+def test_extended_pii_iban_email_phone_ro():
+    from rai.text import (
+        EMAIL_PLACEHOLDER,
+        IBAN_PLACEHOLDER,
+        PHONE_PLACEHOLDER,
+        is_valid_iban,
+        mask_iban,
+        mask_phone_ro,
+        mask_pii,
+    )
+
+    valid_iban = _make_valid_ro_iban("RNCB", "0082044173200001")
+    spaced_iban = " ".join(valid_iban[i : i + 4] for i in range(0, 24, 4))
+    bad_iban = "RO00RNCB0082044173200001"  # wrong checksum
+
+    assert is_valid_iban(valid_iban)
+    assert is_valid_iban(spaced_iban)
+    assert not is_valid_iban(bad_iban)
+    assert not is_valid_iban("RO4912340082044173200001")  # numeric bank code invalid for RO
+
+    masked, n = mask_iban(f"Cont: {spaced_iban}, invalid: {bad_iban}.")
+    assert n == 1
+    assert IBAN_PLACEHOLDER in masked and bad_iban in masked
+
+    # Phones: mobile + landline masked; law numbers and plain integers untouched.
+    p_text = "Sunați la +40 722 123 456 sau 021-311-2233; Legea 123/2020 art. 1234567890."
+    p_masked, p_n = mask_phone_ro(p_text)
+    assert p_n == 2
+    assert p_masked.count(PHONE_PLACEHOLDER) == 2
+    assert "Legea 123/2020" in p_masked and "1234567890" in p_masked
+
+    body = "190010140001"
+    check = sum(int(d) * int(k) for d, k in zip(body, "279146358279", strict=True)) % 11
+    valid_cnp = body + str(1 if check == 10 else check)
+    full = f"CNP {valid_cnp}, IBAN {valid_iban}, mail ion.popescu@exemplu.ro, tel 0744.555.666."
+    out, counts = mask_pii(full)
+    assert counts == {"cnp": 1, "iban": 1, "email": 1, "phone_ro": 1}
+    assert IBAN_PLACEHOLDER in out and EMAIL_PLACEHOLDER in out and PHONE_PLACEHOLDER in out
+    assert "ion.popescu@exemplu.ro" not in out and "0744.555.666" not in out
+
+
+@given(
+    bank=st.text(alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ", min_size=4, max_size=4),
+    account=st.text(alphabet="0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ", min_size=16, max_size=16),
+)
+def test_property_valid_ro_iban_is_always_masked(bank: str, account: str):
+    from rai.text import IBAN_PLACEHOLDER, is_valid_iban, mask_iban
+
+    iban = _make_valid_ro_iban(bank, account)
+    assert is_valid_iban(iban)
+    out, n = mask_iban(f"Plata în contul {iban} confirmată.")
+    assert n == 1
+    assert iban not in out and IBAN_PLACEHOLDER in out

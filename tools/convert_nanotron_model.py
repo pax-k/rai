@@ -303,6 +303,11 @@ def make_hf_config(mcfg: dict):
     """Build a non-deprecated `transformers.Qwen3Config` from a nanotron `model_config` dict."""
     from transformers import Qwen3Config
 
+    if mcfg.get("no_rope_layer") is not None:
+        raise ConversionError(
+            f"no_rope_layer={mcfg['no_rope_layer']!r} breaks Qwen3ForCausalLM isomorphism "
+            "(NoPE layers require SmolLM3ForCausalLM conversion; see ADR 0005 / docs/architecture-benchmark.md)"
+        )
     hidden_size = int(mcfg["hidden_size"])
     n_heads = int(mcfg["num_attention_heads"])
     head_dim = int(mcfg.get("head_dim") or (hidden_size // n_heads))

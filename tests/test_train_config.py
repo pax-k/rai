@@ -5,6 +5,7 @@ from __future__ import annotations
 import ast
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -13,8 +14,8 @@ import pytest
 import yaml
 
 from rai.manifest import file_sha256, upstream_record
-from rai.model_shapes import SHAPES
-from rai.train_config import GLOBAL_BATCH_SEQS, MICRO_BATCH_SIZE, nanotron_config
+from rai.model_shapes import SCALE_CANDIDATES, SHAPES
+from rai.train_config import EMBED_WD_EXCLUDE_PATTERN, GLOBAL_BATCH_SEQS, MICRO_BATCH_SIZE, nanotron_config
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -347,3 +348,80 @@ def test_launch_subprocess_avoids_tokenize_shadow_and_propagates_exit_code(tmp_p
     log_text = log_path.read_text(encoding="utf-8")
     assert "CONN=1" in log_text
     assert "err" in log_text
+
+
+def test_x9_recipe_knobs_and_scale_candidate_tying(tmp_path, monkeypatch):
+    """Verify X9 recipe knobs (WSD decay-to-0 / 1-sqrt, embedding WD exclusion) & U2 guards (z-loss, untied 8B)."""
+    s = tmp_path / "shards_96k"
+    tok = _write_fake_shards(s, vocab_size=96000, tokens=100_000_000)
+
+    cfg = nanotron_config(
+        SHAPES["150m"],
+        s,
+        tok,
+        tmp_path / "x9",
+        seed=0,
+        n_gpus=8,
+        lr_decay_style="1-sqrt",
+        min_decay_lr_ratio=0.0,
+        exclude_embed_weight_decay=True,
+        z_loss_enabled=True,
+        z_loss_coefficient=2e-4,
+        no_rope_layer=4,
+    )
+    lrs = cfg["optimizer"]["learning_rate_scheduler"]
+    assert lrs["lr_decay_style"] == "1-sqrt"
+    assert lrs["min_decay_lr"] == 0.0
+    assert cfg["optimizer"]["weight_decay_exclude_named_params"] == [".*norm.*", EMBED_WD_EXCLUDE_PATTERN]
+    # Exact nanotron parameter name from Qwen2ForTraining.get_embeddings_lm_head_tied_names()
+    assert re.match(
+        EMBED_WD_EXCLUDE_PATTERN,
+        "model.token_position_embeddings.pp_block.token_embedding.weight",
+    )
+    mc = cfg["model"]["model_config"]
+    assert mc["z_loss_enabled"] is True
+    assert mc["z_loss_coefficient"] == pytest.approx(2e-4)
+    assert mc["no_rope_layer"] == 4
+    assert mc["tie_word_embeddings"] is True
+
+    # 8B scale candidate propagates untied embeddings
+    cfg8 = nanotron_config(SCALE_CANDIDATES["8b"], s, tok, tmp_path / "run8b", seed=0, n_gpus=8, max_steps=10)
+    assert cfg8["model"]["model_config"]["tie_word_embeddings"] is False
+    assert cfg8["model"]["model_config"]["num_attention_heads"] == 32
+    assert cfg8["model"]["model_config"]["num_key_value_heads"] == 8
+
+    # Validation guards on invalid recipe parameters
+    with pytest.raises(ValueError, match="lr_decay_style"):
+        nanotron_config(SHAPES["150m"], s, tok, tmp_path / "bad1", seed=0, n_gpus=8, lr_decay_style="exp")
+    with pytest.raises(ValueError, match="min_decay_lr_ratio"):
+        nanotron_config(SHAPES["150m"], s, tok, tmp_path / "bad2", seed=0, n_gpus=8, min_decay_lr_ratio=-0.1)
+    with pytest.raises(ValueError, match="z_loss_coefficient"):
+        nanotron_config(SHAPES["150m"], s, tok, tmp_path / "bad3", seed=0, n_gpus=8, z_loss_coefficient=0.0)
+    with pytest.raises(ValueError, match="no_rope_layer"):
+        nanotron_config(SHAPES["150m"], s, tok, tmp_path / "bad4", seed=0, n_gpus=8, no_rope_layer=1)
+
+    # CLI wiring via train/launch.py --dry-run produces distinct non-colliding run dir
+    launch = _load_launch()
+    out_root = tmp_path / "runs_x9"
+    monkeypatch.delenv("WANDB_API_KEY", raising=False)
+    rc = launch.main([
+        "--shape", "150m",
+        "--shards", str(s),
+        "--seed", "0",
+        "--gpus", "8",
+        "--lr-decay-style", "1-sqrt",
+        "--min-decay-lr-ratio", "0.0",
+        "--exclude-embed-wd",
+        "--z-loss",
+        "--out-root", str(out_root),
+        "--allow-dirty",
+        "--dry-run",
+    ])
+    assert rc == 0
+    x9_dir = out_root / "150m-bpe-96k-ro70-s0-decay-1-sqrt-minlr0-noembwd-zloss"
+    assert (x9_dir / "config.yaml").is_file()
+    cfg_disk = yaml.safe_load((x9_dir / "config.yaml").read_text(encoding="utf-8"))
+    assert cfg_disk["optimizer"]["learning_rate_scheduler"]["lr_decay_style"] == "1-sqrt"
+    assert cfg_disk["optimizer"]["learning_rate_scheduler"]["min_decay_lr"] == 0.0
+    assert cfg_disk["optimizer"]["weight_decay_exclude_named_params"] == [".*norm.*", EMBED_WD_EXCLUDE_PATTERN]
+    assert cfg_disk["model"]["model_config"]["z_loss_enabled"] is True

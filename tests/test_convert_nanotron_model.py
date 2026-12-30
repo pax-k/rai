@@ -335,3 +335,9 @@ def test_parity_metrics_and_cli_check_parity(tmp_path, monkeypatch):
     m_fail = json.loads((out_fail / "manifest.json").read_text(encoding="utf-8"))
     assert m_fail["parity"]["passed"] is False
     assert m_fail["parity"]["max_abs_diff"] >= 0.4
+
+
+def test_converter_rejects_no_rope_layer_to_preserve_qwen3_isomorphism():
+    mcfg_nope = {**TINY_MCFG, "no_rope_layer": 4}
+    with pytest.raises(conv.ConversionError, match="Qwen3ForCausalLM isomorphism"):
+        conv.make_hf_config(mcfg_nope)

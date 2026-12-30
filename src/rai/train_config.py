@@ -17,6 +17,11 @@ from rai.model_shapes import Shape
 GLOBAL_BATCH_SEQS = 128
 MICRO_BATCH_SIZE = 4
 DEFAULT_LR = 1e-3
+DEFAULT_LR_DECAY_STYLE = "linear"
+DEFAULT_MIN_DECAY_LR_RATIO = 0.05
+DEFAULT_Z_LOSS_COEFFICIENT = 0.0001
+VALID_LR_DECAY_STYLES = ("linear", "cosine", "1-sqrt")
+EMBED_WD_EXCLUDE_PATTERN = ".*token_embedding.*"
 PROJECT_NAME = "rai-exp2"
 
 
@@ -29,8 +34,20 @@ def nanotron_config(
     n_gpus: int,
     lr: float = DEFAULT_LR,
     max_steps: int | None = None,
+    *,
+    lr_decay_style: str = DEFAULT_LR_DECAY_STYLE,
+    min_decay_lr_ratio: float = DEFAULT_MIN_DECAY_LR_RATIO,
+    exclude_embed_weight_decay: bool = False,
+    z_loss_enabled: bool = False,
+    z_loss_coefficient: float = DEFAULT_Z_LOSS_COEFFICIENT,
+    no_rope_layer: int | None = None,
 ) -> dict:
-    """Build a nanotron config dict for `shape` trained on `shard_dir`."""
+    """Build a nanotron config dict for `shape` trained on `shard_dir`.
+
+    Default recipe values match Experiment 2 (`linear` WSD decay to `0.05 * lr`, weight decay
+    excluded on norms only, `z_loss_enabled=False`, `no_rope_layer=None`). Keyword arguments expose
+    the Experiment 9 (`X9`) and scale-up (`U2`) recipe knobs without altering prototype defaults.
+    """
     shard_dir = Path(shard_dir)
     tokenizer_dir = Path(tokenizer_dir)
     run_dir = Path(run_dir)
@@ -46,6 +63,14 @@ def nanotron_config(
         )
     if lr <= 0:
         raise ValueError(f"lr must be positive, got {lr}")
+    if lr_decay_style not in VALID_LR_DECAY_STYLES:
+        raise ValueError(f"lr_decay_style must be one of {VALID_LR_DECAY_STYLES}, got {lr_decay_style!r}")
+    if not (0.0 <= min_decay_lr_ratio <= 1.0):
+        raise ValueError(f"min_decay_lr_ratio must be in [0.0, 1.0], got {min_decay_lr_ratio}")
+    if z_loss_coefficient <= 0:
+        raise ValueError(f"z_loss_coefficient must be positive, got {z_loss_coefficient}")
+    if no_rope_layer is not None and no_rope_layer < 2:
+        raise ValueError(f"no_rope_layer must be None or >= 2, got {no_rope_layer}")
 
     manifest_path = shard_dir / "manifest.json"
     if not manifest_path.is_file():
@@ -87,7 +112,10 @@ def nanotron_config(
         lr_warmup_steps = min(lr_warmup_steps, lr_decay_starting_step - 1)
     else:
         lr_warmup_steps = 0
-    min_decay_lr = 0.05 * float(lr)
+    min_decay_lr = float(min_decay_lr_ratio) * float(lr)
+    wd_exclude = [".*norm.*"]
+    if exclude_embed_weight_decay:
+        wd_exclude.append(EMBED_WD_EXCLUDE_PATTERN)
 
     checkpoint_interval = max(1, lr_decay_starting_step // 4)
     tok_str = str(tokenizer_dir)
@@ -139,7 +167,7 @@ def nanotron_config(
                 "rope_interleaved": False,
                 "rope_scaling": None,
                 "rope_seq_len_interpolation_factor": None,
-                "tie_word_embeddings": True,
+                "tie_word_embeddings": bool(shape.tie_word_embeddings),
                 "attention_bias": False,
                 "qk_norm": True,
                 "use_cache": True,
@@ -154,9 +182,9 @@ def nanotron_config(
                 "log_attn_probs": False,
                 "flex_attention_mask": None,
                 "sliding_window_size": None,
-                "z_loss_enabled": False,
-                "z_loss_coefficient": 0.0001,
-                "no_rope_layer": None,
+                "z_loss_enabled": bool(z_loss_enabled),
+                "z_loss_coefficient": float(z_loss_coefficient),
+                "no_rope_layer": no_rope_layer,
                 "ring_attn_heads_k_stride": None,
                 "moe_config": None,
             },
@@ -175,7 +203,7 @@ def nanotron_config(
             "accumulate_grad_in_fp32": True,
             "clip_grad": 1.0,
             "weight_decay": 0.1,
-            "weight_decay_exclude_named_params": [".*norm.*"],
+            "weight_decay_exclude_named_params": wd_exclude,
             "optimizer_factory": {
                 "name": "adamW",
                 "adam_beta1": 0.9,
@@ -187,7 +215,7 @@ def nanotron_config(
                 "learning_rate": float(lr),
                 "lr_warmup_steps": lr_warmup_steps,
                 "lr_warmup_style": "linear",
-                "lr_decay_style": "linear",
+                "lr_decay_style": lr_decay_style,
                 "lr_decay_starting_step": lr_decay_starting_step,
                 "lr_decay_steps": lr_decay_steps,
                 "min_decay_lr": min_decay_lr,

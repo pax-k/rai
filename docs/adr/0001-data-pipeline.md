@@ -103,3 +103,15 @@ residual spread and the word mass flagged as degenerate or punctuation-dominated
   `rai.io.iter_items`; add a diacritic-folded secondary matching channel so diacritic-stripped web
   copies of Romanian benchmark items are caught; verify with synthetic tests covering exact,
   normalised and approximate matches (aligned with the RAI G2–G4 data-integrity protocol).
+- Diacritic restoration (`D5` → `X4`): run restoration before tokenization (never inside the
+  tokenizer) on `nearly_diacritic_free` documents (~21–27% of web mass). Benchmark fast
+  character/subword taggers (UPB, UTCN, RoBERT, optional two-stage detect-then-restore per
+  [info16030242](https://doi.org/10.3390/info16030242)) against
+  [ByT5](https://doi.org/10.3390/app12052636) as an accuracy upper bound on `DER`, `WDER`, `CER`,
+  throughput (`chars/sec`), and non-diacritic edit rate (property invariant: existing diacritics and
+  non-diacritic letters are never modified). Do not run raw ByT5 over multi-billion-token web
+  corpora (too slow and rewrites typos/code/URLs). Reuse rule-based error-injection synthesis
+  ([MEID](https://www.mdpi.com/2076-3417/16/24/12394)) on licence-clean Rai text if training a
+  custom tagger; never duplicate diacriticised + stripped copies of the same document
+  ([info15070419](https://www.mdpi.com/2078-2489/15/7/419)) — test `keep`, `drop`, `restore 100%`,
+  and optional `restore 85–90%` (natural stripped web slice) in `X4`.
