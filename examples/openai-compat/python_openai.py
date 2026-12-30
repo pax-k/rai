@@ -1,6 +1,7 @@
 """Drop-in usage with the official `openai` Python SDK (`pip install openai`)."""
 
 import os
+
 from openai import OpenAI
 
 client = OpenAI(

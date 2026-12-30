@@ -138,7 +138,7 @@ def test_dry_run_local_model_records_files(tmp_path):
     assert m["for_report"] is True
     assert "files" in m["model_revision"]
     assert len(m["model_revision"]["files"]) == 2
-    assert m["tasks"] == ["ro_bpb"]
+    assert m["tasks"] == ["ro_bpb", "ro_grammar_pairs"]
 
 
 @pytest.mark.parametrize("limit,expected", [(5.0, "5"), (50.0, "50"), (0.25, "0.25"), (1000000.0, "1000000")])

@@ -10,6 +10,7 @@ than reweighting silently.
 
 from __future__ import annotations
 
+import hashlib
 import multiprocessing as mp
 import random
 import shutil
@@ -31,6 +32,8 @@ from rai.manifest import (
     upstream_record,
     write_manifest,
 )
+from rai.restore import Restorer, build_restorer, restore_safe
+from rai.text import diacritic_letter_counts
 from rai.tokenization import encode_raw_batch
 from rai.tokenizer_sample import HeldoutExcluder, expand_each, heldout_texts, iter_docs, sibling_manifest
 
@@ -59,37 +62,124 @@ def _check_texts(texts: list[str], excluder: HeldoutExcluder, pool, workers: int
     return [hit for part in pool.map(_check_batch_fork, chunks) for hit in part]
 
 
+def _is_nearly_diacritic_free(text: str, metadata: dict | None) -> bool:
+    if metadata and "nearly_diacritic_free" in metadata:
+        return bool(metadata["nearly_diacritic_free"])
+    counts, n = diacritic_letter_counts(text)
+    return n >= 200 and (sum(counts.values()) / n) < 0.005
+
+
+def _select_restore_bucket(doc_id: str, fraction: float) -> bool:
+    if fraction >= 1.0:
+        return True
+    if fraction <= 0.0:
+        return False
+    bucket = int.from_bytes(hashlib.blake2b(doc_id.encode("utf-8"), digest_size=8).digest(), "big") / (1 << 64)
+    return bucket < fraction
+
+
+def _matches_selector(metadata: dict | None, selector: dict | None) -> bool:
+    if not selector:
+        return True
+    md = metadata or {}
+    return all(md.get(k) == v for k, v in selector.items())
+
+
 class _Source:
     """One source's documents with their reference-token counts (+1 for the EOS the shards add), pass by
     pass. Held-out matching and counting run on pass 0; later passes reuse the per-position results, which
     are stable because iter_docs reads files in sorted order."""
 
-    def __init__(self, name: str, paths: list[str], tok: Tokenizer, excluder: HeldoutExcluder, seed: int,
-                 buffer: int, max_passes: int, pool=None, workers: int = 1):
+    def __init__(
+        self,
+        name: str,
+        paths: list[str],
+        tok: Tokenizer,
+        excluder: HeldoutExcluder,
+        seed: int,
+        buffer: int,
+        max_passes: int,
+        pool=None,
+        workers: int = 1,
+        *,
+        diacritic_policy: str = "keep",
+        restore_fraction: float = 1.0,
+        restorer_spec: str = "identity",
+        selector: dict | None = None,
+    ):
         self.name, self.paths, self.tok, self.excluder = name, paths, tok, excluder
         self.seed, self.buffer, self.max_passes = seed, buffer, max_passes
         self.pool, self.workers = pool, workers
+        self.diacritic_policy = diacritic_policy
+        self.restore_fraction = restore_fraction
+        self.restorer_spec = restorer_spec
+        self._restorer: Restorer | None = None
+        self.selector = selector
         self.counts = array("q")  # per document position: reference tokens, or _DROPPED
         self.heldout_dropped = 0
+        self.diacritic_dropped = 0
+        self.diacritic_restored = 0
+        self.selector_dropped = 0
+
+    def _get_restorer(self) -> Restorer:
+        if self._restorer is None:
+            self._restorer = build_restorer(self.restorer_spec)
+        return self._restorer
+
+    def _transform_doc(self, doc_id: str, text: str, metadata: dict | None, count_stats: bool) -> str | None:
+        if self.selector and not _matches_selector(metadata, self.selector):
+            if count_stats:
+                self.selector_dropped += 1
+            return None
+        if self.diacritic_policy == "keep":
+            return text
+        if not _is_nearly_diacritic_free(text, metadata):
+            return text
+        if self.diacritic_policy == "drop":
+            if count_stats:
+                self.diacritic_dropped += 1
+            return None
+        if self.diacritic_policy == "restore":
+            if _select_restore_bucket(doc_id, self.restore_fraction):
+                inv, _ = restore_safe(self._get_restorer(), text)
+                if count_stats:
+                    self.diacritic_restored += 1
+                return inv.text
+            return text
+        raise StreamError(f"unknown diacritic_policy: {self.diacritic_policy!r}")
 
     def _pass(self, p: int) -> Iterator[tuple[str, str, int]]:
         docs = iter_docs(self.paths)
         batch_size = ENCODE_BATCH * self.workers if (p == 0 and self.pool is not None) else ENCODE_BATCH
         pos = 0
         while raw_batch := list(islice(docs, batch_size)):
-            # Drop doc.metadata / doc.extra immediately so shuffle buffers only hold (id, text, ntok).
-            batch = [(d.id, d.text) for d in raw_batch]
+            batch: list[tuple[str, str | None]] = []
+            for d in raw_batch:
+                md = getattr(d, "metadata", None)
+                t = self._transform_doc(d.id, d.text, md, count_stats=(p == 0))
+                batch.append((d.id, t))
             del raw_batch
             if p == 0:
-                dropped = _check_texts([t for _, t in batch], self.excluder, self.pool, self.workers)
-                self.heldout_dropped += sum(dropped)
-                kept_texts = [t for (_, t), x in zip(batch, dropped, strict=True) if not x]
+                non_none_texts = [t for _, t in batch if t is not None]
+                dropped_iter = iter(
+                    _check_texts(non_none_texts, self.excluder, self.pool, self.workers) if non_none_texts else []
+                )
+                dropped_flags: list[bool] = []
+                for _, t in batch:
+                    if t is None:
+                        dropped_flags.append(True)
+                    else:
+                        is_ho = next(dropped_iter)
+                        if is_ho:
+                            self.heldout_dropped += 1
+                        dropped_flags.append(is_ho)
+                kept_texts = [t for (_, t), x in zip(batch, dropped_flags, strict=True) if not x and t is not None]
                 lengths = iter(len(ids) + 1 for ids in encode_raw_batch(self.tok, kept_texts)) if kept_texts else iter(())
-                self.counts.extend(_DROPPED if x else next(lengths) for x in dropped)
+                self.counts.extend(_DROPPED if x else next(lengths) for x in dropped_flags)
             for doc_id, text in batch:
                 n = self.counts[pos]
                 pos += 1
-                if n != _DROPPED:
+                if n != _DROPPED and text is not None:
                     yield doc_id, text, n
 
     def __iter__(self) -> Iterator[tuple[str, str, int, int]]:
@@ -180,9 +270,19 @@ def build_stream(cfg: dict, out: Path, cfg_path: Path | None = None, workers: in
         target = {n: share[n] * total for n in names}
         sources = {
             n: _Source(
-                n, expanded[n], tok, excluder, seed,
-                int(cfg["shuffle_buffer_docs"]), int(cfg["max_passes"]),
-                pool=pool, workers=workers if pool is not None else 1,
+                n,
+                expanded[n],
+                tok,
+                excluder,
+                seed,
+                int(cfg["shuffle_buffer_docs"]),
+                int(cfg["max_passes"]),
+                pool=pool,
+                workers=workers if pool is not None else 1,
+                diacritic_policy=str(cfg["sources"][n].get("diacritic_policy", "keep")),
+                restore_fraction=float(cfg["sources"][n].get("restore_fraction", 1.0)),
+                restorer_spec=str(cfg["sources"][n].get("restorer", "identity")),
+                selector=cfg["sources"][n].get("selector"),
             )
             for n in names
         }
@@ -227,6 +327,12 @@ def build_stream(cfg: dict, out: Path, cfg_path: Path | None = None, workers: in
 
         for n in names:
             stats[n]["heldout_dropped"] = sources[n].heldout_dropped
+            if sources[n].diacritic_policy != "keep":
+                stats[n]["diacritic_policy"] = sources[n].diacritic_policy
+                stats[n]["diacritic_dropped"] = sources[n].diacritic_dropped
+                stats[n]["diacritic_restored"] = sources[n].diacritic_restored
+            if sources[n].selector:
+                stats[n]["selector_dropped"] = sources[n].selector_dropped
             stats[n]["target_reference_tokens"] = target[n]
             stats[n]["realised_share"] = stats[n]["reference_tokens"] / emitted_total
             stats[n]["inputs"] = _input_provenance(expanded[n], cfg["sources"][n])

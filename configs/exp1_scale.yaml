@@ -1,0 +1,59 @@
+# Experiment 1 at scale: cross-source overlap and unique Romanian token volume (roadmap S4 / X1).
+# Enables FineWeb-2, HPLT 2.0, CulturaX, FuLG, and FinePDFs-Edu alongside institutional text.
+output_dir: outputs/exp1_scale
+workers: 16
+executor: local   # switch to slurm on cluster (roadmap D3)
+
+lid:
+  enabled: true
+  backend: glotlid
+  threshold: 0.65
+
+dedup:
+  tasks: 16
+  num_buckets: 14
+  hashes_per_bucket: 8
+  n_grams: 5
+
+filters:
+  tasks: 16
+  decontamination:
+    paths: []     # populated by eval/export_decontam.py (roadmap E7)
+    text_keys: [question, solution, answer, text]
+    diacritic_folded: true
+
+cap:
+  max_domain_fraction: 0.01
+  exempt_sources: [ro_institutional]
+
+sources:
+  - name: fineweb2_ro
+    kind: hf
+    dataset: HuggingFaceFW/fineweb-2
+    subset: ron_Latn
+    split: train
+    limit: null
+  - name: hplt2_ro
+    kind: hf
+    dataset: HPLT/HPLT2.0_cleaned
+    subset: ron_Latn
+    split: train
+    limit: null
+  - name: culturax_ro
+    kind: hf
+    dataset: uonlp/CulturaX
+    subset: ro
+    split: train
+    limit: null
+  - name: fulg_ro
+    kind: hf
+    dataset: upb-nlp/FuLG
+    subset: default
+    split: train
+    limit: null
+  - name: finepdfs_edu_ro
+    kind: hf
+    dataset: HuggingFaceFW/finepdfs-edu
+    subset: ron_Latn
+    split: train
+    limit: null

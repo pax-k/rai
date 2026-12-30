@@ -1,0 +1,19 @@
+task: gmtw_ro
+dataset_path: json
+dataset_kwargs:
+  data_files:
+    test: eval/tasks/gmtw_ro/data.jsonl
+test_split: test
+output_type: generate_until
+doc_to_text: "{{prompt}}"
+doc_to_target: "{{reference}}"
+generation_kwargs:
+  do_sample: false
+  max_gen_toks: 256
+metric_list:
+  - metric: exact_match
+    aggregation: mean
+    higher_is_better: true
+metadata:
+  version: 1.0
+  description: "GMTW-Ro instruct regression task (roadmap E6)"

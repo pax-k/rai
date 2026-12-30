@@ -1,0 +1,21 @@
+task: ro_gsm8k
+dataset_path: json
+dataset_kwargs:
+  data_files:
+    test: eval/tasks/openllm_ro/ro_gsm8k.jsonl
+test_split: test
+output_type: generate_until
+doc_to_text: "Întrebare: {{question}}\nRăspuns:"
+doc_to_target: "{{answer}}"
+generation_kwargs:
+  until:
+    - "\n\n"
+  do_sample: false
+  max_gen_toks: 256
+metric_list:
+  - metric: exact_match
+    aggregation: mean
+    higher_is_better: true
+metadata:
+  version: 1.0
+  description: "OpenLLM-Ro GSM8K with Romanian numerical/unit/cedilla normalisation (roadmap E6)"

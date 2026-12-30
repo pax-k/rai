@@ -1,0 +1,33 @@
+# Final-freeze tokenizer quota mix (roadmap T3, ADR 0002).
+# Fixes sequential source exhaustion so maths, code, and formal Romanian (wiki, legal, FinePDFs-Edu)
+# are guaranteed their explicit character budgets.
+max_chars: 2.0e9
+sources:
+  ro_web:
+    paths: ["outputs/full/capped/*.parquet"]
+    quota: 0.45
+    filter_romanian: true
+  ro_wiki:
+    paths: ["corpora/wikipedia/20231101.ro/*.parquet"]
+    quota: 0.08
+    filter_romanian: true
+  ro_legal:
+    paths: ["corpora/wikisource/20231201.ro/*.parquet"]
+    quota: 0.06
+    filter_romanian: true
+  ro_edu:
+    paths: ["corpora/finepdfs_edu_ro/*.parquet"]
+    quota: 0.06
+    filter_romanian: true
+  en_edu:
+    paths: ["corpora/other_full/en_edu/train.parquet"]
+    quota: 0.20
+    filter_romanian: false
+  code:
+    paths: ["corpora/other_full/code/train.parquet"]
+    quota: 0.10
+    filter_romanian: false
+  maths:
+    paths: ["corpora/other_full/maths/train.parquet"]
+    quota: 0.05
+    filter_romanian: false

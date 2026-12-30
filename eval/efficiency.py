@@ -213,12 +213,12 @@ def benchmark_hf_model(
     model.eval()
 
     cfg = model.config
-    n_layers = int(getattr(cfg, "num_hidden_layers"))
-    hidden = int(getattr(cfg, "hidden_size"))
-    n_heads = int(getattr(cfg, "num_attention_heads"))
+    n_layers = int(cfg.num_hidden_layers)
+    hidden = int(cfg.hidden_size)
+    n_heads = int(cfg.num_attention_heads)
     n_kv = int(getattr(cfg, "num_key_value_heads", n_heads))
     head_dim = int(getattr(cfg, "head_dim", hidden // n_heads))
-    vocab_size = int(getattr(cfg, "vocab_size"))
+    vocab_size = int(cfg.vocab_size)
     tot_params = sum(p.numel() for p in model.parameters())
     emb_params = vocab_size * hidden * (1 if getattr(cfg, "tie_word_embeddings", True) else 2)
     spec = ArchSpec(
@@ -328,9 +328,11 @@ def render_markdown(result: dict[str, Any]) -> str:
     lines = [
         "# Serving Efficiency & KV-Cache Benchmark (E10)",
         "",
-        f"- **Tokenizer fertility:** `{co['ro_fertility_tok_per_word']}` tok/word (vs baseline `{co['baseline_fertility_tok_per_word']}` → "
-        f"`-{co['token_and_kv_reduction_pct']}%` tokens & KV, `-{co['prefill_quadratic_reduction_pct']}%` $O(N^2)$ prefill, "
-        f"`+{co['words_per_token_gain_pct']}%` words/window)",
+        (
+            f"- **Tokenizer fertility:** `{co['ro_fertility_tok_per_word']}` tok/word (vs baseline `{co['baseline_fertility_tok_per_word']}` → "
+            f"`-{co['token_and_kv_reduction_pct']}%` tokens & KV, `-{co['prefill_quadratic_reduction_pct']}%` $O(N^2)$ prefill, "
+            f"`+{co['words_per_token_gain_pct']}%` words/window)"
+        ),
         "",
         "| Model | Mode | Batch | Seq len | Ro words | Weights (Q4 / bf16 MB) | KV (MB) | Total Q4+KV (MB) | TTFT (ms) | TPOT (ms) | tok/s | Ro words/s | Peak VRAM (MB) |",
         "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",

@@ -638,3 +638,104 @@ def _zip_longest(a: Iterator[str], b: Iterator[str]) -> Iterator[tuple[str | Non
     import itertools
 
     return itertools.zip_longest(a, b)
+
+
+@dataclass
+class QuotaSourceSpec:
+    name: str
+    patterns: list[str]
+    quota: float
+    filter_romanian: bool = False
+
+
+@dataclass
+class QuotaParts:
+    dir: Path
+    specs: list[QuotaSourceSpec]
+    stats: dict[str, PartStats]
+
+    def path(self, name: str) -> Path:
+        return self.dir / f"{name}.jsonl"
+
+
+def prepare_quota_parts(
+    specs: list[QuotaSourceSpec],
+    settings: FilterSettings = FilterSettings(),
+    excluder: HeldoutExcluder | None = None,
+    workdir: Path | None = None,
+) -> QuotaParts:
+    """Cache each named source separately so explicit per-source quotas prevent sequential starvation (T3)."""
+    if not specs:
+        raise SampleError("quota specs must be non-empty")
+    total_q = sum(s.quota for s in specs)
+    if any(s.quota <= 0 for s in specs) or abs(total_q - 1.0) > 1e-4:
+        raise SampleError(f"source quotas must be > 0 and sum to 1.0, got {total_q:.4f}")
+    if len({s.name for s in specs}) != len(specs):
+        raise SampleError("duplicate source names in quota specs")
+
+    d = Path(workdir or tempfile.mkdtemp(prefix="rai-quota-sample-"))
+    d.mkdir(parents=True, exist_ok=True)
+    all_stats: dict[str, PartStats] = {}
+    for spec in specs:
+        st = PartStats()
+        with open(d / f"{spec.name}.jsonl", "w", encoding="utf-8") as f:
+            for doc in iter_docs(spec.patterns):
+                reason = "heldout" if excluder is not None and excluder(doc.text) else None
+                if reason is None and spec.filter_romanian:
+                    reason = romanian_reject_reason(doc.text, doc.metadata, settings)
+                if reason:
+                    st.dropped_docs[reason] += 1
+                    st.dropped_chars[reason] += len(doc.text)
+                    continue
+                st.docs += 1
+                st.chars += len(doc.text)
+                st.by_source[doc.source] += len(doc.text)
+                f.write(json.dumps({"s": doc.source, "t": doc.text}, ensure_ascii=False) + "\n")
+        all_stats[spec.name] = st
+    return QuotaParts(d, specs, all_stats)
+
+
+def quota_common_budget(parts: QuotaParts, max_chars: int) -> int:
+    """Largest character budget <= max_chars that every configured source can satisfy at its quota."""
+    budget = max_chars
+    for spec in parts.specs:
+        avail = parts.stats[spec.name].chars
+        budget = min(budget, int(avail / spec.quota))
+    return budget
+
+
+def sample_texts_quota(
+    parts: QuotaParts,
+    max_chars: int,
+    stats: SampleStats | None = None,
+    tolerance: float = 0.02,
+) -> Iterator[str]:
+    """Interleave texts across named sources with strict per-source character quotas (roadmap T3)."""
+    stats = stats if stats is not None else SampleStats()
+    if max_chars <= 0:
+        raise SampleError(f"character budget is {max_chars:,}; at least one quota source is empty after filtering")
+
+    iters = {
+        spec.name: _take(parts.path(spec.name), int(max_chars * spec.quota), spec.name, stats)
+        for spec in parts.specs
+    }
+    active = list(iters.keys())
+    while active:
+        next_active: list[str] = []
+        for name in active:
+            txt = next(iters[name], None)
+            if txt is not None:
+                yield txt
+                next_active.append(name)
+        active = next_active
+
+    total = sum(stats.chars[s.name] for s in parts.specs)
+    if total == 0:
+        raise SampleError("quota sample produced 0 characters")
+    for spec in parts.specs:
+        actual = stats.chars[spec.name] / total
+        if abs(actual - spec.quota) > tolerance:
+            raise SampleError(
+                f"source {spec.name!r} realised {actual:.1%} of chars, target {spec.quota:.1%} "
+                f"(tolerance {tolerance:.1%}); lower --max-chars or add data"
+            )

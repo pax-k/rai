@@ -198,11 +198,11 @@ Both server-side and client-side demos implement this single interface; all mode
 After **Phase 1**, **Track A (Phases 2–3)** and **Track B (Phases 4–5)** execute in parallel with zero blocking dependencies on each other, converging in **Phase 6**.
 
 ### Phase 1 — Contracts, Config Schemas & Offline Scaffolds
-- [ ] Update `pyproject.toml` with optional `posttrain` and `export` dependency groups; initialize root `package.json` workspaces for `packages/*` and `examples/*`.
-- [ ] Implement `src/rai/posttrain/schema.py` and `src/rai/posttrain/config.py` with strict validation for SFT/DPO JSONL and recipe YAMLs.
-- [ ] Implement `src/rai/export/config.py` and `configs/serve/` schema.
-- [ ] Define shared TypeScript wire types for `/v1/models`, `/v1/chat/completions`, `/v1/completions`, SSE chunks, and error envelopes.
-- [ ] Add `configs/posttrain/smoke.yaml`, mock OpenAI HTTP/SSE test server, and offline test suites.
+- [x] Update `pyproject.toml` with optional `posttrain` and `export` dependency groups; initialize root `package.json` workspaces for `packages/*` and `examples/*`.
+- [x] Implement `src/rai/posttrain/schema.py` and `src/rai/posttrain/config.py` with strict validation for SFT/DPO JSONL and recipe YAMLs.
+- [x] Implement `src/rai/export/config.py` and `configs/serve/` schema.
+- [x] Define shared TypeScript wire types for `/v1/models`, `/v1/chat/completions`, `/v1/completions`, SSE chunks, and error envelopes.
+- [x] Add `configs/posttrain/smoke.yaml`, mock OpenAI HTTP/SSE test server, and offline test suites.
 - **Exit gate:** `uv run pytest` and workspace TS tests pass 100% offline with zero GPU and zero network access.
 
 ### Phase 2 — Post-Training Pipeline (`posttrain/`) *(Track A)*
@@ -218,34 +218,34 @@ After **Phase 1**, **Track A (Phases 2–3)** and **Track B (Phases 4–5)** exe
 - **Exit gate:** Selected checkpoint passes regression checks, follows chat formatting and stop tokens cleanly, and includes a complete provenance `manifest.json`.
 
 ### Phase 3 — Artifact Export & Verification (`export/`) *(Track A)*
-- [ ] **`export/run.py`:** Reads `configs/export/<profile>.yaml` and produces all enabled targets (server safetensors, optional local/edge quantized format, optional browser quantized format) with file sizes, SHA-256 checksums, and `manifest.json`.
-- [ ] **`export/verify.py`:** Automated contract verification per artifact (clean load, `chat_template.jinja` parity, stop-token termination, UTF-8 / Romanian diacritic round-trip, generation sanity).
+- [x] **`export/run.py`:** Reads `configs/export/<profile>.yaml` and produces all enabled targets (server safetensors, optional local/edge quantized format, optional browser quantized format) with file sizes, SHA-256 checksums, and `manifest.json`.
+- [x] **`export/verify.py`:** Automated contract verification per artifact (clean load, `chat_template.jinja` parity, stop-token termination, UTF-8 / Romanian diacritic round-trip, generation sanity).
 - [ ] Publish verified artifacts to configured hosting/registry destinations via guarded publish tooling.
 - **Exit gate:** Every configured target passes `export/verify.py` and is reachable from its configured URL.
 
 ### Phase 4 — Inference Runtime & OpenAI-Compatible API (`packages/api/`) *(Track B)*
-- [ ] Implement portable gateway against Web `Request` / `Response` with thin runtime adapter(s).
-- [ ] Load model registry from `configs/serve/<env>.yaml` (public model alias -> upstream URL, upstream model name, context & output caps, capabilities).
-- [ ] Implement pluggable middleware: API key authentication (plus optional scoped public-demo tier), per-key and per-IP rate limiting, request validation, CORS, and structured latency/TTFT/token logging.
-- [ ] Support `/v1/models`, `/v1/chat/completions`, `/v1/completions` (sync + SSE streaming), `/healthz`, and standard OpenAI error envelopes.
-- [ ] Build `packages/api/tests/contract/` runnable against any `BASE_URL` (tests streaming, non-streaming, stop sequences, limits, error codes, and drop-in compatibility with official OpenAI JS/Python clients).
+- [x] Implement portable gateway against Web `Request` / `Response` with thin runtime adapter(s).
+- [x] Load model registry from `configs/serve/<env>.yaml` (public model alias -> upstream URL, upstream model name, context & output caps, capabilities).
+- [x] Implement pluggable middleware: API key authentication (plus optional scoped public-demo tier), per-key and per-IP rate limiting, request validation, CORS, and structured latency/TTFT/token logging.
+- [x] Support `/v1/models`, `/v1/chat/completions`, `/v1/completions` (sync + SSE streaming), `/healthz`, and standard OpenAI error envelopes.
+- [x] Build `packages/api/tests/contract/` runnable against any `BASE_URL` (tests streaming, non-streaming, stop sequences, limits, error codes, and drop-in compatibility with official OpenAI JS/Python clients).
 - [ ] Wire real inference engine behind `UPSTREAM_URL` (kept private / unreachable directly from public internet) and re-run contract tests live.
 - **Exit gate:** Full OpenAI contract test suite passes against both local mock and live serving stack.
 
 ### Phase 5 — TypeScript SDK (`packages/sdk/`) & Examples (`examples/`) *(Track B)*
-- [ ] Implement zero-dependency client (`baseUrl`, `apiKey`, `timeoutMs`, `maxRetries`, custom `fetch`) exposing `models.list()`, `completions.create()`, and `chat.completions.create()` with async-iterable SSE streaming, `AbortSignal` cancellation, retries on transient errors, and typed error classes.
-- [ ] Configure clean ESM + CJS + `.d.ts` build and package metadata.
-- [ ] Add unit tests (mock HTTP/SSE server) and live integration test suite (`BASE_URL`).
-- [ ] Create standalone, minimal examples:
+- [x] Implement zero-dependency client (`baseUrl`, `apiKey`, `timeoutMs`, `maxRetries`, custom `fetch`) exposing `models.list()`, `completions.create()`, and `chat.completions.create()` with async-iterable SSE streaming, `AbortSignal` cancellation, retries on transient errors, and typed error classes.
+- [x] Configure clean ESM + CJS + `.d.ts` build and package metadata.
+- [x] Add unit tests (mock HTTP/SSE server) and live integration test suite (`BASE_URL`).
+- [x] Create standalone, minimal examples:
   - `examples/openai-compat/` (official OpenAI JS + Python client drop-in)
   - `examples/server/` (server-side backend route + Node CLI using the TS SDK)
   - `examples/client/` (standalone in-browser inference page)
 - **Exit gate:** SDK unit & live integration tests pass; every example runs cleanly from scratch using its README.
 
 ### Phase 6 — Client-Side & Server-Side Demos (`packages/demo-ui/`) & Release Gate
-- [ ] Build shared chat UI around `InferenceTransport`: streaming markdown/code renderer, TTFT & tokens/sec display, context meter, parameter controls, and Romanian prompt presets driven by runtime config.
-- [ ] Implement **server-side adapter** + thin backend route (`/api/chat`, `/api/models`) calling `packages/sdk` with server-held credentials and per-IP abuse protection.
-- [ ] Implement **client-side adapter** running the configured browser artifact inside a Web Worker with hardware capability detection, download progress, browser caching indicator, and graceful fallback when hardware acceleration is unavailable.
+- [x] Build shared chat UI around `InferenceTransport`: streaming markdown/code renderer, TTFT & tokens/sec display, context meter, parameter controls, and Romanian prompt presets driven by runtime config.
+- [x] Implement **server-side adapter** + thin backend route (`/api/chat`, `/api/models`) calling `packages/sdk` with server-held credentials and per-IP abuse protection.
+- [x] Implement **client-side adapter** running the configured browser artifact inside a Web Worker with hardware capability detection, download progress, browser caching indicator, and graceful fallback when hardware acceleration is unavailable.
 - [ ] Run the **Pre-Launch Readiness Checklist** below before public announcement.
 
 ---

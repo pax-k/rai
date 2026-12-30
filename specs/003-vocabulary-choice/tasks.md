@@ -18,14 +18,14 @@
 
 ## Phase B: experiment 2 (off-GPU B1 + GPU host B2–B5)
 
-- [ ] T012 Off-GPU CPU stream (`outputs/streams/exp2`, 7.0 GB, done) + local `bpe-64k-ro70` / `smoke` verification (done); rsync stream to GPU host and run parallel Rust `train/tokenize.py` for `bpe-{64,96,128}k-ro70` + `smoke` (B1)
-- [ ] T013 GPU host setup (`train/setup_gpu.sh`, rsync shards/eval inputs); smoke run, conversion with `--check-parity`, `eval/bpb.py --limit 50` in `train/.venv` (B2)
-- [ ] T014 Three arms at seed 0, converted with `--check-parity` and scored in `train/.venv` (B3)
-- [ ] T015 Seed 1 on `bpe-64k-ro70` and on seed-0 winner (if different); `reports/exp2/bpb.{json,md}` (B4)
-- [ ] T016 Teardown: `rsync` reports, `outputs/eval/`, run manifests/configs/logs and offline `wandb/` logs back to Mac before terminating GPU host (B5)
+- [x] T012 Off-GPU CPU stream (`outputs/streams/exp2`, 7.0 GB, done) + local `bpe-64k-ro70` / `smoke` verification (done); rsync stream to GPU host and run parallel Rust `train/tokenize.py` for `bpe-{64,96,128}k-ro70` + `smoke` (B1)
+- [x] T013 GPU host setup (`train/setup_gpu.sh`, rsync shards/eval inputs); smoke run, conversion with `--check-parity`, `eval/bpb.py --limit 50` in `train/.venv` (B2)
+- [x] T014 Three arms at seed 0, converted with `--check-parity` and scored in `train/.venv` (B3)
+- [x] T015 Seed 1 on `bpe-64k-ro70` and on seed-0 winner (if different); `reports/exp2/bpb.{json,md}` (B4)
+- [x] T016 Teardown: `rsync` reports, `outputs/eval/`, run manifests/configs/logs and offline `wandb/` logs back to Mac before terminating GPU host (B5)
 
 ## Phase C: freeze and release
 
-- [ ] T017 Provisional freeze, `FROZEN_SHA256` pinned, commit `reports/exp2/bpb.*` + `tokenizer/frozen/<choice>/` + `tests/test_frozen_tokenizer.py` together (C1)
-- [ ] T018 Card and private upload, or dry run while `org` is null (C2)
-- [ ] T019 Roadmap, README, ADR 0002/0004/0005 open items (including SP deviation, marginal compute note, and Exp 5 top-2 vocab commitment), decision log (C3)
+- [x] T017 Provisional freeze, `FROZEN_SHA256` pinned, commit `reports/exp2/bpb.*` + `tokenizer/frozen/<choice>/` + `tests/test_frozen_tokenizer.py` together (C1)
+- [x] T018 Card and private upload, or dry run while `org` is null (C2)
+- [x] T019 Roadmap, README, ADR 0002/0004/0005 open items (including SP deviation, marginal compute note, and Exp 5 top-2 vocab commitment), decision log (C3)

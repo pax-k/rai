@@ -1,0 +1,14 @@
+name: rai-smoke-export
+source_model: artifacts/models/smoke
+tokenizer: tokenizer/frozen/bpe-96k-ro70
+chat_template: src/rai/chat_template.jinja
+output_dir: outputs/export/smoke
+targets:
+  - name: server
+    format: server_safetensors
+    quantization: bf16
+    enabled: true
+  - name: browser
+    format: browser_onnx
+    quantization: q4
+    enabled: false

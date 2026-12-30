@@ -1,0 +1,69 @@
+# Source licence register (roadmap S6, ADR 0007).
+# `verified: true` is ONLY permitted once licence URL, checked_date, redistribution,
+# and attribution requirements have been manually confirmed.
+
+sources:
+  fineweb2_ro:
+    dataset: HuggingFaceFW/fineweb-2
+    licence: ODC-By 1.0
+    url: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
+    checked_date: "2026-12-30"
+    redistribution: allowed_with_attribution
+    attribution: "FineWeb-2 (HuggingFaceFW), ODC-By 1.0"
+    verified: true
+  hplt2_ro:
+    dataset: HPLT/HPLT2.0_cleaned
+    licence: CC0 1.0 (metadata/corpus terms to confirm)
+    url: https://huggingface.co/datasets/HPLT/HPLT2.0_cleaned
+    checked_date: null
+    redistribution: pending_check
+    attribution: "HPLT 2.0"
+    verified: false
+  culturax_ro:
+    dataset: uonlp/CulturaX
+    licence: gated mC4/OSCAR composite terms
+    url: https://huggingface.co/datasets/uonlp/CulturaX
+    checked_date: null
+    redistribution: pending_check
+    attribution: "CulturaX (uonlp)"
+    verified: false
+  fulg_ro:
+    dataset: upb-nlp/FuLG
+    licence: pending_check
+    url: https://huggingface.co/datasets/upb-nlp/FuLG
+    checked_date: null
+    redistribution: pending_check
+    attribution: "FuLG (UPB)"
+    verified: false
+  finepdfs_edu_ro:
+    dataset: HuggingFaceFW/finepdfs-edu
+    licence: ODC-By 1.0
+    url: https://huggingface.co/datasets/HuggingFaceFW/finepdfs-edu
+    checked_date: null
+    redistribution: pending_check
+    attribution: "FinePDFs-Edu (HuggingFaceFW)"
+    verified: false
+  en_edu:
+    dataset: HuggingFaceFW/fineweb-edu
+    licence: ODC-By 1.0
+    url: https://huggingface.co/datasets/HuggingFaceFW/fineweb-edu
+    checked_date: "2026-12-30"
+    redistribution: allowed_with_attribution
+    attribution: "FineWeb-Edu (HuggingFaceFW), ODC-By 1.0"
+    verified: true
+  code:
+    dataset: common-pile/stackv2_edu_filtered
+    licence: permissive-only per-file (Blue Oak Council list)
+    url: https://huggingface.co/datasets/common-pile/stackv2_edu_filtered
+    checked_date: null
+    redistribution: pending_check
+    attribution: "Stack-Edu / The Stack v2 permissive subset"
+    verified: false
+  maths:
+    dataset: HuggingFaceTB/finemath
+    licence: ODC-By 1.0
+    url: https://huggingface.co/datasets/HuggingFaceTB/finemath
+    checked_date: "2026-12-30"
+    redistribution: allowed_with_attribution
+    attribution: "FineMath (HuggingFaceTB), ODC-By 1.0"
+    verified: true

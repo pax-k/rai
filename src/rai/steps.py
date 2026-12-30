@@ -12,7 +12,7 @@ from datatrove.data import DocumentsPipeline
 from datatrove.pipeline.base import PipelineStep
 from datatrove.pipeline.formatters.base import BaseFormatter
 
-from rai.restore import Restorer, build_restorer, restore_safe
+from rai.restore import Restorer, build_restorer, restore_safe, strip_diacritics_ro
 from rai.text import (
     CNP_PLACEHOLDER,
     canonical_url,
@@ -381,10 +381,20 @@ class Decontaminator(PipelineStep):
     name = "🧪 Decontaminator"
     type = "🔻 - FILTER"
 
-    def __init__(self, eval_texts: Iterable[str], n: int = 13, min_words: int = 6, exclusion_writer=None):
+    def __init__(
+        self,
+        eval_texts: Iterable[str],
+        n: int = 13,
+        min_words: int = 6,
+        exclusion_writer=None,
+        *,
+        diacritic_folded: bool = True,
+    ):
         super().__init__()
         self.n = n
+        self.diacritic_folded = diacritic_folded
         self.ngrams: dict[int, set[tuple[str, ...]]] = {}  # length -> word sequences
+        self.folded_ngrams: dict[int, set[tuple[str, ...]]] = {}
         self.items = self.unchecked = 0
         for t in eval_texts:
             words = ngram_words(t)
@@ -394,8 +404,18 @@ class Decontaminator(PipelineStep):
             if len(words) >= n:
                 grams = {tuple(words[i : i + n]) for i in range(len(words) - n + 1)}
                 self.ngrams.setdefault(n, set()).update(grams)
+                if diacritic_folded:
+                    fw = ngram_words(strip_diacritics_ro(t))
+                    if len(fw) >= n:
+                        self.folded_ngrams.setdefault(n, set()).update(
+                            tuple(fw[i : i + n]) for i in range(len(fw) - n + 1)
+                        )
             elif len(words) >= min_words:
                 self.ngrams.setdefault(len(words), set()).add(tuple(words))
+                if diacritic_folded:
+                    fw = ngram_words(strip_diacritics_ro(t))
+                    if len(fw) >= min_words:
+                        self.folded_ngrams.setdefault(len(fw), set()).add(tuple(fw))
             else:
                 self.unchecked += 1
         self.exclusion_writer = exclusion_writer
@@ -405,6 +425,11 @@ class Decontaminator(PipelineStep):
         for k, grams in self.ngrams.items():
             if any(tuple(words[i : i + k]) in grams for i in range(len(words) - k + 1)):
                 return True
+        if self.diacritic_folded and self.folded_ngrams:
+            fw = ngram_words(strip_diacritics_ro(text))
+            for k, grams in self.folded_ngrams.items():
+                if any(tuple(fw[i : i + k]) in grams for i in range(len(fw) - k + 1)):
+                    return True
         return False
 
     def run(self, data: DocumentsPipeline, rank: int = 0, world_size: int = 1) -> DocumentsPipeline:
@@ -420,3 +445,79 @@ class Decontaminator(PipelineStep):
                     continue
                 self.stat_update("forwarded")
                 yield doc
+
+
+class ParagraphDeduplicator(PipelineStep):
+    """Exact paragraph-level deduplication before MinHash (roadmap D2)."""
+
+    name = "🇷🇴 Paragraph deduplicator"
+    type = "🔻 - DEDUP"
+
+    def __init__(self, min_paragraph_chars: int = 60, min_doc_chars: int = 100):
+        super().__init__()
+        self.min_paragraph_chars = min_paragraph_chars
+        self.min_doc_chars = min_doc_chars
+
+    def run(self, data: DocumentsPipeline, rank: int = 0, world_size: int = 1) -> DocumentsPipeline:
+        seen: set[bytes] = set()
+        for doc in data:
+            self.stat_update("total")
+            kept: list[str] = []
+            removed = 0
+            for para in re.split(r"\n{2,}", doc.text):
+                stripped = para.strip()
+                if not stripped:
+                    continue
+                if len(stripped) >= self.min_paragraph_chars:
+                    key = hashlib.blake2b(stripped.encode("utf-8"), digest_size=16).digest()
+                    if key in seen:
+                        removed += 1
+                        continue
+                    seen.add(key)
+                kept.append(stripped)
+            doc.metadata["paragraphs_deduped"] = removed
+            new_text = "\n\n".join(kept)
+            if len(new_text) < self.min_doc_chars:
+                self.stat_update("dropped_after_para_dedup")
+                continue
+            doc.text = new_text
+            self.stat_update("forwarded")
+            yield doc
+
+
+class LegalBoilerplateStripper(PipelineStep):
+    """Source-gated exact-substring removal for Romanian legal/Monitorul Oficial boilerplate (roadmap D2)."""
+
+    name = "⚖️ Legal boilerplate stripper"
+    type = "✂️ - FORMAT"
+
+    DEFAULT_PATTERNS: ClassVar[tuple[str, ...]] = (
+        "MONITORUL OFICIAL AL ROMÂNIEI, PARTEA I",
+        "Acest document este protejat de drepturi de autor.",
+        "Portal Legislativ - Ministerul Justiției",
+    )
+
+    def __init__(
+        self,
+        substrings: Iterable[str] = DEFAULT_PATTERNS,
+        sources: Iterable[str] = ("institutional", "ro_institutional", "legal"),
+    ):
+        super().__init__()
+        self.substrings = tuple(substrings)
+        self.sources = set(sources)
+
+    def run(self, data: DocumentsPipeline, rank: int = 0, world_size: int = 1) -> DocumentsPipeline:
+        for doc in data:
+            self.stat_update("total")
+            if doc.metadata.get("source") in self.sources:
+                text = doc.text
+                hits = 0
+                for sub in self.substrings:
+                    if sub in text:
+                        text = text.replace(sub, "")
+                        hits += 1
+                doc.text = re.sub(r"\n{3,}", "\n\n", text).strip()
+                doc.metadata["legal_boilerplate_hits"] = hits
+                if hits:
+                    self.stat_update("stripped_docs")
+            yield doc

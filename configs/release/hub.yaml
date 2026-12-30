@@ -106,6 +106,15 @@ repos:
     local_dir: spaces/rai-chat
     require_verified_sources: false
 
+  blueprint:
+    id: rai-llm/rai-blueprint
+    type: space
+    sdk: static
+    visibility: public
+    licence: apache-2.0
+    local_dir: spaces/rai-blueprint
+    require_verified_sources: false
+
 # Path segments / glob patterns that are NEVER allowed in any public Hub upload (ADR 0007).
 private_path_patterns:
   - "*heldout*"

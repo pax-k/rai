@@ -18,11 +18,12 @@ def fmt(n: float) -> str:
     return f"{n / 1e9:.2f}B"
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("config")
-    args = ap.parse_args()
-    cfg = load_mix(args.config)
+    ap.add_argument("--release", action="store_true", help="Fail if any source has verified: false (roadmap S6)")
+    args = ap.parse_args(argv)
+    cfg = load_mix(args.config, release=args.release)
 
     print(f"total: {fmt(float(cfg['total_tokens']))} tokens\n")
     for stage, st in cfg["stages"].items():

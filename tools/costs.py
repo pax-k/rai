@@ -46,6 +46,19 @@ FIXED: list[tuple[str, int, str]] = [
     ("Whole prototype phase, high", 1000, "All runs, baselines and reruns"),
 ]
 
+# Hidden width per model for tied LM-head FLOPs (roadmap M6, ADR 0005).
+MODEL_WIDTHS: dict[str, int] = {
+    "150M": 1024,
+    "500M": 1536,
+    "1B": 2048,
+    "3B, minimum": 2048,
+    "3B, trained longer": 2048,
+    "8B, minimum": 4096,
+    "8B, mid-length": 4096,
+    "8B, modern practice": 4096,
+}
+DEFAULT_VOCAB_SIZE = 96_000
+
 COLUMNS = [
     "model",
     "params",
@@ -57,6 +70,8 @@ COLUMNS = [
     "cost_typical_usd",
     "cost_big_cluster_usd",
     "notes",
+    "lm_head_flop_96k",
+    "h100_hours_with_lm_head_96k",
 ]
 
 DEFAULT_OUT = Path(__file__).resolve().parent.parent / "docs" / "inventory" / "cost-estimates.csv"
@@ -84,17 +99,37 @@ def _costs(hours: int) -> list[str]:
     return [_num(hours * rate) for rate in (RATE_CHEAP, RATE_TYPICAL, RATE_BIG_CLUSTER)]
 
 
+def lm_head_flop(width: int, tokens: int, vocab_size: int = DEFAULT_VOCAB_SIZE) -> int:
+    """Output-layer (LM head) FLOPs: 6 * vocab_size * hidden_size * tokens (roadmap M6)."""
+    return 6 * vocab_size * width * tokens
+
+
 def rows() -> list[list[str]]:
     out: list[list[str]] = []
     for model, params, tokens, notes, *mfu in RUNS:
         hours = h100_hours(params, tokens, *mfu)
         rounded = round_hours(hours)
         flop = 6 * params * tokens
+        width = MODEL_WIDTHS.get(model, 0)
+        head_f = lm_head_flop(width, tokens) if width else 0
+        mfu_val = mfu[0] if mfu else MFU
+        hours_with_head = (flop + head_f) / (mfu_val * H100_PEAK_FLOPS) / 3600
         out.append(
-            [model, str(params), str(tokens), f"{flop:g}", f"{hours:.1f}", str(rounded), *_costs(rounded), notes]
+            [
+                model,
+                str(params),
+                str(tokens),
+                f"{flop:g}",
+                f"{hours:.1f}",
+                str(rounded),
+                *_costs(rounded),
+                notes,
+                f"{head_f:g}" if head_f else "",
+                f"{hours_with_head:.1f}" if head_f else "",
+            ]
         )
     for model, hours, notes in FIXED:
-        out.append([model, "", "", "", str(hours), str(hours), *_costs(hours), notes])
+        out.append([model, "", "", "", str(hours), str(hours), *_costs(hours), notes, "", ""])
     return out
 
 

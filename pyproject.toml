@@ -48,6 +48,18 @@ dev = [
 
 [tool.ruff]
 line-length = 120
+exclude = ["train/.nanotron", "notebooks"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+ignore = ["E501", "E402", "E731"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
+markers = [
+    "slow: long-running offline tests",
+    "network: tests requiring live network or Hub access",
+    "gpu: tests requiring CUDA/MPS acceleration",
+    "extras: tests requiring optional dependency extras",
+]

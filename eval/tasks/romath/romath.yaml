@@ -1,0 +1,21 @@
+task: romath
+dataset_path: json
+dataset_kwargs:
+  data_files:
+    test: eval/tasks/romath/data.jsonl
+test_split: test
+output_type: generate_until
+doc_to_text: "Problemă: {{question}}\nRezolvare și răspuns final:"
+doc_to_target: "{{answer}}"
+generation_kwargs:
+  until:
+    - "\n\n"
+  do_sample: false
+  max_gen_toks: 256
+metric_list:
+  - metric: exact_match
+    aggregation: mean
+    higher_is_better: true
+metadata:
+  version: 1.0
+  description: "RoMath native Romanian math task (roadmap E4; dual strict + format-normalised via rai.eval_native)"

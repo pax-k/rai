@@ -19,7 +19,7 @@ suites:
       - {name: wwtbm_ro, status: todo, applies_to: both, note: "general knowledge, 1,000 questions; byte-normalised; reported as Global, Romanian-context and per topic"}
       - {name: ro_fresh, status: todo, applies_to: both, note: "about 200 new questions, not on the web"}
       - {name: ro_bpb, status: ready, runner: rai_bpb, applies_to: base, note: "bits per byte per domain on held-out web, Wikipedia and legal text"}
-      - {name: ro_grammar_pairs, status: todo, applies_to: base, note: "100 counterbalanced grammar minimal pairs; raw + byte-normalised + preference flip rate; cheap check at 150M"}
+      - {name: ro_grammar_pairs, status: ready, applies_to: base, note: "100 counterbalanced grammar minimal pairs; raw + byte-normalised + preference flip rate; cheap check at 150M"}
       - {name: openllm_ro, status: todo, applies_to: both, note: "for comparability with OpenLLM-Ro; dual strict + Romanian format-normalised scores on ro_gsm8k"}
       - {name: gmtw_ro, status: todo, applies_to: instruct, note: "regression check for instruct versions"}
 

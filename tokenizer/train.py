@@ -35,6 +35,7 @@ import tempfile
 from dataclasses import asdict
 from pathlib import Path
 
+import yaml
 from tokenizers import Tokenizer, pre_tokenizers, trainers
 
 from rai.manifest import run_record
@@ -45,6 +46,8 @@ from rai.tokenizer_sample import (
     HeldoutError,
     HeldoutExcluder,
     Parts,
+    QuotaParts,
+    QuotaSourceSpec,
     SampleError,
     SampleStats,
     common_budget,
@@ -53,7 +56,10 @@ from rai.tokenizer_sample import (
     git_commit,
     heldout_texts,
     prepare_parts,
+    prepare_quota_parts,
+    quota_common_budget,
     sample_texts,
+    sample_texts_quota,
     sibling_manifest,
 )
 
@@ -123,10 +129,63 @@ def train_one(args, vs: int, share: float, budget: int, parts: Parts, settings: 
     return out
 
 
+def train_one_quota(
+    args,
+    vs: int,
+    budget: int,
+    parts: QuotaParts,
+    settings: FilterSettings,
+    heldout: dict,
+    sources: dict,
+    ro_share: float,
+) -> Path:
+    tok = build_tokenizer()
+    trainer = trainers.BpeTrainer(
+        vocab_size=vs,
+        min_frequency=args.min_frequency,
+        special_tokens=special_tokens(),
+        initial_alphabet=pre_tokenizers.ByteLevel.alphabet(),
+        show_progress=not args.quiet,
+    )
+    stats = SampleStats()
+    tok.train_from_iterator(sample_texts_quota(parts, budget, stats), trainer=trainer)
+    check_special_ids(tok)
+
+    out = args.out / candidate_name(vs, ro_share)
+    out.mkdir(parents=True, exist_ok=True)
+    tok.save(str(out / "tokenizer.json"))
+    save_hf(tok, out)
+    manifest = {
+        "name": out.name,
+        "vocab_size": tok.get_vocab_size(),
+        "vocab_size_requested": vs,
+        "ro_share": ro_share,
+        "quota_mode": True,
+        "quotas": {s.name: s.quota for s in parts.specs},
+        "min_frequency": args.min_frequency,
+        "max_chars": int(args.max_chars),
+        "budget_chars": budget,
+        "seed": None,
+        "commit": git_commit(),
+        "sources": sources,
+        "chars": dict(stats.chars),
+        "chars_by_source": dict(stats.by_source),
+        "skipped_overshoot": stats.skipped_overshoot,
+        "filter": {"settings": asdict(settings), "by_source": {k: v.as_dict() for k, v in parts.stats.items()}},
+        "heldout": heldout,
+        "special_tokens": N_SPECIAL,
+        "run": run_record(argv=args.run_argv),
+    }
+    (out / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+    print(f"saved {out} ({tok.get_vocab_size()} tokens; {dict(stats.chars)})")
+    return out
+
+
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--ro", nargs="+", required=True, help="Romanian files/globs (filtered)")
+    ap.add_argument("--ro", nargs="+", default=None, help="Romanian files/globs (filtered)")
     ap.add_argument("--other", nargs="*", default=None, help="non-Romanian files/globs")
+    ap.add_argument("--quota-config", type=Path, default=None, help="YAML config with explicit per-source quotas (T3)")
     ap.add_argument("--ro-share", type=float, nargs="+", default=None, help="Romanian share(s) by characters (default 0.475)")
     ap.add_argument("--vocab-size", type=int, nargs="+", default=[64000])
     ap.add_argument("--heldout", type=Path, nargs="*", default=None, help="held-out dirs kept out of the sample")
@@ -142,27 +201,15 @@ def main(argv: list[str] | None = None) -> None:
     args = ap.parse_args(argv)
     args.run_argv = sys.argv if argv is None else [sys.argv[0], *argv]
 
-    if args.other:
-        shares = args.ro_share or [0.475]
-    elif args.ro_share:
-        sys.exit("error: --ro-share needs --other (without it the sample is Romanian only)")
-    else:
-        shares = [1.0]
-    if any(not 0 < s <= 1 for s in shares):
-        sys.exit("error: --ro-share values must be in (0, 1]")
+    if bool(args.quota_config) == bool(args.ro):
+        sys.exit("error: give either --ro or --quota-config (not both)")
     if args.max_chars <= 0:
         sys.exit("error: --max-chars must be positive")
     if bool(args.heldout) == args.no_heldout:
         sys.exit("error: give --heldout DIR... (or --no-heldout for a smoke run)")
-    pairs = list(dict.fromkeys((vs, s) for s in shares for vs in args.vocab_size))
-    names = [candidate_name(vs, s) for vs, s in pairs]
-    if len(set(names)) != len(names):
-        sys.exit(f"error: two candidates would share a directory name: {names}")
 
     settings = FilterSettings(args.max_non_latin, args.min_lid_score, args.min_stop_share, args.min_words_for_stop)
     try:
-        ro_files = expand_each(args.ro)
-        other_files = expand_each(args.other) if args.other else []
         if args.no_heldout:
             held, held_record = [], {"disabled": True}
         else:
@@ -171,6 +218,60 @@ def main(argv: list[str] | None = None) -> None:
                 sys.exit(f"error: no held-out texts found in {[str(d) for d in args.heldout]}")
             held_record = {"dirs": dirs}
     except (FileNotFoundError, HeldoutError) as e:
+        sys.exit(f"error: {e}")
+
+    if args.quota_config:
+        qcfg = yaml.safe_load(args.quota_config.read_text(encoding="utf-8"))
+        max_chars = int(float(qcfg.get("max_chars", args.max_chars)))
+        specs: list[QuotaSourceSpec] = []
+        sources: dict[str, dict] = {}
+        try:
+            for sname, scfg in (qcfg.get("sources") or {}).items():
+                files = expand_each(list(scfg["paths"]))
+                specs.append(
+                    QuotaSourceSpec(
+                        name=sname,
+                        patterns=files,
+                        quota=float(scfg["quota"]),
+                        filter_romanian=bool(scfg.get("filter_romanian", False)),
+                    )
+                )
+                sources[sname] = source_record(files)
+        except (FileNotFoundError, KeyError, TypeError, ValueError) as e:
+            sys.exit(f"error: invalid quota config: {e}")
+        ro_share = sum(s.quota for s in specs if s.name.startswith("ro_") or s.filter_romanian)
+        args.out.mkdir(parents=True, exist_ok=True)
+        work = Path(tempfile.mkdtemp(prefix=".sample-cache-", dir=args.out))
+        try:
+            qparts = prepare_quota_parts(specs, settings, HeldoutExcluder(held) if held else None, work)
+            budget = quota_common_budget(qparts, max_chars)
+            if budget < max_chars:
+                print(f"note: budget lowered from {max_chars:,} to {budget:,} characters so every source quota fits")
+            for vs in dict.fromkeys(args.vocab_size):
+                train_one_quota(args, vs, budget, qparts, settings, held_record, sources, ro_share)
+        except SampleError as e:
+            sys.exit(f"error: {e}")
+        finally:
+            shutil.rmtree(work, ignore_errors=True)
+        return
+
+    if args.other:
+        shares = args.ro_share or [0.475]
+    elif args.ro_share:
+        sys.exit("error: --ro-share needs --other (without it the sample is Romanian only)")
+    else:
+        shares = [1.0]
+    if any(not 0 < s <= 1 for s in shares):
+        sys.exit("error: --ro-share values must be in (0, 1]")
+    pairs = list(dict.fromkeys((vs, s) for s in shares for vs in args.vocab_size))
+    names = [candidate_name(vs, s) for vs, s in pairs]
+    if len(set(names)) != len(names):
+        sys.exit(f"error: two candidates would share a directory name: {names}")
+
+    try:
+        ro_files = expand_each(args.ro)
+        other_files = expand_each(args.other) if args.other else []
+    except FileNotFoundError as e:
         sys.exit(f"error: {e}")
     sources = {"ro": source_record(ro_files), "other": source_record(other_files)}
 

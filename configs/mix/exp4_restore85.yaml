@@ -1,0 +1,31 @@
+# Experiment 4 (restore 85% of nearly_diacritic_free slice, keeping 15% natural stripped text) (roadmap X4).
+reference_tokenizer: artifacts/tokenizers/bpe-64k-ro70
+total_reference_tokens: 3.0e9
+seed: 0
+max_passes: 4
+shuffle_buffer_docs: 50000
+heldout: [eval/tokenizer, artifacts/heldout]
+sources:
+  ro_web:
+    paths: ["outputs/full/capped/*.parquet"]
+    share: 0.40
+    diacritic_policy: restore
+    restore_fraction: 0.85
+    restorer: artifacts/restore/tagger.json
+    licence: per source, see ADR 0001 and the licence register
+    verified: false
+  en_edu:
+    paths: ["corpora/other_150m/en_edu/train.parquet"]
+    share: 0.32
+    licence: ODC-By 1.0
+    verified: false
+  code:
+    paths: ["corpora/other_150m/code/train.parquet"]
+    share: 0.18
+    licence: per file, openly licensed repositories only (Blue Oak Council list), permissive
+    verified: false
+  maths:
+    paths: ["corpora/other_150m/maths/train.parquet"]
+    share: 0.10
+    licence: ODC-By 1.0
+    verified: false

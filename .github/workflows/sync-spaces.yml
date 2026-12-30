@@ -5,11 +5,12 @@ on:
     branches: [main]
     paths:
       - "spaces/**"
+      - "docs/blueprint.html"
       - "configs/release/hub.yaml"
   workflow_dispatch:
     inputs:
       target:
-        description: "Space target in configs/release/hub.yaml (tokenizer_demo or ro_leaderboard)"
+        description: "Space target in configs/release/hub.yaml (tokenizer_demo, ro_leaderboard, or blueprint)"
         required: false
         default: "tokenizer_demo"
 
@@ -40,3 +41,11 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: uv run python tools/publish.py space spaces/ro-leaderboard --target ro_leaderboard
+
+      - name: Sync rai-blueprint Space
+        if: github.event_name == 'push' || inputs.target == 'blueprint'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          cp docs/blueprint.html spaces/rai-blueprint/index.html
+          uv run python tools/publish.py space spaces/rai-blueprint --target blueprint

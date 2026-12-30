@@ -46,7 +46,7 @@ flowchart LR
     TOK["tokenizer/train.py<br/>BPE 64k, 96k, 128k"]
     CPT["tokenizer/chars_per_token.py<br/>compare with baselines"]
     MIX["configs/mix/prototype.yaml<br/>checked by data/mix.py"]
-    TR["train/<br/>nanotron configs"]
+    TR["train/launch.py<br/>nanotron + QK-norm"]
     EV["eval/run.py<br/>lm-evaluation-harness"]
     SRC --> P
     D --> O
@@ -55,8 +55,6 @@ flowchart LR
     TOK --> TR
     MIX --> TR
     TR -->|"checkpoints"| EV
-    classDef todo fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:4 3,color:#374151
-    class TR todo
 ```
 
 Shared code lives in `src/rai/`: text normalisation and CNP masking (`text.py`), the custom datatrove

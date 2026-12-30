@@ -19,9 +19,9 @@ class Budget:
     tokens: float
 
 
-def load_mix(path: str | Path) -> dict:
+def load_mix(path: str | Path, *, release: bool = False) -> dict:
     cfg = yaml.safe_load(Path(path).read_text())
-    validate(cfg)
+    validate(cfg, release=release)
     return cfg
 
 
@@ -33,7 +33,7 @@ def _finite(v) -> bool:
         return False
 
 
-def validate(cfg: dict) -> None:
+def validate(cfg: dict, *, release: bool = False) -> None:
     sources = cfg.get("sources") or {}
     errors = []
     for name, src in sources.items():
@@ -41,6 +41,8 @@ def validate(cfg: dict) -> None:
             errors.append(f"source {name}: no licence recorded")
         if not (src.get("path") or src.get("hub")):
             errors.append(f"source {name}: needs a path or a hub id")
+        if release and not src.get("verified", False):
+            errors.append(f"source {name}: licence not verified (required under --release)")
 
     def check_shares(label: str, shares: dict) -> None:
         unknown = set(shares) - set(sources)
