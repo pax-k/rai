@@ -1,0 +1,32 @@
+# Experiment 3 (30% Romanian arm) stream config (roadmap X3, ADR 0006).
+# Uses the same reference_tokenizer and total_reference_tokens (3.0e9) as configs/mix/exp2.yaml
+# so the already-trained 40% Romanian arm (150m-bpe-96k-ro70-s0/s1) is directly comparable.
+# Non-Romanian sources keep the exact 32:18:10 internal ratio (scaled by 70/60).
+#   uv run python data/build_stream.py configs/mix/exp3_ro30.yaml --out outputs/streams/exp3_ro30 --workers 8
+reference_tokenizer: artifacts/tokenizers/bpe-64k-ro70
+total_reference_tokens: 3.0e9
+seed: 0
+max_passes: 4
+shuffle_buffer_docs: 50000
+heldout: [eval/tokenizer, artifacts/heldout]
+sources:
+  ro_web:
+    paths: ["outputs/full/capped/*.parquet"]
+    share: 0.30
+    licence: per source, see ADR 0001 and the licence register
+    verified: false
+  en_edu:
+    paths: ["corpora/other_150m/en_edu/train.parquet"]
+    share: 0.373333
+    licence: ODC-By 1.0
+    verified: false
+  code:
+    paths: ["corpora/other_150m/code/train.parquet"]
+    share: 0.21
+    licence: per file, openly licensed repositories only (Blue Oak Council list), permissive
+    verified: false
+  maths:
+    paths: ["corpora/other_150m/maths/train.parquet"]
+    share: 0.116667
+    licence: ODC-By 1.0
+    verified: false
