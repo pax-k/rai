@@ -1,0 +1,81 @@
+# Config-driven DPO recipe template (chains off an SFT checkpoint; zero hardcoded models/vendors).
+# Run:
+#   uv run python posttrain/pipeline.py configs/posttrain/<your-dpo>.yaml --dry-run
+#   uv run --extra posttrain python posttrain/pipeline.py configs/posttrain/<your-dpo>.yaml --strict-release
+
+name: <run-name>-dpo
+seed: 42
+method: dpo
+output_dir: outputs/posttrain/<run-name>-dpo
+
+model:
+  base: outputs/posttrain/<run-name>-sft/model
+  tokenizer: outputs/posttrain/<run-name>-sft/model
+  chat_template: src/rai/chat_template.jinja
+  max_seq_len: 4096
+
+# Optional: sample multiple on-policy completions per prompt from your served SFT checkpoint.
+generate:
+  mode: dpo_candidates
+  source_name: on_policy_dpo
+  licence: apache-2.0
+  prompt_path: outputs/posttrain/<run-name>-sft/prepared/train.jsonl
+  max_prompts: 1000
+  n_samples: 4
+  temperatures: [0.2, 0.6, 0.8, 1.0]
+  max_tokens: 1024
+  concurrency: 8
+  endpoint:
+    base_url: <openai-compatible-sft-endpoint-url>
+    model: <served-sft-model-id>
+    api_key_env: <ENV_VAR_NAME_OR_NULL>
+    timeout_s: 120
+    max_retries: 3
+
+# Score candidates with deterministic checks + optional judge and emit (chosen, rejected) pairs.
+judge:
+  mode: build_dpo_pairs
+  min_chosen_score: 0.7
+  min_margin: 0.25
+  max_length_ratio: 2.0        # length-bias guard
+  rules:
+    min_chars: 16
+    max_chars: 12000
+    min_diacritic_rate: 0.03
+    min_diacritic_letters: 40
+  # endpoint:  # optional OpenAI-compatible rubric judge endpoint
+  #   base_url: <openai-compatible-judge-url>
+  #   model: <judge-model-id>
+  #   api_key_env: <ENV_VAR_NAME_OR_NULL>
+
+sources:
+  - name: on_policy_dpo
+    path: outputs/posttrain/<run-name>-dpo/generated/dpo_pairs.jsonl
+    format: canonical          # or dpo_strings for distilabel / DataDesigner / CuratorKIT exports
+    licence: apache-2.0
+    verified: true
+
+prepare:
+  decontam_paths: []
+  decontam_text_keys: [question, solution, answer]
+  decontam_ngram: 13
+  dedup_prompts: true
+  drop_over_max_len: true
+  strict_release: false
+  val_ratio: 0.05
+
+train:
+  tuning: lora                 # lora | full
+  merge_adapter: true
+  epochs: 1
+  learning_rate: 1.0e-6
+  batch_size: 32
+  micro_batch_size: 2
+  beta: 0.1
+  rpo_alpha: 0.5               # anchors fluency to prevent instruction-following regressions
+  lr_scheduler: cosine
+  warmup_ratio: 0.1
+  lora:
+    r: 16
+    alpha: 32
+    dropout: 0.05

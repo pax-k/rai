@@ -1,0 +1,52 @@
+# Offline smoke test recipe (CPU-only, no network, no GPU).
+# Run with: uv run python posttrain/pipeline.py configs/posttrain/smoke.yaml --dry-run
+
+name: smoke-sft
+seed: 42
+method: sft
+output_dir: outputs/posttrain/smoke-sft
+
+model:
+  base: artifacts/models/smoke-placeholder
+  chat_template: src/rai/chat_template.jinja
+  max_seq_len: 1024
+
+sources:
+  - name: smoke_curated
+    path: tests/fixtures/posttrain/sft_sample.jsonl
+    format: canonical
+    licence: apache-2.0
+    verified: true
+    repeat: 1
+
+  - name: smoke_qa_external
+    path: tests/fixtures/posttrain/qa_external.jsonl
+    format: qa
+    licence: apache-2.0
+    verified: true
+    column_map:
+      question: q
+      answer: a
+      context: ctx
+
+prepare:
+  decontam_paths:
+    - tests/fixtures/posttrain/eval_decontam.jsonl
+  decontam_text_keys: [question, answer]
+  decontam_ngram: 5
+  dedup_prompts: true
+  drop_over_max_len: true
+  strict_release: true
+  val_ratio: 0.25
+
+train:
+  tuning: lora
+  merge_adapter: true
+  epochs: 1
+  learning_rate: 2.0e-5
+  batch_size: 4
+  micro_batch_size: 2
+  lora:
+    r: 16
+    alpha: 32
+    dropout: 0.05

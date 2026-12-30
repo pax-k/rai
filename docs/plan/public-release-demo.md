@@ -49,16 +49,21 @@ rai/
 │   ├── posttrain/                  # pure library code (unit + Hypothesis tested)
 │   │   ├── schema.py               # canonical SFT & DPO JSONL record validation
 │   │   ├── config.py               # YAML recipe schema validation
-│   │   ├── templates.py            # prompt/task template rendering for synthesis
-│   │   └── prepare.py              # normalize, PII-mask, dedup, decontam, token-filter, split
+│   │   ├── ingest.py               # format adapters for external datasets & GitHub generators
+│   │   ├── generate.py             # resumable OpenAI-compatible SFT/DPO candidate generator
+│   │   ├── judge.py                # deterministic quality filters, rubric judge & DPO pairer
+│   │   ├── prepare.py              # normalize, PII-mask, dedup, decontam, token-filter, split
+│   │   └── train.py                # config-driven SFT/DPO runner & assistant loss masking
 │   └── export/                     # pure library code for export & verification
 │       ├── config.py               # export profile validation
 │       └── verify.py               # template, stop-token, UTF-8/diacritic contract checks
-├── posttrain/                      # thin CLI entrypoints (one per stage)
+├── posttrain/                      # thin CLI entrypoints (one per stage + orchestrator)
+│   ├── ingest.py                   # map external / third-party generator outputs -> canonical JSONL
 │   ├── generate.py                 # optional: seed-grounded SFT or multi-sample DPO generation
 │   ├── judge.py                    # optional: deterministic filters + rubric/pair builder
 │   ├── prepare.py                  # assemble sources + hygiene + gates -> train/val + manifest
-│   └── train.py                    # SFT or DPO runner (LoRA or full) -> HF checkpoint
+│   ├── train.py                    # SFT or DPO runner (LoRA or full) -> HF checkpoint
+│   └── pipeline.py                 # single entrypoint to run configured stages end to end
 ├── export/                         # thin CLI entrypoints
 │   ├── run.py                      # produce configured artifacts + checksums + manifest
 │   └── verify.py                   # run contract verification on exported artifacts
@@ -201,12 +206,13 @@ After **Phase 1**, **Track A (Phases 2–3)** and **Track B (Phases 4–5)** exe
 - **Exit gate:** `uv run pytest` and workspace TS tests pass 100% offline with zero GPU and zero network access.
 
 ### Phase 2 — Post-Training Pipeline (`posttrain/`) *(Track A)*
-- [ ] **`posttrain/generate.py`:** Resumable async generator talking to any OpenAI-compatible endpoint configured via YAML/env. Supports:
-  - Seed-grounded SFT prompt/response synthesis from any Parquet/JSONL seed corpus.
-  - Multi-sample completion generation (including on-policy sampling from an SFT checkpoint for DPO).
-- [ ] **`posttrain/judge.py`:** Deterministic checks (language/diacritic quality, length, format/JSON, repetition, clean stop) + optional model rubric scoring and DPO `(chosen, rejected)` pairing with margin and length-bias guards.
-- [ ] **`posttrain/prepare.py`:** Source assembly, `src/rai/text.py` normalization & CNP masking, licence validation (`--strict-release`), prompt deduplication, exact + diacritic-folded decontamination against configured eval paths, tokenizer length filtering, deterministic train/val split, and `manifest.json` output.
-- [ ] **`posttrain/train.py`:** Config-driven SFT and DPO training supporting both `lora` (with optional merge) and `full` fine-tuning, assistant-only loss masking derived from `chat_template.jinja`, outputting a standard HF checkpoint + `manifest.json`.
+- [x] **Three interchangeable data-ingestion channels (`posttrain/ingest.py` + `posttrain/generate.py`):**
+  - **External datasets:** Schema adapters (`canonical`, `messages`, `sharegpt`, `alpaca`, `qa`, `dpo_strings`, plus custom `column_map`) normalizing local JSONL/Parquet or Hub datasets into canonical SFT/DPO JSONL with required licence metadata.
+  - **Pluggable open-source synthetic generators:** Any Apache-2.0 / MIT generator (`Red-Hat-AI-Innovation-Team/sdg_hub`, `NVIDIA-NeMo/DataDesigner`, `bespokelabsai/curator`, `argilla-io/distilabel`, `meta-llama/synthetic-data-kit`, `Lexsi-Labs/CuratorKIT`) can produce raw JSONL/Parquet and plug straight into `posttrain/ingest.py` -> `posttrain/prepare.py` with zero code changes.
+  - **Built-in `posttrain/generate.py`:** Zero-extra-dep resumable async generator talking to any OpenAI-compatible endpoint configured via YAML/env for seed-grounded SFT synthesis and multi-sample (including on-policy) DPO candidate generation.
+- [x] **`posttrain/judge.py`:** Deterministic checks (language/diacritic quality, length, format/JSON, repetition, clean stop) + optional model rubric scoring and DPO `(chosen, rejected)` pairing with margin and length-bias guards.
+- [x] **`posttrain/prepare.py`:** Source assembly, `src/rai/text.py` normalization & CNP masking, licence validation (`--strict-release`), prompt deduplication, exact + diacritic-folded decontamination against configured eval paths, tokenizer length filtering, deterministic train/val split, and `manifest.json` output.
+- [x] **`posttrain/train.py` & `posttrain/pipeline.py`:** Config-driven SFT and DPO training supporting both `lora` (with optional merge) and `full` fine-tuning, assistant-only loss masking derived from `chat_template.jinja`, Transformers 4.x/5.x & vLLM tokenizer compatibility checks, outputting a standard HF checkpoint + `manifest.json`.
 - [ ] **Execute & evaluate:** Run SFT recipe (and optional DPO recipe chaining `base: <sft-output-dir>`). Evaluate `base` vs. `sft` (vs. `dpo`) via `eval/run.py` plus a fixed Romanian qualitative smoke suite (multi-turn, grounded QA, diacritics, formatting, refusals, stop tokens).
 - **Exit gate:** Selected checkpoint passes regression checks, follows chat formatting and stop tokens cleanly, and includes a complete provenance `manifest.json`.
 

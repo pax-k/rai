@@ -1,0 +1,111 @@
+# Config-driven SFT recipe template (copy and fill placeholders — zero hardcoded models/vendors).
+# Run:
+#   uv run python posttrain/pipeline.py configs/posttrain/<your-sft>.yaml --dry-run
+#   uv run --extra posttrain python posttrain/pipeline.py configs/posttrain/<your-sft>.yaml --strict-release
+
+name: <run-name>-sft
+seed: 42
+method: sft
+output_dir: outputs/posttrain/<run-name>-sft
+
+model:
+  base: <path-or-hf-repo-of-base-model>
+  tokenizer: <path-or-hf-repo-of-tokenizer>
+  chat_template: src/rai/chat_template.jinja
+  max_seq_len: 4096
+
+# Optional: built-in resumable OpenAI-compatible seed-grounded synthesis.
+# Remove this block if you generate synthetic data via an external toolkit
+# (sdg_hub, DataDesigner, bespokelabs-curator, distilabel, synthetic-data-kit).
+generate:
+  mode: sft_from_seeds
+  source_name: synthetic_ro
+  licence: <declared-teacher-output-licence>
+  seed_paths:
+    - <glob-to-cleaned-parquet-or-jsonl-seeds>
+  seed_text_key: text
+  max_seeds: 1000
+  max_seed_chars: 3000
+  concurrency: 8
+  temperature: 0.7
+  max_tokens: 1024
+  endpoint:
+    base_url: <openai-compatible-base-url>
+    model: <teacher-model-id>
+    api_key_env: <ENV_VAR_NAME_OR_NULL>
+    timeout_s: 120
+    max_retries: 3
+  tasks:
+    - name: grounded_qa
+      prompt_template: |
+        Pe baza pasajului de mai jos, generează o întrebare naturală în limba română și un răspuns
+        corect, concis, strict fundamentat în text. Folosește diacritice corecte (ă, â, î, ș, ț).
+
+        Pasaj:
+        {passage}
+    - name: grounded_summary
+      prompt_template: |
+        Pe baza pasajului de mai jos, generează o cerere de rezumare în limba română și un rezumat
+        fidel, clar și concis, folosind diacritice corecte (ă, â, î, ș, ț).
+
+        Pasaj:
+        {passage}
+
+# Optional: deterministic filter + optional rubric judge on generated SFT outputs.
+judge:
+  mode: filter_sft
+  min_score: 0.7
+  rules:
+    min_chars: 20
+    max_chars: 12000
+    min_diacritic_rate: 0.03
+    min_diacritic_letters: 40
+  # endpoint:  # optional OpenAI-compatible judge endpoint
+  #   base_url: <openai-compatible-base-url>
+  #   model: <judge-model-id>
+  #   api_key_env: <ENV_VAR_NAME_OR_NULL>
+
+# Mix any combination of generated outputs, external GitHub SDG outputs, Hub datasets, and local JSONL.
+sources:
+  - name: synthetic_ro
+    path: outputs/posttrain/<run-name>-sft/generated/judged_sft.jsonl
+    format: canonical
+    licence: <declared-licence>
+    verified: false
+  - name: external_generator_or_dataset
+    path: <local-jsonl-parquet-or-hf://repo>
+    format: qa                 # canonical | messages | sharegpt | alpaca | qa
+    licence: <declared-licence>
+    verified: false
+    max_rows: 5000
+    column_map: {}
+  - name: curated_golden
+    path: <path-to-hand-curated-jsonl>
+    format: canonical
+    licence: apache-2.0
+    verified: true
+    repeat: 2
+
+prepare:
+  decontam_paths: []           # e.g. ["eval/decontam/*.jsonl"]
+  decontam_text_keys: [question, solution, answer]
+  decontam_ngram: 13
+  dedup_prompts: true
+  drop_over_max_len: true
+  strict_release: false        # set true or pass --strict-release for public release
+  val_ratio: 0.02
+
+train:
+  tuning: lora                 # lora | full
+  merge_adapter: true
+  assistant_only_loss: true
+  epochs: 2
+  learning_rate: 2.0e-5
+  batch_size: 32
+  micro_batch_size: 2
+  lr_scheduler: cosine
+  warmup_ratio: 0.05
+  lora:
+    r: 32
+    alpha: 64
+    dropout: 0.05
