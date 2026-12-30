@@ -140,9 +140,10 @@
     </header>
 
     <div class="notice">
-      <strong>Notă (Base Model Preview, pre-SFT):</strong> <code>rai-150m-base</code> este un model mic de 150M-body
-      antrenat pe 3B tokeni în Experiment 2 (fără SFT). <strong>Continuă textul</strong> în română, engleză, cod sau matematică
-      — nu este încă un asistent conversațional (chat-ul Instruct vine odată cu <code>rai-1b-instruct</code>).
+      <strong>Notă (Base Model Preview, 150M / 3B tokeni, pre-SFT):</strong> <code>rai-150m-base</code> este checkpoint-ul
+      de bază din Experiment 2 (ablation de tokenizer, fără fine-tuning conversațional). Scopul acestui preview este să arate
+      <strong>fluența în română, diacriticele corecte (<code>ș</code>/<code>ț</code>) și compresia tokenizerului (~6 chars/tok)</strong>,
+      nu acuratețe factuală sau chat (modelul Instruct vine odată cu <code>rai-1b-instruct</code>).
       Prima încărcare descarcă ~480 MB (<code>q4</code> ONNX) în cache-ul browserului.
     </div>
 
@@ -166,20 +167,20 @@
 
       <div class="grid">
         <label class="ctrl">
-          <span>Max new tokens: <strong id="maxTokVal">120</strong></span>
-          <input id="maxTok" type="range" min="16" max="320" step="16" value="120" />
+          <span>Max new tokens: <strong id="maxTokVal">80</strong></span>
+          <input id="maxTok" type="range" min="16" max="240" step="16" value="80" />
         </label>
         <label class="ctrl">
-          <span>Temperature: <strong id="tempVal">0.70</strong></span>
-          <input id="temp" type="range" min="0" max="1.4" step="0.05" value="0.7" />
+          <span>Temperature: <strong id="tempVal">0.50</strong></span>
+          <input id="temp" type="range" min="0" max="1.2" step="0.05" value="0.5" />
         </label>
         <label class="ctrl">
-          <span>Top-p: <strong id="topPVal">0.90</strong></span>
-          <input id="topP" type="range" min="0.1" max="1.0" step="0.05" value="0.9" />
+          <span>Top-p: <strong id="topPVal">0.85</strong></span>
+          <input id="topP" type="range" min="0.1" max="1.0" step="0.05" value="0.85" />
         </label>
         <label class="ctrl">
-          <span>Repetition penalty: <strong id="repVal">1.10</strong></span>
-          <input id="rep" type="range" min="1.0" max="1.5" step="0.05" value="1.1" />
+          <span>Repetition penalty: <strong id="repVal">1.18</strong></span>
+          <input id="rep" type="range" min="1.0" max="1.5" step="0.02" value="1.18" />
         </label>
       </div>
 
@@ -208,14 +209,14 @@
 
     const MODEL_ID = "rai-llm/rai-150m-base";
     const PRESETS = {
-      "Română — Wikipedia":
-        "România este un stat situat în sud-estul Europei Centrale, pe cursul inferior al Dunării,",
-      "Română — Juridic":
+      "Română — Economie / Știri":
+        "Banca Națională a României a anunțat că rata anuală a inflației a înregistrat",
+      "Română — Juridic / Legislativ":
         "Art. 1. — (1) Prezenta lege stabilește cadrul juridic privind accesul liber la informațiile de interes public.",
-      "Română — Matematică":
-        "Definiție: Un număr prim este un număr natural mai mare decât 1 care",
-      "Python — Cod":
-        "def normalize_romanian(text: str) -> str:\n    \"\"\"Convert legacy cedilla diacritics to comma-below.\"\"\"\n",
+      "Română — Cultură / Urban":
+        "Bucureștiul este capitala României și cel mai mare centru cultural, economic și universitar al țării,",
+      "Română — Enciclopedic":
+        "România este un stat situat în sud-estul Europei Centrale, pe cursul inferior al Dunării,",
       "English — Educational":
         "In machine learning, tokenization directly affects training efficiency because",
     };
@@ -351,8 +352,9 @@
           ...inputs,
           max_new_tokens: Number(maxTokEl.value),
           do_sample,
-          ...(do_sample ? { temperature, top_p: Number(topPEl.value) } : {}),
+          ...(do_sample ? { temperature, top_p: Number(topPEl.value), top_k: 40 } : {}),
           repetition_penalty: Number(repEl.value),
+          no_repeat_ngram_size: 4,
           streamer,
           stopping_criteria: stoppingCriteria,
         });
