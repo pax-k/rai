@@ -1,0 +1,26 @@
+{
+  "name": "@rai-llm/api",
+  "version": "0.1.0",
+  "description": "Portable OpenAI-compatible API gateway for Rai inference engines",
+  "license": "Apache-2.0",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "scripts": {
+    "build": "tsup src/index.ts src/server.ts src/mock-upstream.ts --format esm --dts --clean --sourcemap",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "dev": "tsx src/server.ts --with-mock"
+  },
+  "dependencies": {
+    "@rai-llm/sdk": "workspace:*",
+    "yaml": "^2.7.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.13.10",
+    "tsup": "^8.4.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "vitest": "^3.1.1"
+  }
+}

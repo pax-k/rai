@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rai Playground</title>
+    <link rel="stylesheet" href="/src/styles.css" />
+  </head>
+  <body>
+    <main class="app">
+      <header class="header">
+        <div>
+          <h1>Rai Playground</h1>
+          <p class="subtitle">Server-side API &amp; Client-side Browser (WebGPU / WASM) demo</p>
+        </div>
+        <div class="mode-toggle" role="group" aria-label="Inference mode">
+          <button id="modeServerBtn" class="tab active" type="button">Server API</button>
+          <button id="modeClientBtn" class="tab" type="button">Browser (WebGPU)</button>
+        </div>
+      </header>
+
+      <section class="controls card">
+        <label>
+          <span>Model</span>
+          <select id="modelSelect"></select>
+        </label>
+        <label>
+          <span>Preset</span>
+          <select id="presetSelect"></select>
+        </label>
+        <label>
+          <span>Temp (<output id="tempVal">0.70</output>)</span>
+          <input id="tempInput" type="range" min="0" max="1.5" step="0.05" value="0.7" />
+        </label>
+        <label>
+          <span>Top-p (<output id="topPVal">0.90</output>)</span>
+          <input id="topPInput" type="range" min="0.1" max="1" step="0.05" value="0.9" />
+        </label>
+        <label>
+          <span>Max tokens (<output id="maxTokVal">256</output>)</span>
+          <input id="maxTokInput" type="range" min="32" max="1024" step="32" value="256" />
+        </label>
+      </section>
+
+      <section class="status-bar">
+        <span id="statusText">Ready</span>
+        <span id="metricsText"></span>
+      </section>
+
+      <div id="progressWrap" class="progress-wrap" hidden>
+        <div id="progressBar" class="progress-bar"></div>
+      </div>
+
+      <section id="transcript" class="transcript card" aria-live="polite"></section>
+
+      <form id="promptForm" class="composer card">
+        <textarea
+          id="promptInput"
+          rows="3"
+          placeholder="Scrie un mesaj sau un text de continuat…"
+        ></textarea>
+        <div class="actions">
+          <button id="clearBtn" type="button" class="secondary">Clear</button>
+          <button id="stopBtn" type="button" class="secondary" disabled>Stop</button>
+          <button id="sendBtn" type="submit" class="primary">Send</button>
+        </div>
+      </form>
+    </main>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

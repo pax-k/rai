@@ -12,3 +12,6 @@ train/.nanotron/
 train/.venv/
 spaces/tokenizer-demo/tokenizers/
 .worktrees/
+node_modules/
+dist/
+.env.local

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="ro">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Rai — Standalone Client-Side Example</title>
+  </head>
+  <body style="font-family: system-ui, sans-serif; max-width: 720px; margin: 24px auto; padding: 0 16px;">
+    <h1>Standalone Browser Inference Example</h1>
+    <p>Pass <code>?model=&lt;hf-onnx-repo-id&gt;&amp;dtype=q4</code> in the URL or enter any ONNX model ID below.</p>
+    <div style="display: flex; gap: 8px; margin-bottom: 12px;">
+      <input id="modelId" style="flex: 1; padding: 8px;" placeholder="org/model-id (ONNX)" />
+      <button id="loadBtn" type="button">Load Model</button>
+    </div>
+    <textarea id="prompt" rows="3" style="width: 100%; padding: 8px;">România este un stat situat în sud-estul Europei Centrale,</textarea>
+    <div style="margin: 8px 0;">
+      <button id="genBtn" type="button" disabled>Generate</button>
+      <span id="status" style="margin-left: 12px; color: #555;"></span>
+    </div>
+    <pre id="out" style="white-space: pre-wrap; background: #f4f4f6; padding: 12px; border-radius: 6px;"></pre>
+
+    <script type="module">
+      import { AutoModelForCausalLM, AutoTokenizer, TextStreamer } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
+
+      const params = new URLSearchParams(location.search);
+      const modelInput = document.getElementById("modelId");
+      modelInput.value = params.get("model") ?? "";
+      const dtype = params.get("dtype") ?? "q4";
+
+      const status = document.getElementById("status");
+      const out = document.getElementById("out");
+      const loadBtn = document.getElementById("loadBtn");
+      const genBtn = document.getElementById("genBtn");
+
+      let tokenizer, model;
+
+      loadBtn.addEventListener("click", async () => {
+        const id = modelInput.value.trim();
+        if (!id) return;
+        loadBtn.disabled = true;
+        const device = navigator.gpu && (await navigator.gpu.requestAdapter()) ? "webgpu" : "wasm";
+        status.textContent = `Loading ${id} (${dtype} on ${device})...`;
+        tokenizer = await AutoTokenizer.from_pretrained(id);
+        model = await AutoModelForCausalLM.from_pretrained(id, { dtype, device });
+        status.textContent = `Ready (${device})`;
+        genBtn.disabled = false;
+      });
+
+      genBtn.addEventListener("click", async () => {
+        const text = document.getElementById("prompt").value;
+        out.textContent = text;
+        const inputs = tokenizer(text, { add_special_tokens: false });
+        const streamer = new TextStreamer(tokenizer, {
+          skip_prompt: true,
+          skip_special_tokens: true,
+          callback_function: (tok) => (out.textContent += tok),
+        });
+        await model.generate({ ...inputs, max_new_tokens: 96, do_sample: true, temperature: 0.7, streamer });
+      });
+    </script>
+  </body>
+</html>

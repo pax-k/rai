@@ -1,0 +1,29 @@
+{
+  "defaultMode": "server",
+  "server": {
+    "enabled": true,
+    "baseUrl": "/api"
+  },
+  "client": {
+    "enabled": true,
+    "transformersCdn": "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3",
+    "models": []
+  },
+  "presets": [
+    {
+      "label": "Română — Chat / Explicație",
+      "mode": "chat",
+      "prompt": "Explică pe scurt diferența dintre diacriticele cu virgulă dedesubt (ș, ț) și cele cu sedilă (ş, ţ)."
+    },
+    {
+      "label": "Română — Continuare text (Base)",
+      "mode": "completions",
+      "prompt": "România este un stat situat în sud-estul Europei Centrale, pe cursul inferior al Dunării,"
+    },
+    {
+      "label": "English — Educational",
+      "mode": "chat",
+      "prompt": "Explain in three bullet points why tokenization quality matters for non-English languages."
+    }
+  ]
+}

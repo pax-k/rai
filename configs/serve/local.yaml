@@ -1,0 +1,41 @@
+# Local development & offline testing gateway config.
+# Points at the built-in mock OpenAI upstream by default (no GPU or API keys needed).
+# Swap `upstream_url` and `models` to serve any real OpenAI-compatible engine.
+
+server:
+  host: 127.0.0.1
+  port: 8787
+  cors_origins:
+    - "http://localhost:5173"
+    - "http://127.0.0.1:5173"
+    - "http://localhost:4173"
+
+auth:
+  enabled: true
+  # Comma-separated list of allowed Bearer tokens read from this env var.
+  api_keys_env: RAI_API_KEYS
+  # Allow unauthenticated requests only for local development when RAI_API_KEYS is unset.
+  allow_anonymous_when_unset: true
+
+rate_limit:
+  requests_per_minute: 120
+  window_ms: 60000
+
+models:
+  - id: local-chat
+    upstream_url: http://127.0.0.1:8788/v1
+    upstream_model: mock-chat
+    upstream_api_key_env: null
+    capabilities: [chat, completions]
+    max_context_tokens: 4096
+    max_output_tokens: 1024
+    owned_by: rai-llm
+
+  - id: local-base
+    upstream_url: http://127.0.0.1:8788/v1
+    upstream_model: mock-base
+    upstream_api_key_env: null
+    capabilities: [completions]
+    max_context_tokens: 4096
+    max_output_tokens: 512
+    owned_by: rai-llm

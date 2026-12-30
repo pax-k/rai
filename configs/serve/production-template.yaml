@@ -1,0 +1,36 @@
+# Production serving gateway config template (copy and fill placeholders).
+# Never commit API keys or secrets here — reference them via *_env fields.
+
+server:
+  host: 0.0.0.0
+  port: 8787
+  cors_origins:
+    - "https://<your-demo-domain>"
+
+auth:
+  enabled: true
+  api_keys_env: RAI_API_KEYS
+  allow_anonymous_when_unset: false
+
+rate_limit:
+  requests_per_minute: 60
+  window_ms: 60000
+
+models:
+  - id: <public-instruct-model-id>
+    upstream_url: <private-openai-compatible-engine-url>/v1
+    upstream_model: <upstream-model-name>
+    upstream_api_key_env: UPSTREAM_API_KEY
+    capabilities: [chat, completions]
+    max_context_tokens: 4096
+    max_output_tokens: 1024
+    owned_by: rai-llm
+
+  - id: <public-base-model-id>
+    upstream_url: <private-openai-compatible-engine-url>/v1
+    upstream_model: <upstream-base-model-name>
+    upstream_api_key_env: UPSTREAM_API_KEY
+    capabilities: [completions]
+    max_context_tokens: 4096
+    max_output_tokens: 512
+    owned_by: rai-llm

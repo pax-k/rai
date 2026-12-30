@@ -1,0 +1,16 @@
+{
+  "name": "rai-platform",
+  "private": true,
+  "packageManager": "pnpm@12.15.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "dev:api": "pnpm --filter @rai-llm/api dev",
+    "dev:demo": "pnpm --filter @rai-llm/demo-ui dev",
+    "test:contract": "pnpm --filter @rai-llm/api test"
+  }
+}
