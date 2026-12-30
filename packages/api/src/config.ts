@@ -1,7 +1,8 @@
 import { readFileSync } from "node:fs";
 import { parse as parseYaml } from "yaml";
 
-export type ModelCapability = "chat" | "completions";
+export type ModelCapability = "chat" | "completions" | "tools";
+export type RateLimitStoreKind = "memory" | "valkey";
 
 export interface ServeModelConfig {
   id: string;
@@ -14,11 +15,21 @@ export interface ServeModelConfig {
   owned_by: string;
 }
 
+export interface ServeTelemetryConfig {
+  langfuse_url_env?: string | null;
+  langfuse_public_key_env?: string | null;
+  langfuse_secret_key_env?: string | null;
+}
+
 export interface ServeConfig {
   server: {
     host: string;
     port: number;
     cors_origins: string[];
+    upstream_timeout_ms: number;
+    max_concurrent_streams: number;
+    metrics_enabled: boolean;
+    metrics_token_env?: string | null;
   };
   auth: {
     enabled: boolean;
@@ -26,9 +37,13 @@ export interface ServeConfig {
     allow_anonymous_when_unset: boolean;
   };
   rate_limit: {
+    store: RateLimitStoreKind;
+    valkey_url_env?: string | null;
+    fail_open: boolean;
     requests_per_minute: number;
     window_ms: number;
   };
+  telemetry: ServeTelemetryConfig;
   models: ServeModelConfig[];
 }
 
@@ -40,10 +55,16 @@ export function validateServeConfig(raw: unknown): ServeConfig {
   const srv = (obj.server ?? {}) as Record<string, unknown>;
   const auth = (obj.auth ?? {}) as Record<string, unknown>;
   const rl = (obj.rate_limit ?? {}) as Record<string, unknown>;
+  const telemetry = (obj.telemetry ?? {}) as Record<string, unknown>;
   const modelsRaw = obj.models;
 
   if (!Array.isArray(modelsRaw) || modelsRaw.length === 0) {
     throw new Error("Serve config must declare at least one model under `models:`");
+  }
+
+  const storeRaw = String(rl.store ?? "memory").trim();
+  if (storeRaw !== "memory" && storeRaw !== "valkey") {
+    throw new Error(`rate_limit.store must be 'memory' or 'valkey', got: ${storeRaw}`);
   }
 
   const seenIds = new Set<string>();
@@ -65,7 +86,7 @@ export function validateServeConfig(raw: unknown): ServeConfig {
 
     const capsRaw = Array.isArray(item.capabilities) ? item.capabilities : ["chat", "completions"];
     const capabilities = capsRaw.map((c) => {
-      if (c !== "chat" && c !== "completions") {
+      if (c !== "chat" && c !== "completions" && c !== "tools") {
         throw new Error(`models[${idx}] invalid capability: ${String(c)}`);
       }
       return c;
@@ -88,6 +109,10 @@ export function validateServeConfig(raw: unknown): ServeConfig {
       host: String(srv.host ?? "127.0.0.1"),
       port: Number(srv.port ?? 8787),
       cors_origins: Array.isArray(srv.cors_origins) ? srv.cors_origins.map(String) : [],
+      upstream_timeout_ms: Math.max(100, Number(srv.upstream_timeout_ms ?? 30_000)),
+      max_concurrent_streams: Math.max(1, Number(srv.max_concurrent_streams ?? 64)),
+      metrics_enabled: srv.metrics_enabled === undefined ? true : Boolean(srv.metrics_enabled),
+      metrics_token_env: srv.metrics_token_env ? String(srv.metrics_token_env) : null,
     },
     auth: {
       enabled: Boolean(auth.enabled ?? true),
@@ -95,8 +120,16 @@ export function validateServeConfig(raw: unknown): ServeConfig {
       allow_anonymous_when_unset: Boolean(auth.allow_anonymous_when_unset ?? false),
     },
     rate_limit: {
+      store: storeRaw,
+      valkey_url_env: rl.valkey_url_env ? String(rl.valkey_url_env) : "VALKEY_URL",
+      fail_open: rl.fail_open === undefined ? true : Boolean(rl.fail_open),
       requests_per_minute: Math.max(1, Number(rl.requests_per_minute ?? 60)),
       window_ms: Math.max(1000, Number(rl.window_ms ?? 60_000)),
+    },
+    telemetry: {
+      langfuse_url_env: telemetry.langfuse_url_env ? String(telemetry.langfuse_url_env) : null,
+      langfuse_public_key_env: telemetry.langfuse_public_key_env ? String(telemetry.langfuse_public_key_env) : null,
+      langfuse_secret_key_env: telemetry.langfuse_secret_key_env ? String(telemetry.langfuse_secret_key_env) : null,
     },
     models,
   };

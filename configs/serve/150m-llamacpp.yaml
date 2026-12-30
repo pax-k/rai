@@ -1,0 +1,41 @@
+# Serving gateway config for rai-llm/rai-150m-base behind private llama.cpp (CPU/local).
+# Used by deploy/docker-compose.cpu.yml. Never commit secrets here.
+
+server:
+  host: 0.0.0.0
+  port: 8787
+  upstream_timeout_ms: 45000
+  max_concurrent_streams: 16
+  metrics_enabled: true
+  metrics_token_env: METRICS_TOKEN
+  cors_origins:
+    - "http://localhost:5173"
+    - "http://127.0.0.1:5173"
+
+auth:
+  enabled: true
+  api_keys_env: RAI_API_KEYS
+  allow_anonymous_when_unset: false
+
+rate_limit:
+  store: valkey
+  valkey_url_env: VALKEY_URL
+  fail_open: true
+  requests_per_minute: 60
+  window_ms: 60000
+
+telemetry:
+  langfuse_url_env: LANGFUSE_URL
+  langfuse_public_key_env: LANGFUSE_PUBLIC_KEY
+  langfuse_secret_key_env: LANGFUSE_SECRET_KEY
+
+models:
+  - id: rai-150m-base
+    upstream_url: http://llama-server:8000/v1
+    upstream_model: rai-150m-base
+    upstream_api_key_env: UPSTREAM_API_KEY
+    # `chat` enabled for local playground UIs (Open WebUI); expect base-model continuations until SFT.
+    capabilities: [chat, completions]
+    max_context_tokens: 4096
+    max_output_tokens: 512
+    owned_by: rai-llm

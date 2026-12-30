@@ -1,0 +1,111 @@
+# Production GPU inference stack: vLLM (private) -> @rai-llm/api -> Caddy (TLS) + Valkey.
+# Usage:
+#   cp deploy/.env.example deploy/.env && edit deploy/.env
+#   docker compose -f deploy/docker-compose.vllm.yml --env-file deploy/.env up -d
+
+services:
+  vllm:
+    image: vllm/vllm-openai:v0.8.5
+    restart: unless-stopped
+    ipc: host
+    networks:
+      - internal
+    volumes:
+      - hf_cache:/root/.cache/huggingface
+    environment:
+      HF_TOKEN: ${HF_TOKEN:-}
+      VLLM_API_KEY: ${UPSTREAM_API_KEY:?Set UPSTREAM_API_KEY in deploy/.env}
+    command:
+      - --model
+      - ${MODEL_ID:-rai-llm/rai-150m-base}
+      - --revision
+      - ${MODEL_REVISION:-main}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --dtype
+      - bfloat16
+      - --max-model-len
+      - "4096"
+      - --enable-prefix-caching
+      - --kv-cache-dtype
+      - ${KV_CACHE_DTYPE:-auto}
+      - --gpu-memory-utilization
+      - "0.85"
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8000/health || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 15
+      start_period: 60s
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    networks:
+      - internal
+    command: ["valkey-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/docker/api.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      vllm:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    networks:
+      - internal
+      - edge
+    environment:
+      SERVE_CONFIG: /app/configs/serve/150m-vllm.yaml
+      RAI_API_KEYS: ${RAI_API_KEYS:?Set RAI_API_KEYS in deploy/.env}
+      UPSTREAM_API_KEY: ${UPSTREAM_API_KEY:?Set UPSTREAM_API_KEY in deploy/.env}
+      VALKEY_URL: redis://valkey:6379
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      LANGFUSE_URL: ${LANGFUSE_URL:-}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - edge
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+networks:
+  internal:
+    internal: true
+  edge:
+
+volumes:
+  hf_cache:
+  caddy_data:
+  caddy_config:

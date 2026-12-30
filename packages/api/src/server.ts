@@ -3,8 +3,14 @@ import { resolve } from "node:path";
 import { loadServeConfigFile } from "./config.js";
 import { createGatewayHandler } from "./gateway.js";
 import { createMockUpstreamHandler } from "./mock-upstream.js";
+import { TcpValkeyExecutor, ValkeyRateLimitStore } from "./valkey-rate-limit.js";
 
-async function nodeReqToWebRequest(req: IncomingMessage, host: string, port: number): Promise<Request> {
+async function nodeReqToWebRequest(
+  req: IncomingMessage,
+  host: string,
+  port: number,
+  signal: AbortSignal,
+): Promise<Request> {
   const url = new URL(req.url ?? "/", `http://${req.headers.host ?? `${host}:${port}`}`);
   const headers = new Headers();
   for (const [k, v] of Object.entries(req.headers)) {
@@ -24,10 +30,10 @@ async function nodeReqToWebRequest(req: IncomingMessage, host: string, port: num
     const merged = Buffer.concat(chunks);
     body = new Uint8Array(merged.buffer.slice(merged.byteOffset, merged.byteOffset + merged.byteLength));
   }
-  return new Request(url, { method: req.method, headers, body });
+  return new Request(url, { method: req.method, headers, body, signal });
 }
 
-async function writeWebResponse(webRes: Response, res: ServerResponse): Promise<void> {
+async function writeWebResponse(webRes: Response, res: ServerResponse, signal: AbortSignal): Promise<void> {
   res.statusCode = webRes.status;
   webRes.headers.forEach((value, key) => {
     res.setHeader(key, value);
@@ -37,15 +43,22 @@ async function writeWebResponse(webRes: Response, res: ServerResponse): Promise<
     return;
   }
   const reader = webRes.body.getReader();
+  const onAbort = () => {
+    void reader.cancel().catch(() => {});
+  };
+  signal.addEventListener("abort", onAbort, { once: true });
   try {
     while (true) {
       const { value, done } = await reader.read();
-      if (done) break;
+      if (done || res.writableEnded || res.destroyed) break;
       res.write(Buffer.from(value));
     }
+  } catch {
+    // Client closed stream mid-response.
   } finally {
+    signal.removeEventListener("abort", onAbort);
     reader.releaseLock();
-    res.end();
+    if (!res.writableEnded) res.end();
   }
 }
 
@@ -55,14 +68,26 @@ export function startNodeServer(
   port: number,
 ) {
   const server = createServer(async (req, res) => {
+    const abortController = new AbortController();
+    const abortOnDisconnect = () => {
+      if (!res.writableEnded) abortController.abort();
+    };
+    req.on("aborted", abortOnDisconnect);
+    res.on("close", abortOnDisconnect);
+
     try {
-      const webReq = await nodeReqToWebRequest(req, host, port);
+      const webReq = await nodeReqToWebRequest(req, host, port, abortController.signal);
       const webRes = await handler(webReq);
-      await writeWebResponse(webRes, res);
+      await writeWebResponse(webRes, res, abortController.signal);
     } catch (err) {
-      res.statusCode = 500;
-      res.setHeader("Content-Type", "application/json");
-      res.end(JSON.stringify({ error: { message: err instanceof Error ? err.message : "Internal server error" } }));
+      if (!res.writableEnded && !res.destroyed) {
+        res.statusCode = 500;
+        res.setHeader("Content-Type", "application/json");
+        res.end(JSON.stringify({ error: { message: err instanceof Error ? err.message : "Internal server error" } }));
+      }
+    } finally {
+      req.off("aborted", abortOnDisconnect);
+      res.off("close", abortOnDisconnect);
     }
   });
   server.listen(port, host);
@@ -74,13 +99,44 @@ if (isMain) {
   const configPath = resolve(process.env.SERVE_CONFIG ?? "../../configs/serve/local.yaml");
   const config = loadServeConfigFile(configPath);
   const withMock = process.argv.includes("--with-mock");
+  const servers: ReturnType<typeof startNodeServer>[] = [];
 
   if (withMock) {
-    startNodeServer(createMockUpstreamHandler(), "127.0.0.1", 8788);
+    servers.push(startNodeServer(createMockUpstreamHandler(), "127.0.0.1", 8788));
     console.log("Mock OpenAI upstream listening on http://127.0.0.1:8788/v1");
   }
 
-  const handler = createGatewayHandler(config);
-  startNodeServer(handler, config.server.host, config.server.port);
+  let rateLimitStore: ValkeyRateLimitStore | undefined;
+  if (config.rate_limit.store === "valkey") {
+    const valkeyEnv = config.rate_limit.valkey_url_env ?? "VALKEY_URL";
+    const valkeyUrl = process.env[valkeyEnv];
+    if (valkeyUrl) {
+      rateLimitStore = new ValkeyRateLimitStore(
+        new TcpValkeyExecutor(valkeyUrl),
+        config.rate_limit.requests_per_minute,
+        config.rate_limit.window_ms,
+        {
+          failOpen: config.rate_limit.fail_open,
+          onError: (err) => console.error(JSON.stringify({ event: "valkey_error", error: String(err) })),
+        },
+      );
+      console.log(`Using Valkey rate-limit store from ${valkeyEnv}`);
+    } else {
+      console.warn(`rate_limit.store=valkey configured, but ${valkeyEnv} is unset; falling back to in-memory store`);
+    }
+  }
+
+  const handler = createGatewayHandler(config, { rateLimitStore });
+  servers.push(startNodeServer(handler, config.server.host, config.server.port));
   console.log(`Rai OpenAI-compatible gateway listening on http://${config.server.host}:${config.server.port}/v1`);
+
+  const shutdown = (signal: string) => {
+    console.log(JSON.stringify({ event: "shutdown", signal }));
+    for (const s of servers) {
+      s.close();
+    }
+    setTimeout(() => process.exit(0), 5000).unref();
+  };
+  process.on("SIGTERM", () => shutdown("SIGTERM"));
+  process.on("SIGINT", () => shutdown("SIGINT"));
 }

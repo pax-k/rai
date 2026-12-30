@@ -1,0 +1,21 @@
+# Automatic TLS reverse proxy in front of @rai-llm/api.
+# Set DOMAIN=localhost for local HTTP testing or DOMAIN=api.yourdomain.ro for automatic Let's Encrypt HTTPS.
+
+{$DOMAIN:localhost} {
+    encode zstd gzip
+
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "no-referrer"
+        -Server
+    }
+
+    # Never expose internal Prometheus metrics to the public internet.
+    @metrics path /metrics
+    respond @metrics 403
+
+    reverse_proxy api:8787 {
+        flush_interval -1
+    }
+}

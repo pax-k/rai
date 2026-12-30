@@ -1,0 +1,102 @@
+# CPU / low-cost VPS / local Docker inference stack: llama.cpp llama-server (private) -> @rai-llm/api -> Caddy + Valkey.
+# Usage:
+#   1. Export GGUF: uv run python export/run.py configs/export/150m-base.yaml
+#   2. Copy deploy/.env.example -> deploy/.env and set GGUF_DIR / GGUF_FILE
+#   3. docker compose -f deploy/docker-compose.cpu.yml --env-file deploy/.env up -d
+
+services:
+  llama-server:
+    image: ghcr.io/ggml-org/llama.cpp:server
+    restart: unless-stopped
+    networks:
+      - internal
+    volumes:
+      - ${GGUF_DIR:-../outputs/export/rai-150m-base/gguf-q8}:/models:ro
+    command:
+      - --model
+      - /models/${GGUF_FILE:-rai-150m-base-gguf-q8-q8_0.gguf}
+      - --alias
+      - rai-150m-base
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --ctx-size
+      - "16384"
+      - --parallel
+      - "4"
+      - --cache-type-k
+      - q8_0
+      - --cache-type-v
+      - q8_0
+      - --api-key
+      - ${UPSTREAM_API_KEY:?Set UPSTREAM_API_KEY in deploy/.env}
+      - --metrics
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://127.0.0.1:8000/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  valkey:
+    image: valkey/valkey:8-alpine
+    restart: unless-stopped
+    networks:
+      - internal
+    command: ["valkey-server", "--save", "", "--appendonly", "no", "--maxmemory", "128mb", "--maxmemory-policy", "allkeys-lru"]
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  api:
+    build:
+      context: ..
+      dockerfile: deploy/docker/api.Dockerfile
+    restart: unless-stopped
+    depends_on:
+      llama-server:
+        condition: service_healthy
+      valkey:
+        condition: service_healthy
+    networks:
+      - internal
+      - edge
+    environment:
+      SERVE_CONFIG: /app/configs/serve/150m-llamacpp.yaml
+      RAI_API_KEYS: ${RAI_API_KEYS:?Set RAI_API_KEYS in deploy/.env}
+      UPSTREAM_API_KEY: ${UPSTREAM_API_KEY:?Set UPSTREAM_API_KEY in deploy/.env}
+      VALKEY_URL: redis://valkey:6379
+      METRICS_TOKEN: ${METRICS_TOKEN:-}
+      LANGFUSE_URL: ${LANGFUSE_URL:-}
+      LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
+      LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - edge
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+networks:
+  internal:
+    internal: true
+  edge:
+
+volumes:
+  caddy_data:
+  caddy_config:

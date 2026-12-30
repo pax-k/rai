@@ -1,0 +1,28 @@
+# Multi-target export profile for rai-llm/rai-150m-base (Qwen3ForCausalLM, bpe-96k-ro70).
+# Run with:
+#   uv run python export/run.py configs/export/150m-base.yaml [--revision <commit-sha>]
+# Verify with:
+#   uv run python export/verify.py outputs/export/rai-150m-base
+
+name: rai-150m-base
+source_model: rai-llm/rai-150m-base
+tokenizer: tokenizer/frozen/bpe-96k-ro70
+chat_template: src/rai/chat_template.jinja
+output_dir: outputs/export/rai-150m-base
+targets:
+  - name: server-bf16
+    format: server_safetensors
+    quantization: bf16
+    enabled: true
+  - name: gguf-q8
+    format: edge_gguf
+    quantization: q8_0
+    enabled: true
+  - name: gguf-q4km
+    format: edge_gguf
+    quantization: q4_k_m
+    enabled: true
+  - name: browser-q4
+    format: browser_onnx
+    quantization: q4
+    enabled: true

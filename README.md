@@ -333,6 +333,7 @@ run on the cluster. More in [notebooks/README.md](notebooks/README.md).
 | [overview.md](docs/overview.md) | The story so far, in plain English |
 | [strategy.md](docs/strategy.md) | Full strategy: scaling, costs, capabilities, post-training, governance, risks |
 | [architecture-benchmark.md](docs/architecture-benchmark.md) | 1B/3B/8B architecture benchmark vs. top open models, scientific papers, `X9` ablations and `U2` scale-up checklist |
+| [inference-infrastructure.md](docs/inference-infrastructure.md) | Inference serving architecture, KV-cache sizing across 150M–8B, AI gateway comparison, and live `150m-base` runbook ([deploy/README.md](deploy/README.md), [ADR 0009](docs/adr/0009-inference-infrastructure.md)) |
 | [roadmap.md](docs/roadmap.md) | Technical roadmap: phases, specs, milestones and the critical path |
 | [plan/prototype-2027.md](docs/plan/prototype-2027.md) | Prototype plan: six workstreams, nine experiments, the April validation |
 | [adr/](docs/adr/README.md) | One architecture decision record per choice (0001–0008) |

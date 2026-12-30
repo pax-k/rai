@@ -24,12 +24,58 @@ class VerificationReport:
     errors: list[str]
 
 
+def _verify_target_structure(root: Path, target: dict, errors: list[str]) -> bool:
+    """Validate real exported target artifacts (skipped for dry-run TARGET.txt markers)."""
+    tdir = root / str(target.get("name", ""))
+    fmt = str(target.get("format", ""))
+    if not tdir.is_dir():
+        errors.append(f"target directory missing: {tdir.name}")
+        return False
+
+    if fmt == "server_safetensors":
+        cfg_file = tdir / "config.json"
+        if not cfg_file.is_file():
+            errors.append(f"{tdir.name}: missing config.json")
+            return False
+        model_cfg = json.loads(cfg_file.read_text(encoding="utf-8"))
+        archs = model_cfg.get("architectures") or []
+        if not archs:
+            errors.append(f"{tdir.name}: config.json missing architectures")
+            return False
+        if not list(tdir.glob("*.safetensors")):
+            errors.append(f"{tdir.name}: no .safetensors files found")
+            return False
+        return True
+
+    if fmt == "edge_gguf":
+        ggufs = list(tdir.glob("*.gguf"))
+        if not ggufs:
+            errors.append(f"{tdir.name}: no .gguf files found")
+            return False
+        for g in ggufs:
+            with g.open("rb") as fh:
+                magic = fh.read(4)
+            if magic != b"GGUF":
+                errors.append(f"{tdir.name}/{g.name}: invalid GGUF magic header {magic!r}")
+                return False
+        return True
+
+    if fmt == "browser_onnx":
+        onnx_files = list(tdir.rglob("*.onnx"))
+        if not onnx_files:
+            errors.append(f"{tdir.name}: no .onnx files found")
+            return False
+        return True
+
+    return True
+
+
 def verify_export_dir(
     export_dir: str | Path,
     *,
     expected_chat_template: str | Path | None = None,
 ) -> VerificationReport:
-    """Verify checksums, tokenizer diacritic round-trip, stop tokens, and chat template parity."""
+    """Verify checksums, target formats, tokenizer diacritic round-trip, stop tokens, and chat template parity."""
     root = Path(export_dir)
     errors: list[str] = []
     checks: dict[str, bool] = {}
@@ -52,7 +98,15 @@ def verify_export_dir(
             checksums_ok = False
     checks["checksums"] = checksums_ok
 
-    # 2. Chat template parity
+    # 2. Target format structural checks (when not a dry-run)
+    if not manifest.get("dry_run", False):
+        targets_ok = True
+        for target in manifest.get("targets") or []:
+            if not _verify_target_structure(root, target, errors):
+                targets_ok = False
+        checks["target_formats"] = targets_ok
+
+    # 3. Chat template parity
     if expected_chat_template is not None:
         exp_text = Path(expected_chat_template).read_text(encoding="utf-8")
         actual_tpl = root / "chat_template.jinja"
@@ -62,7 +116,7 @@ def verify_export_dir(
         else:
             checks["chat_template_parity"] = True
 
-    # 3. Tokenizer UTF-8 / Romanian comma-below diacritic round-trip + stop token check
+    # 4. Tokenizer UTF-8 / Romanian comma-below diacritic round-trip + stop token check
     tok_path = root / "tokenizer.json"
     if tok_path.is_file():
         tok = Tokenizer.from_file(str(tok_path))

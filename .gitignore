@@ -15,4 +15,5 @@ spaces/tokenizer-demo/tokenizers/
 node_modules/
 dist/
 .env.local
+deploy/.env
 eval/private/

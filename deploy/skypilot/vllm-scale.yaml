@@ -1,0 +1,46 @@
+# Cloud-agnostic SkyPilot service spec for Rai 3B / 8B scale-up with replica autoscaling.
+# Override MODEL_ID / DTYPE via --env:
+#   sky serve up deploy/skypilot/vllm-scale.yaml -n rai-8b --env MODEL_ID=rai-llm/rai-8b-instruct --env UPSTREAM_API_KEY=...
+
+service:
+  readiness_probe: /health
+  replica_policy:
+    min_replicas: 1
+    max_replicas: 4
+    target_qps_per_replica: 6
+    upscale_delay_seconds: 60
+    downscale_delay_seconds: 300
+
+resources:
+  accelerators: {L40S: 1, H100: 1, A100-80GB: 1}
+  disk_size: 160
+  ports: 8000
+
+envs:
+  MODEL_ID: rai-llm/rai-8b-instruct
+  MODEL_REVISION: main
+  DTYPE: bfloat16
+  KV_CACHE_DTYPE: auto # set to "fp8" on L40S/H100 for 2x KV capacity
+  QUANTIZATION: "" # set to "fp8" on L40S/H100 when serving FP8 checkpoints
+  MAX_MODEL_LEN: "4096"
+  UPSTREAM_API_KEY: ""
+  HF_TOKEN: ""
+
+setup: |
+  pip install -q "vllm>=0.8.0"
+
+run: |
+  EXTRA_ARGS=()
+  if [ -n "${QUANTIZATION}" ]; then
+    EXTRA_ARGS+=(--quantization "${QUANTIZATION}")
+  fi
+  vllm serve "${MODEL_ID}" \
+    --revision "${MODEL_REVISION}" \
+    --host 0.0.0.0 \
+    --port 8000 \
+    --dtype "${DTYPE}" \
+    --max-model-len "${MAX_MODEL_LEN}" \
+    --enable-prefix-caching \
+    --kv-cache-dtype "${KV_CACHE_DTYPE}" \
+    --api-key "${UPSTREAM_API_KEY}" \
+    "${EXTRA_ARGS[@]}"

@@ -228,8 +228,9 @@ After **Phase 1**, **Track A (Phases 2–3)** and **Track B (Phases 4–5)** exe
 - [x] Load model registry from `configs/serve/<env>.yaml` (public model alias -> upstream URL, upstream model name, context & output caps, capabilities).
 - [x] Implement pluggable middleware: API key authentication (plus optional scoped public-demo tier), per-key and per-IP rate limiting, request validation, CORS, and structured latency/TTFT/token logging.
 - [x] Support `/v1/models`, `/v1/chat/completions`, `/v1/completions` (sync + SSE streaming), `/healthz`, and standard OpenAI error envelopes.
-- [x] Build `packages/api/tests/contract/` runnable against any `BASE_URL` (tests streaming, non-streaming, stop sequences, limits, error codes, and drop-in compatibility with official OpenAI JS/Python clients).
-- [ ] Wire real inference engine behind `UPSTREAM_URL` (kept private / unreachable directly from public internet) and re-run contract tests live.
+- [x] Build `packages/api/tests/contract.test.ts` runnable against any `BASE_URL` (tests streaming, non-streaming, stop sequences, limits, error codes, `/metrics`, Valkey rate limiting, timeouts, and drop-in compatibility with official OpenAI JS/Python clients).
+- [x] Provide production deployment stacks (`deploy/docker-compose.vllm.yml`, `deploy/docker-compose.cpu.yml`, `deploy/docker-compose.observability.yml`, `deploy/skypilot/`, `deploy/bench/`, documented in `deploy/README.md` and [ADR 0009](../adr/0009-inference-infrastructure.md)).
+- [ ] Wire real inference engine behind `UPSTREAM_URL` on live staging host and re-run contract tests live.
 - **Exit gate:** Full OpenAI contract test suite passes against both local mock and live serving stack.
 
 ### Phase 5 — TypeScript SDK (`packages/sdk/`) & Examples (`examples/`) *(Track B)*

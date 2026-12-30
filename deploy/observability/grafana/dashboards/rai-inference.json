@@ -1,0 +1,102 @@
+{
+  "uid": "rai-inference-overview",
+  "title": "Rai Inference Overview",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "10s",
+  "time": { "from": "now-1h", "to": "now" },
+  "panels": [
+    {
+      "id": 1,
+      "type": "timeseries",
+      "title": "Gateway Requests / sec (by status)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum by (model, status) (rate(rai_gateway_requests_total[1m]))",
+          "legendFormat": "{{model}} ({{status}})"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "timeseries",
+      "title": "Gateway TTFT p50 / p95 (seconds)",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.50, sum by (le, model) (rate(rai_gateway_ttft_seconds_bucket[5m])))",
+          "legendFormat": "p50 {{model}}"
+        },
+        {
+          "expr": "histogram_quantile(0.95, sum by (le, model) (rate(rai_gateway_ttft_seconds_bucket[5m])))",
+          "legendFormat": "p95 {{model}}"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Active SSE Streams & Rate-Limit Rejections",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        {
+          "expr": "sum by (model) (rai_gateway_active_streams)",
+          "legendFormat": "active streams ({{model}})"
+        },
+        {
+          "expr": "sum(rate(rai_gateway_rate_limited_total[1m]))",
+          "legendFormat": "429/s"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "vLLM KV-Cache Utilization & Waiting Queue",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        {
+          "expr": "vllm:gpu_cache_usage_perc * 100",
+          "legendFormat": "KV cache %"
+        },
+        {
+          "expr": "vllm:num_requests_waiting",
+          "legendFormat": "waiting queue"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "vLLM Generation Throughput (tokens/s)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [
+        {
+          "expr": "rate(vllm:generation_tokens_total[1m])",
+          "legendFormat": "decode tok/s"
+        },
+        {
+          "expr": "rate(vllm:prompt_tokens_total[1m])",
+          "legendFormat": "prefill tok/s"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "vLLM Prefix Cache Hit Rate (%) & KV Preemptions",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [
+        {
+          "expr": "vllm:gpu_prefix_cache_hit_rate * 100",
+          "legendFormat": "prefix cache hit %"
+        },
+        {
+          "expr": "rate(vllm:num_preemptions_total[5m])",
+          "legendFormat": "preemptions/s"
+        }
+      ]
+    }
+  ]
+}

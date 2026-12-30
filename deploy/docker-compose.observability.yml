@@ -1,0 +1,109 @@
+# Composable observability + optional team playground stack.
+# Combine with either docker-compose.vllm.yml or docker-compose.cpu.yml:
+#   docker compose -f deploy/docker-compose.vllm.yml -f deploy/docker-compose.observability.yml --env-file deploy/.env up -d
+# Optional profiles:
+#   --profile gpu         (NVIDIA DCGM Exporter)
+#   --profile playground  (Open WebUI pointed at @rai-llm/api)
+#   --profile langfuse    (Self-hosted Langfuse + Postgres for traces & feedback)
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.2.1
+    restart: unless-stopped
+    networks:
+      - internal
+      - edge
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+
+  grafana:
+    image: grafana/grafana-oss:11.5.2
+    restart: unless-stopped
+    depends_on:
+      - prometheus
+    networks:
+      - internal
+      - edge
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change_me}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+
+  dcgm-exporter:
+    image: nvcr.io/nvidia/k8s/dcgm-exporter:3.3.9-3.6.1-ubuntu22.04
+    profiles: ["gpu"]
+    restart: unless-stopped
+    networks:
+      - internal
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  open-webui:
+    image: ghcr.io/open-webui/open-webui:main
+    profiles: ["playground"]
+    restart: unless-stopped
+    networks:
+      - internal
+      - edge
+    ports:
+      - "127.0.0.1:3001:8080"
+    environment:
+      OPENAI_API_BASE_URL: http://api:8787/v1
+      OPENAI_API_KEY: ${RAI_API_KEYS:-}
+      WEBUI_AUTH: "true"
+    volumes:
+      - open_webui_data:/app/backend/data
+
+  langfuse-db:
+    image: postgres:16-alpine
+    profiles: ["langfuse"]
+    restart: unless-stopped
+    networks:
+      - internal
+    environment:
+      POSTGRES_USER: langfuse
+      POSTGRES_PASSWORD: ${LANGFUSE_DB_PASSWORD:-langfuse_dev_change_me}
+      POSTGRES_DB: langfuse
+    volumes:
+      - langfuse_pg:/var/lib/postgresql/data
+
+  langfuse:
+    image: langfuse/langfuse:2
+    profiles: ["langfuse"]
+    restart: unless-stopped
+    depends_on:
+      - langfuse-db
+    networks:
+      - internal
+      - edge
+    ports:
+      - "127.0.0.1:3002:3000"
+    environment:
+      DATABASE_URL: postgresql://langfuse:${LANGFUSE_DB_PASSWORD:-langfuse_dev_change_me}@langfuse-db:5432/langfuse
+      NEXTAUTH_SECRET: ${LANGFUSE_NEXTAUTH_SECRET:-change_me_nextauth_secret}
+      SALT: ${LANGFUSE_SALT:-change_me_langfuse_salt}
+      NEXTAUTH_URL: http://localhost:3002
+      TELEMETRY_ENABLED: "false"
+
+volumes:
+  prometheus_data:
+  grafana_data:
+  open_webui_data:
+  langfuse_pg:
