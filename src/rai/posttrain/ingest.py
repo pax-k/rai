@@ -49,7 +49,13 @@ _SHAREGPT_ROLE_MAP = {
 }
 
 
-def _iter_raw_rows(path: str, *, split: str | None = None, config_name: str | None = None) -> Iterator[dict[str, Any]]:
+def _iter_raw_rows(
+    path: str,
+    *,
+    split: str | None = None,
+    config_name: str | None = None,
+    strict_json: bool = False,
+) -> Iterator[dict[str, Any]]:
     """Yield raw dict rows from local .jsonl(.gz), .parquet, .json, glob patterns, or `hf://` datasets."""
     if path.startswith("hf://"):
         try:
@@ -86,7 +92,7 @@ def _iter_raw_rows(path: str, *, split: str | None = None, config_name: str | No
             else:
                 raise SchemaError(f"{p}: expected JSON array or object")
         else:
-            yield from iter_jsonl(p)
+            yield from iter_jsonl(p, strict=strict_json)
 
 
 def _apply_column_map(row: dict[str, Any], column_map: dict[str, str]) -> dict[str, Any]:
@@ -231,6 +237,7 @@ def ingest_source(
     *,
     method: str,
     on_error: str = "skip",
+    strict_json: bool = False,
 ) -> tuple[list[dict[str, Any]], dict[str, int]]:
     """Load and normalize one source entry into canonical records + drop counters."""
     records: list[dict[str, Any]] = []
@@ -241,6 +248,7 @@ def ingest_source(
         source_cfg["path"],
         split=source_cfg.get("split"),
         config_name=source_cfg.get("dataset_config"),
+        strict_json=strict_json,
     ):
         stats["read"] += 1
         try:
@@ -271,8 +279,9 @@ def ingest_to_jsonl(
     *,
     method: str,
     on_error: str = "skip",
+    strict_json: bool = False,
 ) -> dict[str, Any]:
     """Ingest a source and write canonical JSONL to `out_path`, returning stats."""
-    records, stats = ingest_source(source_cfg, method=method, on_error=on_error)
+    records, stats = ingest_source(source_cfg, method=method, on_error=on_error, strict_json=strict_json)
     write_jsonl(out_path, records)
     return {"source": source_cfg["name"], "output": str(out_path), **stats}

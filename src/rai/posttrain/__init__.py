@@ -10,9 +10,18 @@ Pure library modules used by the thin CLI entrypoints in `posttrain/`:
 - `train`: config-driven SFT/DPO trainer wrapper, assistant-only loss masking, compatibility checks
 """
 
+from rai.posttrain.quality import (
+    BlindDecontamIndex,
+    MinHashLSH,
+    PilotRubricConfig,
+    audit_sft_jsonl,
+    compute_iaa,
+    validate_pilot_record,
+)
 from rai.posttrain.schema import (
     VALID_METHODS,
     VALID_ROLES,
+    StrictJSONError,
     canonical_record_id,
     iter_jsonl,
     validate_dpo_record,
@@ -24,9 +33,16 @@ from rai.posttrain.schema import (
 __all__ = [
     "VALID_METHODS",
     "VALID_ROLES",
+    "BlindDecontamIndex",
+    "MinHashLSH",
+    "PilotRubricConfig",
+    "StrictJSONError",
+    "audit_sft_jsonl",
     "canonical_record_id",
+    "compute_iaa",
     "iter_jsonl",
     "validate_dpo_record",
+    "validate_pilot_record",
     "validate_record",
     "validate_sft_record",
     "write_jsonl",

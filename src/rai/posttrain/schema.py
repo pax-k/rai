@@ -18,10 +18,15 @@ from typing import Any
 
 VALID_ROLES = frozenset({"system", "user", "assistant", "tool"})
 VALID_METHODS = frozenset({"sft", "dpo"})
+MAX_LINE_BYTES = 16 * 1024 * 1024
 
 
 class SchemaError(ValueError):
     """Raised when a post-training record violates the canonical SFT or DPO contract."""
+
+
+class StrictJSONError(SchemaError):
+    """Raised when strict JSONL parsing rejects duplicate keys, non-standard constants, surrogates, or oversized lines."""
 
 
 def canonical_record_id(payload: dict[str, Any], prefix: str = "") -> str:
@@ -164,9 +169,87 @@ def validate_record(record: Any, method: str) -> dict[str, Any]:
     raise SchemaError(f"unsupported method {method!r}; expected one of {sorted(VALID_METHODS)}")
 
 
-def iter_jsonl(path: str | Path) -> Iterator[dict[str, Any]]:
-    """Stream JSON objects from a .jsonl or .jsonl.gz file."""
+def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
+    obj: dict[str, Any] = {}
+    for key, value in pairs:
+        if key in obj:
+            raise StrictJSONError(f"duplicate JSON key: {key!r}")
+        obj[key] = value
+    return obj
+
+
+def _reject_constant(value: str) -> None:
+    raise StrictJSONError(f"non-standard JSON constant: {value!r}")
+
+
+def _has_surrogate(value: Any) -> bool:
+    """True if any string in `value` contains an unpaired UTF-16 surrogate code point."""
+    if isinstance(value, str):
+        try:
+            value.encode("utf-8")
+        except UnicodeEncodeError:
+            return True
+        return False
+    if isinstance(value, list):
+        return any(_has_surrogate(x) for x in value)
+    if isinstance(value, dict):
+        return any(_has_surrogate(k) or _has_surrogate(v) for k, v in value.items())
+    return False
+
+
+def _iter_bounded_binary_lines(source: Any, limit: int) -> Iterator[bytes | None]:
+    """Yield each physical line as bytes, or None if it exceeds `limit` bytes."""
+    while raw := source.readline(limit + 1):
+        if len(raw) <= limit:
+            yield raw
+            continue
+        while raw and not raw.endswith(b"\n"):
+            raw = source.readline(65536)
+        yield None
+
+
+def iter_jsonl(
+    path: str | Path,
+    *,
+    strict: bool = False,
+    max_line_bytes: int = MAX_LINE_BYTES,
+) -> Iterator[dict[str, Any]]:
+    """Stream JSON objects from a .jsonl or .jsonl.gz file.
+
+    When `strict=True`, mirrors `sft-quality-toolkit`: enforces per-line byte limit,
+    strict UTF-8, no duplicate object keys, no NaN/Infinity constants, and no lone surrogates.
+    """
     p = Path(path)
+    if strict:
+        opener = gzip.open if p.suffix == ".gz" else open
+        with opener(p, "rb") as f:
+            for line_no, raw in enumerate(_iter_bounded_binary_lines(f, max_line_bytes), start=1):
+                if raw is None:
+                    raise StrictJSONError(f"{p}:{line_no}: line exceeds {max_line_bytes} bytes")
+                try:
+                    line = raw.decode("utf-8", errors="strict")
+                except UnicodeDecodeError as e:
+                    raise StrictJSONError(f"{p}:{line_no}: invalid UTF-8: {e}") from e
+                stripped = line.strip()
+                if not stripped:
+                    continue
+                try:
+                    obj = json.loads(
+                        stripped,
+                        object_pairs_hook=_unique_object,
+                        parse_constant=_reject_constant,
+                    )
+                    if _has_surrogate(obj):
+                        raise StrictJSONError("lone Unicode surrogate")
+                except StrictJSONError as e:
+                    raise StrictJSONError(f"{p}:{line_no}: {e}") from e
+                except (json.JSONDecodeError, RecursionError, ValueError) as e:
+                    raise StrictJSONError(f"{p}:{line_no}: invalid JSON: {e}") from e
+                if not isinstance(obj, dict):
+                    raise StrictJSONError(f"{p}:{line_no}: expected JSON object, got {type(obj).__name__}")
+                yield obj
+        return
+
     opener = gzip.open if p.suffix == ".gz" else open
     with opener(p, "rt", encoding="utf-8") as f:
         for line_no, line in enumerate(f, start=1):

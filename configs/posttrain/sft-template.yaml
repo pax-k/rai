@@ -90,7 +90,19 @@ prepare:
   decontam_paths: []           # e.g. ["eval/decontam/*.jsonl"]
   decontam_text_keys: [question, solution, answer]
   decontam_ngram: 13
+  decontam_min_words: 6        # short-item whole-sequence fallback (< decontam_ngram)
+  blind_decontam_paths: []     # opaque G4 .blind_index.json files (zero raw eval text)
+  mask_pii_mode: all           # all (CNP, IBAN, email, RO phone) | cnp_only | off
+  strict_json: false           # true enforces duplicate-key / NaN / surrogate / line-size checks
   dedup_prompts: true
+  near_dedup:
+    enabled: false             # opt-in pure-Python MinHashLSH near-duplicate detection
+    action: warn               # warn (annotates meta) | drop
+    threshold: 0.8
+    shingle_n: 5
+    num_perm: 128
+    num_bands: 16
+  validate_pilot_rubric: false # true enforces Karina Issue #2 pilot metadata & review rubric
   drop_over_max_len: true
   strict_release: false        # set true or pass --strict-release for public release
   val_ratio: 0.02

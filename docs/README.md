@@ -11,6 +11,8 @@ The plan, decisions and resources for the Romanian LLM. Start with the overview,
 | [architecture-benchmark.md](architecture-benchmark.md) | 1B/3B/8B architecture benchmark vs. top open models, scientific papers, `X9` ablations and `U2` scale-up checklist |
 | [roadmap.md](roadmap.md) | Technical roadmap: phases, specs, milestones and the critical path to the first 150M run |
 | [plan/prototype-2027.md](plan/prototype-2027.md) | Prototype plan, February to April 2027: workstreams, experiments, the April gate |
+| [plan/public-release-demo.md](plan/public-release-demo.md) | End-to-end public release and demo playbook (post-training, export, API gateway, SDK) |
+| [sft-toolkit-interop.md](sft-toolkit-interop.md) | SFT dataset quality & `Romanian-AI-Initiative/sft-quality-toolkit` interoperability guide (zero-dep sync manifest, blind G4 index spec, Karina Issue #2 rubric & IAA) |
 | [decisions/log.md](decisions/log.md) | Every decision with the options weighed and the evidence |
 | [decisions/sources.md](decisions/sources.md) | Sources behind the decision log |
 | [adr/](adr/README.md) | One architecture decision record per choice |

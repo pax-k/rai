@@ -302,6 +302,12 @@ def url_domain(url: str) -> str:
 
 
 # --- Decontamination -------------------------------------------------------
+def fold_diacritics(text: str) -> str:
+    """Strip combining diacritical marks after NFKD decomposition for diacritic-folded matching."""
+    decomposed = unicodedata.normalize("NFKD", normalize(text))
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+
+
 def ngram_words(text: str) -> list[str]:
     """Words for n-gram matching: runs of letters or digits, after normalisation and case folding."""
     return re.findall(r"\w+", normalize(text).casefold())
@@ -423,3 +429,63 @@ def mask_pii(text: str) -> tuple[str, dict[str, int]]:
     out, n_email = mask_email(out)
     out, n_phone = mask_phone_ro(out)
     return out, {"cnp": n_cnp, "iban": n_iban, "email": n_email, "phone_ro": n_phone}
+
+
+class PIIFinding(NamedTuple):
+    """Location-only Romanian PII match (never stores or echoes raw sensitive text)."""
+
+    kind: str  # "cnp" | "iban" | "email" | "phone_ro"
+    start: int
+    end: int
+
+
+def _overlaps(start: int, end: int, spans: list[PIIFinding]) -> bool:
+    return any(start < f.end and f.start < end for f in spans)
+
+
+def find_pii(text: str) -> list[PIIFinding]:
+    """Return sorted, non-overlapping Romanian PII spans (type + offsets only; never echoes raw text).
+
+    Uses the exact same validation rules and precedence as `mask_pii` (`cnp` -> `iban` -> `email` ->
+    `phone_ro`) so read-only auditors (such as `sft-quality-toolkit`) agree with `rai` masking.
+    """
+    findings: list[PIIFinding] = []
+
+    for m in _CNP_RE.finditer(text):
+        if is_valid_cnp(m.group()):
+            findings.append(PIIFinding("cnp", m.start(), m.end()))
+
+    for m in _IBAN_CANDIDATE_RE.finditer(text):
+        raw = m.group()
+        span_end: int | None = None
+        if is_valid_iban(raw):
+            span_end = m.end()
+        else:
+            parts = re.split(r"([ -])", raw)
+            while len(parts) >= 3:
+                parts = parts[:-2]
+                prefix = "".join(parts)
+                if is_valid_iban(prefix):
+                    span_end = m.start() + len(prefix)
+                    break
+        if span_end is not None and not _overlaps(m.start(), span_end, findings):
+            findings.append(PIIFinding("iban", m.start(), span_end))
+
+    for m in _EMAIL_RE.finditer(text):
+        if not _overlaps(m.start(), m.end(), findings):
+            findings.append(PIIFinding("email", m.start(), m.end()))
+
+    for m in _PHONE_RO_RE.finditer(text):
+        if not _overlaps(m.start(), m.end(), findings):
+            findings.append(PIIFinding("phone_ro", m.start(), m.end()))
+
+    findings.sort(key=lambda f: (f.start, f.end))
+    return findings
+
+
+def detect_pii(text: str) -> dict[str, int]:
+    """Return per-type Romanian PII hit counts without modifying text or echoing raw values."""
+    counts = {"cnp": 0, "iban": 0, "email": 0, "phone_ro": 0}
+    for finding in find_pii(text):
+        counts[finding.kind] += 1
+    return counts

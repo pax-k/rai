@@ -1,0 +1,141 @@
+{
+  "schema_version": "1.0",
+  "description": "Shared Romanian text, PII, decontamination, and pilot SFT golden vectors for parity between pax-k/rai and Romanian-AI-Initiative/sft-quality-toolkit. All examples are artificial software fixtures.",
+  "normalize_cases": [
+    {
+      "name": "precomposed_cedillas",
+      "input": "Ştefan şi ţara Ţepeş",
+      "expected": "Ștefan și țara Țepeș",
+      "expected_cedilla_count": 5
+    },
+    {
+      "name": "decomposed_cedilla_and_comma",
+      "input": "s\u0327i t\u0326ara a\u0306",
+      "expected": "și țara ă",
+      "expected_cedilla_count": 1
+    },
+    {
+      "name": "stacked_stray_cedilla_idempotent",
+      "input": "\u015f\u0327i \u0163\u0327ara",
+      "expected": "\u0219\u0326i \u021b\u0326ara",
+      "expected_cedilla_count": 2
+    },
+    {
+      "name": "already_clean_comma_below",
+      "input": "ĂÂÎȘȚ ăâîșț — România",
+      "expected": "ĂÂÎȘȚ ăâîșț — România",
+      "expected_cedilla_count": 0
+    }
+  ],
+  "fold_diacritics_cases": [
+    {
+      "input": "Școală, țară, învățământ, Ştefan",
+      "expected": "Scoala, tara, invatamant, Stefan"
+    }
+  ],
+  "word_ngram_cases": [
+    {
+      "input": "Ştefan cel Mare a fost domnitor.",
+      "n": 3,
+      "expected": [
+        ["ștefan", "cel", "mare"],
+        ["cel", "mare", "a"],
+        ["mare", "a", "fost"],
+        ["a", "fost", "domnitor"]
+      ]
+    }
+  ],
+  "pii_cases": [
+    {
+      "name": "all_four_romanian_pii_types",
+      "input": "CNP 1900101400012, IBAN RO49 AAAA 1B31 0075 9384 0000, mail ion.popescu@exemplu.ro, tel +40 722 123 456.",
+      "expected_counts": {"cnp": 1, "iban": 1, "email": 1, "phone_ro": 1}
+    },
+    {
+      "name": "spaced_iban_with_trailing_short_word",
+      "input": "Plata in RO49 AAAA 1B31 0075 9384 0000 in lei.",
+      "expected_counts": {"cnp": 0, "iban": 1, "email": 0, "phone_ro": 0}
+    },
+    {
+      "name": "legal_citations_and_invalid_checksums_untouched",
+      "input": "Legea nr. 123/2020 art. 1234567890, CNP gresit 1900101400013, IBAN gresit RO00AAAA1B31007593840000.",
+      "expected_counts": {"cnp": 0, "iban": 0, "email": 0, "phone_ro": 0}
+    },
+    {
+      "name": "bucharest_and_county_landlines",
+      "input": "Contact: 021-311-2233 sau 0264.123.456 (fix) si 0744 555 666 (mobil).",
+      "expected_counts": {"cnp": 0, "iban": 0, "email": 0, "phone_ro": 3}
+    }
+  ],
+  "pilot_record_fixtures": {
+    "accepted_valid": {
+      "schema_version": "0.1-draft",
+      "id": "fixture-accepted-0001",
+      "language": "ro",
+      "domain": "education",
+      "source": "rai_pilot_human",
+      "license": "CC-BY-4.0",
+      "author": "annotator-01",
+      "creation_method": "human",
+      "requires_specialist": false,
+      "review_status": "accepted",
+      "reviews": [
+        {
+          "reviewer_id": "reviewer-02",
+          "date": "2026-12-30",
+          "scores": {
+            "correctness": 5,
+            "naturalness": 5,
+            "relevance": 4,
+            "instruction_following": 5
+          },
+          "comment": "Clar și natural în română."
+        },
+        {
+          "reviewer_id": "reviewer-03",
+          "date": "2026-12-30",
+          "scores": {
+            "correctness": 5,
+            "naturalness": 4,
+            "relevance": 5,
+            "instruction_following": 5
+          },
+          "comment": "Bun."
+        }
+      ],
+      "messages": [
+        {"role": "user", "content": "Explică pe scurt ce este fotosinteza."},
+        {"role": "assistant", "content": "Fotosinteza este procesul prin care plantele transformă lumina solară, apa și dioxidul de carbon în glucoză și oxigen."}
+      ]
+    },
+    "rejected_defective": {
+      "schema_version": "0.1-draft",
+      "id": "fixture-rejected-0002",
+      "language": "ro",
+      "domain": "medical",
+      "source": "synthetic_software_fixture",
+      "license": null,
+      "author": "annotator-01",
+      "creation_method": "synthetic_software_fixture",
+      "requires_specialist": true,
+      "specialist_approved": false,
+      "review_status": "accepted",
+      "reviews": [
+        {
+          "reviewer_id": "annotator-01",
+          "scores": {
+            "correctness": 2,
+            "naturalness": 3,
+            "relevance": 4,
+            "instruction_following": 4
+          },
+          "eliminatory_flags": ["factual_error"]
+        }
+      ],
+      "messages": [
+        {"role": "user", "content": "Ce medicament iau pentru febră?"},
+        {"role": "assistant", "content": "Text de test fără valoare clinică."}
+      ]
+    }
+  }
+}

@@ -126,6 +126,34 @@ def validate_recipe(cfg: dict[str, Any]) -> dict[str, Any]:
     decontam_ngram = int(prepare_cfg.get("decontam_ngram", 13))
     if decontam_ngram < 3:
         raise ConfigError("recipe.prepare.decontam_ngram must be >= 3")
+    decontam_min_words = int(prepare_cfg.get("decontam_min_words", min(6, decontam_ngram)))
+    if not (1 <= decontam_min_words <= decontam_ngram):
+        raise ConfigError(f"recipe.prepare.decontam_min_words must be in [1, {decontam_ngram}]")
+
+    mask_pii_mode = str(prepare_cfg.get("mask_pii_mode", "all")).strip().lower()
+    if mask_pii_mode not in {"all", "cnp_only", "off"}:
+        raise ConfigError(f"recipe.prepare.mask_pii_mode must be 'all', 'cnp_only', or 'off', got {mask_pii_mode!r}")
+
+    raw_near = prepare_cfg.get("near_dedup") or {}
+    if not isinstance(raw_near, dict):
+        raise ConfigError("recipe.prepare.near_dedup must be a mapping when set")
+    near_action = str(raw_near.get("action", "warn")).strip().lower()
+    if near_action not in {"warn", "drop"}:
+        raise ConfigError(f"recipe.prepare.near_dedup.action must be 'warn' or 'drop', got {near_action!r}")
+    near_threshold = float(raw_near.get("threshold", 0.8))
+    if not (0.0 < near_threshold <= 1.0):
+        raise ConfigError("recipe.prepare.near_dedup.threshold must be in (0, 1]")
+    near_num_perm = int(raw_near.get("num_perm", 128))
+    near_num_bands = int(raw_near.get("num_bands", 16))
+    if near_num_perm < 1 or near_num_bands < 1 or near_num_perm % near_num_bands != 0:
+        raise ConfigError("recipe.prepare.near_dedup.num_perm must be divisible by num_bands")
+    near_shingle_n = int(raw_near.get("shingle_n", 5))
+    if near_shingle_n < 1:
+        raise ConfigError("recipe.prepare.near_dedup.shingle_n must be >= 1")
+
+    pilot_rubric_cfg = prepare_cfg.get("pilot_rubric")
+    if pilot_rubric_cfg is not None and not isinstance(pilot_rubric_cfg, dict):
+        raise ConfigError("recipe.prepare.pilot_rubric must be a mapping when set")
 
     train_cfg = cfg.get("train") or {}
     if not isinstance(train_cfg, dict):
@@ -149,7 +177,21 @@ def validate_recipe(cfg: dict[str, Any]) -> dict[str, Any]:
             "decontam_paths": list(prepare_cfg.get("decontam_paths") or []),
             "decontam_text_keys": list(prepare_cfg.get("decontam_text_keys") or []),
             "decontam_ngram": decontam_ngram,
+            "decontam_min_words": decontam_min_words,
+            "blind_decontam_paths": list(prepare_cfg.get("blind_decontam_paths") or []),
             "dedup_prompts": bool(prepare_cfg.get("dedup_prompts", True)),
+            "near_dedup": {
+                "enabled": bool(raw_near.get("enabled", False)),
+                "action": near_action,
+                "threshold": near_threshold,
+                "shingle_n": near_shingle_n,
+                "num_perm": near_num_perm,
+                "num_bands": near_num_bands,
+            },
+            "mask_pii_mode": mask_pii_mode,
+            "strict_json": bool(prepare_cfg.get("strict_json", False)),
+            "validate_pilot_rubric": bool(prepare_cfg.get("validate_pilot_rubric", False)),
+            "pilot_rubric": dict(pilot_rubric_cfg) if pilot_rubric_cfg else {},
             "drop_over_max_len": bool(prepare_cfg.get("drop_over_max_len", True)),
             "strict_release": bool(prepare_cfg.get("strict_release", False)),
             "val_ratio": val_ratio,

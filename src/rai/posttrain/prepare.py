@@ -3,19 +3,22 @@
 Every SFT or DPO dataset passes through `prepare_dataset` before entering `train.py`:
 1. Ingest all configured sources (via `rai.posttrain.ingest`) with optional `max_rows` & `repeat`.
 2. Licence gate: every source must declare a licence; `strict_release=True` fails on unverified sources.
-3. Text hygiene: `rai.text.normalize` (NFC, cedilla -> comma-below) and `rai.text.mask_cnp` on every turn.
-4. Prompt deduplication (normalized prompt hash, keeping first occurrence).
-5. Decontamination against configured eval paths using BOTH exact and diacritic-folded word n-grams.
-6. Chat template rendering check + tokenizer `max_seq_len` gate.
-7. Deterministic source-stratified train/val split + `stats.json` + `manifest.json`.
+3. Text hygiene: `rai.text.normalize` (NFC, cedilla -> comma-below) and Romanian PII masking (`mask_pii`
+   by default: CNP, IBAN, email, Romanian phone; configurable via `mask_pii_mode`) on every turn.
+4. Optional Karina Issue #2 pilot rubric validation (`validate_pilot_rubric`).
+5. Prompt deduplication (normalized prompt hash) + optional pure-Python MinHashLSH near-dedup.
+6. Decontamination against raw eval paths (exact + diacritic-folded n-grams with short-item fallback)
+   and/or opaque G4 blind evaluation indexes (`blind_decontam_paths`).
+7. Chat template rendering check + tokenizer `max_seq_len` gate.
+8. Deterministic source-stratified train/val split + `stats.json` + `manifest.json`.
 """
 
 from __future__ import annotations
 
+import glob
 import hashlib
 import json
 import random
-import unicodedata
 from collections import defaultdict
 from pathlib import Path
 from typing import Any
@@ -23,8 +26,14 @@ from typing import Any
 from rai.io import iter_items
 from rai.manifest import config_record, run_record, write_manifest
 from rai.posttrain.ingest import ingest_source
+from rai.posttrain.quality import (
+    BlindDecontamIndex,
+    MinHashLSH,
+    PilotRubricConfig,
+    validate_pilot_record,
+)
 from rai.posttrain.schema import SchemaError, validate_record, write_jsonl
-from rai.text import cedilla_count, mask_cnp, normalize, word_ngrams
+from rai.text import cedilla_count, fold_diacritics, mask_cnp, mask_pii, ngram_words, normalize
 from rai.tokenization import CHAT_TEMPLATE_PATH
 
 
@@ -32,29 +41,91 @@ class LicenceGateError(ValueError):
     """Raised when `--strict-release` encounters a source without a verified licence."""
 
 
-def fold_diacritics(text: str) -> str:
-    """Strip combining diacritical marks after NFKD decomposition for diacritic-folded decontamination."""
-    decomposed = unicodedata.normalize("NFKD", normalize(text))
-    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
-
-
 def _build_decontam_index(
     paths: list[str],
     *,
     text_keys: list[str] | None,
     n: int,
-) -> tuple[set[tuple[str, ...]], set[tuple[str, ...]], int]:
-    """Build exact and diacritic-folded n-gram sets from configured evaluation benchmark files."""
+    min_words: int = 6,
+) -> tuple[dict[int, set[tuple[str, ...]]], dict[int, set[tuple[str, ...]]], int]:
+    """Build exact and diacritic-folded n-gram maps from evaluation files (with short-item fallback)."""
     if not paths:
-        return set(), set(), 0
-    exact_grams: set[tuple[str, ...]] = set()
-    folded_grams: set[tuple[str, ...]] = set()
+        return {}, {}, 0
+    exact_grams: dict[int, set[tuple[str, ...]]] = defaultdict(set)
+    folded_grams: dict[int, set[tuple[str, ...]]] = defaultdict(set)
     item_count = 0
     for text in iter_items(paths, text_keys=text_keys or None):
         item_count += 1
-        exact_grams.update(word_ngrams(text, n))
-        folded_grams.update(word_ngrams(fold_diacritics(text), n))
-    return exact_grams, folded_grams, item_count
+        words = ngram_words(text)
+        if len(words) >= n:
+            exact_grams[n].update(tuple(words[i : i + n]) for i in range(len(words) - n + 1))
+        elif len(words) >= min_words:
+            exact_grams[len(words)].add(tuple(words))
+
+        fwords = ngram_words(fold_diacritics(text))
+        if len(fwords) >= n:
+            folded_grams[n].update(tuple(fwords[i : i + n]) for i in range(len(fwords) - n + 1))
+        elif len(fwords) >= min_words:
+            folded_grams[len(fwords)].add(tuple(fwords))
+    return dict(exact_grams), dict(folded_grams), item_count
+
+
+def _has_ngram_match(text: str, grams_by_k: dict[int, set[tuple[str, ...]]]) -> bool:
+    if not grams_by_k:
+        return False
+    words = ngram_words(text)
+    for k, grams in grams_by_k.items():
+        if len(words) < k:
+            continue
+        if any(tuple(words[i : i + k]) in grams for i in range(len(words) - k + 1)):
+            return True
+    return False
+
+
+def _load_blind_decontam_index(paths: list[str]) -> BlindDecontamIndex | None:
+    """Load and merge one or more `.blind_index.json` files (supports glob patterns)."""
+    if not paths:
+        return None
+    merged: BlindDecontamIndex | None = None
+    matched: list[str] = []
+    for pat in paths:
+        hits = sorted(glob.glob(pat, recursive=True))
+        if not hits and Path(pat).is_file():
+            hits = [pat]
+        if not hits:
+            raise FileNotFoundError(f"blind_decontam_paths pattern matched no files: {pat}")
+        matched.extend(hits)
+    for file_path in matched:
+        idx = BlindDecontamIndex.load(file_path)
+        if merged is None:
+            merged = idx
+        else:
+            merged.merge(idx)
+    return merged
+
+
+def _build_pilot_rubric_config(raw: dict[str, Any]) -> PilotRubricConfig:
+    kwargs: dict[str, Any] = {}
+    if "criteria" in raw:
+        kwargs["criteria"] = tuple(raw["criteria"])
+    if "eliminatory_flags" in raw:
+        kwargs["eliminatory_flags"] = tuple(raw["eliminatory_flags"])
+    for key in ("allowed_licenses", "allowed_domains", "allowed_sources", "allowed_creation_methods"):
+        if key in raw:
+            kwargs[key] = frozenset(raw[key]) if raw[key] is not None else None
+    for key in (
+        "min_score",
+        "max_score",
+        "accept_min_score",
+        "revision_min_score",
+        "allow_fixtures",
+        "require_reviews_for_non_pending",
+        "conservative_eliminatory",
+        "min_reviewers_for_accepted",
+    ):
+        if key in raw:
+            kwargs[key] = raw[key]
+    return PilotRubricConfig(**kwargs)
 
 
 def _record_all_text(record: dict[str, Any], method: str) -> str:
@@ -78,26 +149,41 @@ def _prompt_dedup_key(record: dict[str, Any], method: str) -> str:
     return hashlib.sha256(blob).hexdigest()
 
 
-def _clean_messages(messages: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int, int]:
-    """Normalize NFC/comma-below and mask CNPs across all turns; return (cleaned, cedillas, cnps)."""
+def _mask_text(text: str, mode: str) -> tuple[str, dict[str, int]]:
+    if mode == "off":
+        return text, {"cnp": 0, "iban": 0, "email": 0, "phone_ro": 0}
+    if mode == "cnp_only":
+        out, n_cnp = mask_cnp(text)
+        return out, {"cnp": n_cnp, "iban": 0, "email": 0, "phone_ro": 0}
+    return mask_pii(text)
+
+
+def _clean_messages(
+    messages: list[dict[str, Any]],
+    *,
+    mask_pii_mode: str = "all",
+) -> tuple[list[dict[str, Any]], int, dict[str, int]]:
+    """Normalize NFC/comma-below and mask Romanian PII across all turns; return (cleaned, cedillas, pii_counts)."""
     cleaned: list[dict[str, Any]] = []
     total_cedillas = 0
-    total_cnps = 0
+    pii_totals = {"cnp": 0, "iban": 0, "email": 0, "phone_ro": 0}
     for msg in messages:
         content = msg.get("content", "")
         total_cedillas += cedilla_count(content)
         norm = normalize(content)
-        masked, n_cnp = mask_cnp(norm)
-        total_cnps += n_cnp
+        masked, counts = _mask_text(norm, mask_pii_mode)
+        for k, v in counts.items():
+            pii_totals[k] += v
         new_msg = {**msg, "content": masked}
         if msg.get("reasoning_content"):
             rc = msg["reasoning_content"]
             total_cedillas += cedilla_count(rc)
-            rc_masked, rc_cnp = mask_cnp(normalize(rc))
-            total_cnps += rc_cnp
+            rc_masked, rc_counts = _mask_text(normalize(rc), mask_pii_mode)
+            for k, v in rc_counts.items():
+                pii_totals[k] += v
             new_msg["reasoning_content"] = rc_masked
         cleaned.append(new_msg)
-    return cleaned, total_cedillas, total_cnps
+    return cleaned, total_cedillas, pii_totals
 
 
 def _load_template_and_tokenizer(model_cfg: dict[str, Any]):
@@ -212,12 +298,34 @@ def prepare_dataset(
                 f"strict_release enabled, refusing unverified source(s): {', '.join(unverified)}"
             )
 
+    decontam_n = int(prep_cfg["decontam_ngram"])
+    decontam_min_words = int(prep_cfg.get("decontam_min_words", min(6, decontam_n)))
     exact_grams, folded_grams, decontam_items = _build_decontam_index(
         prep_cfg["decontam_paths"],
         text_keys=prep_cfg.get("decontam_text_keys"),
-        n=int(prep_cfg["decontam_ngram"]),
+        n=decontam_n,
+        min_words=decontam_min_words,
     )
-    decontam_n = int(prep_cfg["decontam_ngram"])
+    blind_index = _load_blind_decontam_index(prep_cfg.get("blind_decontam_paths") or [])
+    mask_pii_mode = str(prep_cfg.get("mask_pii_mode", "all"))
+    strict_json = bool(prep_cfg.get("strict_json", False))
+    validate_rubric = bool(prep_cfg.get("validate_pilot_rubric", False))
+    rubric_cfg = _build_pilot_rubric_config(prep_cfg.get("pilot_rubric") or {}) if validate_rubric else None
+
+    near_cfg = prep_cfg.get("near_dedup") or {}
+    near_lsh = (
+        MinHashLSH(
+            num_perm=int(near_cfg.get("num_perm", 128)),
+            num_bands=int(near_cfg.get("num_bands", 16)),
+            shingle_n=int(near_cfg.get("shingle_n", 5)),
+            threshold=float(near_cfg.get("threshold", 0.8)),
+            seed=seed,
+        )
+        if near_cfg.get("enabled")
+        else None
+    )
+    near_action = str(near_cfg.get("action", "warn"))
+
     hf_tok, jinja_tpl = _load_template_and_tokenizer(model_cfg)
 
     seen_prompts: set[str] = set()
@@ -227,37 +335,52 @@ def prepare_dataset(
         "total_ingested": 0,
         "dropped_schema": 0,
         "dropped_review_status": 0,
+        "dropped_rubric_error": 0,
         "dropped_fixture": 0,
         "dropped_duplicate": 0,
+        "flagged_near_duplicate": 0,
+        "dropped_near_duplicate": 0,
         "dropped_decontam_exact": 0,
         "dropped_decontam_folded": 0,
+        "dropped_decontam_blind": 0,
         "dropped_template_error": 0,
         "dropped_over_max_len": 0,
         "cedillas_normalized": 0,
         "cnps_masked": 0,
+        "ibans_masked": 0,
+        "emails_masked": 0,
+        "phones_masked": 0,
+        "pii_masked": 0,
     }
 
     for src_cfg in sources:
-        raw_records, ingest_stats = ingest_source(src_cfg, method=method, on_error="skip")
+        raw_records, ingest_stats = ingest_source(
+            src_cfg, method=method, on_error="skip", strict_json=strict_json
+        )
         counters["dropped_schema"] += ingest_stats["dropped_schema"]
         counters["total_ingested"] += len(raw_records)
 
         src_kept = 0
         repeat = int(src_cfg.get("repeat", 1))
 
-        for rec in raw_records:
+        for rec_idx, rec in enumerate(raw_records):
             if method == "sft":
-                clean_msgs, ced, cnp = _clean_messages(rec["messages"])
+                clean_msgs, ced, pii = _clean_messages(rec["messages"], mask_pii_mode=mask_pii_mode)
                 rec = {**rec, "messages": clean_msgs}
             else:
-                p_msgs, c1, n1 = _clean_messages(rec["prompt"])
-                ch_msgs, c2, n2 = _clean_messages(rec["chosen"])
-                rj_msgs, c3, n3 = _clean_messages(rec["rejected"])
-                ced, cnp = c1 + c2 + c3, n1 + n2 + n3
+                p_msgs, c1, p1 = _clean_messages(rec["prompt"], mask_pii_mode=mask_pii_mode)
+                ch_msgs, c2, p2 = _clean_messages(rec["chosen"], mask_pii_mode=mask_pii_mode)
+                rj_msgs, c3, p3 = _clean_messages(rec["rejected"], mask_pii_mode=mask_pii_mode)
+                ced = c1 + c2 + c3
+                pii = {k: p1[k] + p2[k] + p3[k] for k in p1}
                 rec = {**rec, "prompt": p_msgs, "chosen": ch_msgs, "rejected": rj_msgs}
 
             counters["cedillas_normalized"] += ced
-            counters["cnps_masked"] += cnp
+            counters["cnps_masked"] += pii["cnp"]
+            counters["ibans_masked"] += pii["iban"]
+            counters["emails_masked"] += pii["email"]
+            counters["phones_masked"] += pii["phone_ro"]
+            counters["pii_masked"] += sum(pii.values())
 
             try:
                 rec = validate_record(rec, method)
@@ -280,6 +403,12 @@ def prepare_dataset(
                     counters["dropped_review_status"] += 1
                     continue
 
+            if rubric_cfg is not None:
+                rubric_findings = validate_pilot_record(rec, rubric_cfg)
+                if any(f.severity == "error" for f in rubric_findings):
+                    counters["dropped_rubric_error"] += 1
+                    continue
+
             if prep_cfg["dedup_prompts"]:
                 key = _prompt_dedup_key(rec, method)
                 if key in seen_prompts:
@@ -287,13 +416,35 @@ def prepare_dataset(
                     continue
                 seen_prompts.add(key)
 
+            full_text = _record_all_text(rec, method)
+
+            if near_lsh is not None:
+                lsh_key = f"{src_cfg['name']}:{rec['id']}:{rec_idx}"
+                near_hits = near_lsh.add(lsh_key, full_text)
+                if near_hits:
+                    best = max(near_hits, key=lambda h: h.approx_jaccard)
+                    if near_action == "drop":
+                        counters["dropped_near_duplicate"] += 1
+                        continue
+                    counters["flagged_near_duplicate"] += 1
+                    rec["meta"] = {
+                        **rec["meta"],
+                        "near_duplicate_of": best.first_id,
+                        "near_duplicate_jaccard": best.approx_jaccard,
+                    }
+
             if exact_grams or folded_grams:
-                full_text = _record_all_text(rec, method)
-                if word_ngrams(full_text, decontam_n) & exact_grams:
+                if _has_ngram_match(full_text, exact_grams):
                     counters["dropped_decontam_exact"] += 1
                     continue
-                if word_ngrams(fold_diacritics(full_text), decontam_n) & folded_grams:
+                if _has_ngram_match(fold_diacritics(full_text), folded_grams):
                     counters["dropped_decontam_folded"] += 1
+                    continue
+
+            if blind_index is not None:
+                b_hits = blind_index.check_messages(rec["messages"]) if method == "sft" else blind_index.check_text(full_text)
+                if b_hits:
+                    counters["dropped_decontam_blind"] += 1
                     continue
 
             try:
@@ -342,7 +493,9 @@ def prepare_dataset(
         "strict_release": enforce_strict,
         "tokenizer_used": "hf" if hf_tok is not None else "jinja_fallback",
         "max_seq_len": max_seq_len,
+        "mask_pii_mode": mask_pii_mode,
         "decontam_items": decontam_items,
+        "blind_decontam_sources": blind_index.sources if blind_index is not None else [],
         "train_count": len(train_records),
         "val_count": len(val_records),
         "counters": counters,

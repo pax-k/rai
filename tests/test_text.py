@@ -1,3 +1,4 @@
+import itertools
 import unicodedata
 
 from hypothesis import given
@@ -222,3 +223,55 @@ def test_property_valid_ro_iban_is_always_masked(bank: str, account: str):
     out, n = mask_iban(f"Plata în contul {iban} confirmată.")
     assert n == 1
     assert iban not in out and IBAN_PLACEHOLDER in out
+
+
+def test_detect_pii_and_find_pii_match_mask_pii_without_echoing_raw_text():
+    from rai.text import detect_pii, find_pii, mask_pii
+
+    body = "190010140001"
+    check = sum(int(d) * int(k) for d, k in zip(body, "279146358279", strict=True)) % 11
+    valid_cnp = body + str(1 if check == 10 else check)
+    valid_iban = _make_valid_ro_iban("RNCB", "0082044173200001")
+    text = f"CNP {valid_cnp}, IBAN {valid_iban}, mail ion.popescu@exemplu.ro, tel +40 722 123 456."
+
+    findings = find_pii(text)
+    assert [f.kind for f in findings] == ["cnp", "iban", "email", "phone_ro"]
+    # Non-overlapping, sorted spans, and PIIFinding never stores raw text
+    for prev, cur in itertools.pairwise(findings):
+        assert prev.end <= cur.start
+    for f in findings:
+        assert valid_cnp not in repr(f)
+        assert valid_iban not in repr(f)
+        assert "ion.popescu@exemplu.ro" not in repr(f)
+
+    _, mask_counts = mask_pii(text)
+    assert detect_pii(text) == mask_counts == {"cnp": 1, "iban": 1, "email": 1, "phone_ro": 1}
+
+
+def test_shared_golden_vectors_parity():
+    import json
+    from pathlib import Path
+
+    from rai.text import cedilla_count, detect_pii, fold_diacritics, mask_pii, word_ngrams
+
+    vec_path = Path(__file__).parent / "fixtures/posttrain/ro_text_golden_vectors.json"
+    vectors = json.loads(vec_path.read_text(encoding="utf-8"))
+
+    for case in vectors["normalize_cases"]:
+        norm = normalize(case["input"])
+        assert norm == case["expected"], case["name"]
+        assert unicodedata.is_normalized("NFC", norm), case["name"]
+        assert normalize(norm) == norm, f"not idempotent: {case['name']}"
+        assert cedilla_count(case["input"]) == case["expected_cedilla_count"], case["name"]
+
+    for case in vectors["fold_diacritics_cases"]:
+        assert fold_diacritics(case["input"]) == case["expected"]
+
+    for case in vectors["word_ngram_cases"]:
+        expected = {tuple(g) for g in case["expected"]}
+        assert word_ngrams(case["input"], case["n"]) == expected
+
+    for case in vectors["pii_cases"]:
+        assert detect_pii(case["input"]) == case["expected_counts"], case["name"]
+        _, mask_counts = mask_pii(case["input"])
+        assert mask_counts == case["expected_counts"], case["name"]

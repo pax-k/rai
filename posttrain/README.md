@@ -11,13 +11,28 @@ External datasets / GitHub SDG tools (sdg_hub, curator, DataDesigner, distilabel
    ▼
 posttrain/ingest.py  (optional standalone format conversion -> canonical JSONL)
    ▼
+posttrain/audit.py   (optional read-only, content-minimizing SFT audit: strict JSON, NFC/cedilla,
+                      read-only PII flags, MinHash near-dup, 3-tier & blind G4 overlap, pilot rubric & IAA)
+   ▼
 posttrain/judge.py   (optional deterministic filter + rubric judge / DPO preference pairing)
    ▼
-posttrain/prepare.py (mandatory gate: text.py NFC/comma-below/CNP mask, licence check,
-                      dedup, exact + diacritic-folded decontam, template & length check, split)
+posttrain/prepare.py (mandatory gate: text.py NFC/comma-below/full mask_pii, licence check,
+                      dedup + optional MinHash near-dedup, exact + folded + blind G4 decontam,
+                      template & length check, split)
    ▼
 posttrain/train.py   (config-driven TRL SFT or DPO, LoRA or full, HF + vLLM compat export)
 ```
+
+For G4 private evaluation sets, build a shareable raw-text-free blind contamination index with:
+
+```bash
+uv run python posttrain/build_decontam_index.py \
+  --input eval/private/ro_gsm8k.jsonl --text-keys question answer \
+  --out outputs/decontam/ro_gsm8k.blind_index.json
+```
+
+See [docs/sft-toolkit-interop.md](../docs/sft-toolkit-interop.md) for interoperability with
+`Romanian-AI-Initiative/sft-quality-toolkit`.
 
 Or run all configured stages in one command with `posttrain/pipeline.py`:
 
