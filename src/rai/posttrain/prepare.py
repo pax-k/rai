@@ -226,6 +226,8 @@ def prepare_dataset(
     counters = {
         "total_ingested": 0,
         "dropped_schema": 0,
+        "dropped_review_status": 0,
+        "dropped_fixture": 0,
         "dropped_duplicate": 0,
         "dropped_decontam_exact": 0,
         "dropped_decontam_folded": 0,
@@ -262,6 +264,21 @@ def prepare_dataset(
             except SchemaError:
                 counters["dropped_schema"] += 1
                 continue
+
+            if enforce_strict:
+                meta = rec.get("meta") or {}
+                if (
+                    meta.get("creation_method") == "synthetic_software_fixture"
+                    or rec.get("source") == "synthetic_software_fixture"
+                ):
+                    counters["dropped_fixture"] += 1
+                    continue
+                if "review_status" in meta and meta["review_status"] != "accepted":
+                    counters["dropped_review_status"] += 1
+                    continue
+                if meta.get("requires_specialist") is True and meta.get("specialist_approved") is False:
+                    counters["dropped_review_status"] += 1
+                    continue
 
             if prep_cfg["dedup_prompts"]:
                 key = _prompt_dedup_key(rec, method)

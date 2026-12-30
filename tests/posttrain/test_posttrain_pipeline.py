@@ -450,7 +450,141 @@ def test_end_to_end_smoke_pipeline(tmp_path: Path, monkeypatch):
 
     train_plan = result["outputs"]["train"]
     assert train_plan["dry_run"] is True
+    assert train_plan["assistant_only_loss_mode"] == "collator_mask"
     assert train_plan["train_examples"] == prep["train_count"]
     assert (tmp_path / "smoke_out" / "pipeline_manifest.json").is_file()
     assert (tmp_path / "smoke_out" / "prepared" / "manifest.json").is_file()
     assert (tmp_path / "smoke_out" / "train_dry_run_manifest.json").is_file()
+
+
+def test_pipeline_dry_run_skips_live_generate_and_judge(tmp_path: Path, monkeypatch):
+    monkeypatch.chdir(ROOT)
+    cfg_path = ROOT / "configs/posttrain/smoke.yaml"
+    recipe = load_recipe(cfg_path)
+    recipe["output_dir"] = str(tmp_path / "dry_gen_out")
+    recipe["generate"] = {
+        "mode": "sft_from_seeds",
+        "licence": "apache-2.0",
+        "seed_paths": ["nonexistent/*.jsonl"],
+        "endpoint": {"base_url": "http://127.0.0.1:1", "model": "mock-teacher"},
+        "tasks": [{"name": "qa", "prompt_template": "{passage}"}],
+    }
+    recipe["judge"] = {
+        "mode": "filter_sft",
+        "endpoint": {"base_url": "http://127.0.0.1:1", "model": "mock-judge"},
+    }
+    tmp_cfg = tmp_path / "dry_gen.yaml"
+    import yaml
+
+    tmp_cfg.write_text(yaml.safe_dump(recipe, sort_keys=False), encoding="utf-8")
+
+    result = run_pipeline(tmp_cfg, dry_run=True)
+    assert result["stages_executed"] == ["generate", "judge", "prepare", "train"]
+    assert result["outputs"]["generate"]["skipped"] is True
+    assert result["outputs"]["judge"]["skipped"] is True
+    assert result["outputs"]["train"]["dry_run"] is True
+
+
+def test_interop_sft_quality_toolkit_pilot_schema(tmp_path: Path):
+    """Verify round-trip compatibility with Romanian-AI-Initiative/sft-quality-toolkit schema."""
+    cnp = _make_valid_cnp(1, 90, 1, 1, 40, 1)
+    pilot_file = tmp_path / "pilot_sft.jsonl"
+    records = [
+        # 1. Valid accepted human-authored record (US `license`, cedillas, CNP).
+        {
+            "schema_version": "0.1-draft",
+            "id": "pilot-0001",
+            "language": "ro",
+            "domain": "education",
+            "source": "rai_pilot_human",
+            "license": "CC-BY-4.0",
+            "author": "annotator-01",
+            "creation_method": "human",
+            "requires_specialist": False,
+            "review_status": "accepted",
+            "reviews": [{"reviewer_id": "rev-02", "scores": {"naturalness": 5}}],
+            "messages": [
+                {"role": "user", "content": f"Explică pe scurt ce este o şcoală (ref {cnp})."},
+                {"role": "assistant", "content": "O şcoală este o instituţie de învăţământ."},
+            ],
+        },
+        # 2. Pending review -> must be dropped under strict_release.
+        {
+            "schema_version": "0.1-draft",
+            "id": "pilot-0002",
+            "language": "ro",
+            "domain": "education",
+            "source": "rai_pilot_human",
+            "license": "CC-BY-4.0",
+            "author": "annotator-02",
+            "creation_method": "human",
+            "review_status": "pending",
+            "reviews": [],
+            "messages": [
+                {"role": "user", "content": "Câte minute are o oră?"},
+                {"role": "assistant", "content": "O oră are 60 de minute."},
+            ],
+        },
+        # 3. Null license -> must be rejected at ingest even if source has fallback licence.
+        {
+            "schema_version": "0.1-draft",
+            "id": "pilot-0003",
+            "source": "rai_pilot_human",
+            "license": None,
+            "review_status": "accepted",
+            "messages": [
+                {"role": "user", "content": "Salut!"},
+                {"role": "assistant", "content": "Bună ziua!"},
+            ],
+        },
+        # 4. Software fixture -> must be dropped under strict_release.
+        {
+            "schema_version": "0.1-draft",
+            "id": "fixture-0001",
+            "source": "synthetic_software_fixture",
+            "license": "CC0-1.0",
+            "creation_method": "synthetic_software_fixture",
+            "review_status": "accepted",
+            "messages": [
+                {"role": "user", "content": "Test fixture"},
+                {"role": "assistant", "content": "Răspuns fixture"},
+            ],
+        },
+    ]
+    write_jsonl(pilot_file, records)
+
+    recipe = validate_recipe(
+        {
+            "name": "pilot-interop",
+            "method": "sft",
+            "output_dir": str(tmp_path / "out"),
+            "model": {"base": "placeholder", "max_seq_len": 1024},
+            "sources": [
+                {
+                    "name": "rai_pilot",
+                    "path": str(pilot_file),
+                    "format": "messages",
+                    "licence": "CC-BY-4.0",
+                    "verified": True,
+                }
+            ],
+            "prepare": {"val_ratio": 0.0, "strict_release": True},
+        }
+    )
+
+    summary = prepare_dataset(recipe, strict_release=True)
+    assert summary["train_count"] == 1
+    assert summary["counters"]["dropped_schema"] == 1  # null license
+    assert summary["counters"]["dropped_review_status"] == 1  # pending
+    assert summary["counters"]["dropped_fixture"] == 1  # synthetic_software_fixture
+    assert summary["counters"]["cnps_masked"] == 1
+    assert summary["counters"]["cedillas_normalized"] >= 3
+
+    kept = next(iter_jsonl(Path(summary["outputs"]["train"])))
+    assert kept["id"] == "pilot-0001"
+    assert kept["licence"] == "CC-BY-4.0"
+    assert kept["meta"]["domain"] == "education"
+    assert kept["meta"]["author"] == "annotator-01"
+    assert kept["meta"]["review_status"] == "accepted"
+    assert cnp not in kept["messages"][0]["content"]
+    assert "școală" in kept["messages"][1]["content"]

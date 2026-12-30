@@ -57,6 +57,15 @@ def run_pipeline(
             mode = str(gen_cfg.get("mode", "sft_from_seeds" if recipe["method"] == "sft" else "dpo_candidates"))
             default_name = "generated_sft.jsonl" if mode == "sft_from_seeds" else "dpo_candidates.jsonl"
             out_path = Path(gen_cfg.get("output") or (gen_dir / default_name))
+            if dry_run:
+                results["outputs"]["generate"] = {
+                    "mode": mode,
+                    "dry_run": True,
+                    "skipped": True,
+                    "output": str(out_path),
+                }
+                results["stages_executed"].append("generate")
+                continue
             if mode == "sft_from_seeds":
                 res = generate_sft_from_seeds(gen_cfg, out_path, seed=int(recipe["seed"]))
             elif mode == "dpo_candidates":
@@ -73,6 +82,14 @@ def run_pipeline(
                     raise ValueError("stage 'judge' requested but recipe has no `judge:` block")
                 continue
             mode = str(judge_cfg.get("mode", "filter_sft" if recipe["method"] == "sft" else "build_dpo_pairs"))
+            if dry_run:
+                results["outputs"]["judge"] = {
+                    "mode": mode,
+                    "dry_run": True,
+                    "skipped": True,
+                }
+                results["stages_executed"].append("judge")
+                continue
             if mode == "filter_sft":
                 in_path = Path(judge_cfg.get("input") or (gen_dir / "generated_sft.jsonl"))
                 out_path = Path(judge_cfg.get("output") or (gen_dir / "judged_sft.jsonl"))

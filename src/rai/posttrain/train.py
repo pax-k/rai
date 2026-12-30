@@ -31,6 +31,13 @@ from rai.tokenization import (
 IGNORE_INDEX = -100
 
 
+def template_supports_trl_generation_mask(template_text: str | None) -> bool:
+    """Return True if a Jinja chat template declares TRL's `{% generation %}` blocks."""
+    if not template_text:
+        return False
+    return "{% generation %}" in template_text and "{% endgeneration %}" in template_text
+
+
 def build_assistant_loss_mask(
     input_ids: list[int],
     *,
@@ -134,6 +141,14 @@ def run_training(
     micro_batch = int(train_cfg["micro_batch_size"])
     grad_accum = max(1, batch_size // max(1, micro_batch))
     chat_template_path = Path(model_cfg.get("chat_template") or CHAT_TEMPLATE_PATH)
+    chat_template_text = chat_template_path.read_text(encoding="utf-8") if chat_template_path.is_file() else None
+    want_assistant_only = bool(train_cfg.get("assistant_only_loss", True)) if method == "sft" else False
+    if not want_assistant_only:
+        loss_mask_mode = "disabled"
+    elif template_supports_trl_generation_mask(chat_template_text):
+        loss_mask_mode = "trl_generation_tag"
+    else:
+        loss_mask_mode = "collator_mask"
 
     plan = {
         "stage": "posttrain_train",
@@ -144,6 +159,7 @@ def run_training(
         "tuning": train_cfg["tuning"],
         "merge_adapter": bool(train_cfg["merge_adapter"]),
         "max_seq_len": int(model_cfg["max_seq_len"]),
+        "assistant_only_loss_mode": loss_mask_mode,
         "train_examples": train_count,
         "val_examples": val_count,
         "hyperparams": {
@@ -183,7 +199,9 @@ def run_training(
     if tokenizer.pad_token is None:
         tokenizer.pad_token = tokenizer.eos_token
 
-    dtype = torch.bfloat16 if torch.cuda.is_available() and torch.cuda.is_bf16_supported() else torch.float32
+    cuda_bf16 = torch.cuda.is_available() and torch.cuda.is_bf16_supported()
+    mps_available = hasattr(torch.backends, "mps") and torch.backends.mps.is_available()
+    dtype = torch.bfloat16 if (cuda_bf16 or mps_available) else torch.float32
     model = AutoModelForCausalLM.from_pretrained(str(base_model), dtype=dtype)
 
     data_files: dict[str, str] = {"train": str(train_path)}
@@ -221,15 +239,42 @@ def run_training(
             gradient_accumulation_steps=grad_accum,
             lr_scheduler_type=str(train_cfg.get("lr_scheduler", "cosine")),
             warmup_ratio=float(train_cfg.get("warmup_ratio", 0.05)),
-            bf16=(dtype == torch.bfloat16),
+            bf16=cuda_bf16,
             logging_steps=int(train_cfg.get("logging_steps", 10)),
             eval_strategy=eval_strategy,
             save_strategy="epoch",
             seed=seed,
             max_length=int(model_cfg["max_seq_len"]),
-            assistant_only_loss=bool(train_cfg.get("assistant_only_loss", True)),
+            assistant_only_loss=(loss_mask_mode == "trl_generation_tag"),
             report_to=str(train_cfg.get("report_to", "none")),
         )
+        trainer_kwargs: dict[str, Any] = {}
+        if loss_mask_mode == "collator_mask":
+            resp_prefix_ids = tokenizer.encode(f"{IM_START}assistant\n", add_special_tokens=False)
+            end_turn_id = tokenizer.convert_tokens_to_ids(IM_END)
+            if resp_prefix_ids and end_turn_id is not None and end_turn_id != tokenizer.unk_token_id:
+                from transformers import DataCollatorForSeq2Seq
+
+                base_collator = DataCollatorForSeq2Seq(tokenizer=tokenizer, padding=True, label_pad_token_id=IGNORE_INDEX)
+
+                def _assistant_mask_collator(features: list[dict[str, Any]]) -> dict[str, Any]:
+                    masked = []
+                    for feat in features:
+                        ids = list(feat["input_ids"])
+                        masked.append(
+                            {
+                                **feat,
+                                "labels": build_assistant_loss_mask(
+                                    ids,
+                                    response_prefix_ids=resp_prefix_ids,
+                                    end_turn_id=int(end_turn_id),
+                                ),
+                            }
+                        )
+                    return base_collator(masked)
+
+                trainer_kwargs["data_collator"] = _assistant_mask_collator
+
         trainer = SFTTrainer(
             model=model,
             args=sft_args,
@@ -237,6 +282,7 @@ def run_training(
             eval_dataset=ds.get("eval"),
             processing_class=tokenizer,
             peft_config=peft_config,
+            **trainer_kwargs,
         )
     else:
         dpo_args = DPOConfig(
@@ -249,7 +295,7 @@ def run_training(
             rpo_alpha=float(train_cfg["rpo_alpha"]) if float(train_cfg["rpo_alpha"]) > 0 else None,
             lr_scheduler_type=str(train_cfg.get("lr_scheduler", "cosine")),
             warmup_ratio=float(train_cfg.get("warmup_ratio", 0.05)),
-            bf16=(dtype == torch.bfloat16),
+            bf16=cuda_bf16,
             logging_steps=int(train_cfg.get("logging_steps", 10)),
             eval_strategy=eval_strategy,
             save_strategy="epoch",

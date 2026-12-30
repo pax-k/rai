@@ -25,6 +25,18 @@ from rai.posttrain.schema import SchemaError, iter_jsonl, validate_record, write
 
 SUPPORTED_FORMATS = frozenset({"canonical", "messages", "sharegpt", "alpaca", "qa", "dpo_strings"})
 
+_RAI_PILOT_META_KEYS = (
+    "schema_version",
+    "language",
+    "domain",
+    "author",
+    "creation_method",
+    "requires_specialist",
+    "specialist_approved",
+    "review_status",
+    "reviews",
+)
+
 _SHAREGPT_ROLE_MAP = {
     "system": "system",
     "human": "user",
@@ -111,12 +123,30 @@ def map_row(
         raise SchemaError(f"unsupported source format {fmt!r}; expected one of {sorted(SUPPORTED_FORMATS)}")
     r = _apply_column_map(row, column_map or {})
     meta = dict(r.get("meta") or {}) if isinstance(r.get("meta"), dict) else {}
+    for k in _RAI_PILOT_META_KEYS:
+        if k in r and k not in meta:
+            meta[k] = r[k]
+
+    # Interop with `sft-quality-toolkit` (US `license` spelling): explicit null/empty
+    # must never silently inherit a permissive source-level fallback licence.
+    if "license" in r and "licence" not in r:
+        raw_lic = r["license"]
+        if not isinstance(raw_lic, str) or not raw_lic.strip():
+            raise SchemaError("record.license is null or empty")
+        resolved_licence = raw_lic.strip()
+    elif "licence" in r:
+        raw_lic = r["licence"]
+        if not isinstance(raw_lic, str) or not raw_lic.strip():
+            raise SchemaError("record.licence is null or empty")
+        resolved_licence = raw_lic.strip()
+    else:
+        resolved_licence = licence
 
     if fmt == "canonical":
         candidate = {
             **r,
             "source": r.get("source") or source,
-            "licence": r.get("licence") or licence,
+            "licence": resolved_licence,
             "meta": meta,
         }
         return validate_record(candidate, method)
@@ -164,8 +194,8 @@ def map_row(
         candidate = {
             "id": r.get("id"),
             "messages": messages,
-            "source": source,
-            "licence": licence,
+            "source": r.get("source") or source,
+            "licence": resolved_licence,
             "meta": meta,
         }
         if "tools" in r and r["tools"] is not None:
@@ -187,8 +217,8 @@ def map_row(
             "prompt": prompt,
             "chosen": chosen,
             "rejected": rejected,
-            "source": source,
-            "licence": licence,
+            "source": r.get("source") or source,
+            "licence": resolved_licence,
             "meta": meta,
         }
         return validate_record(candidate, "dpo")
