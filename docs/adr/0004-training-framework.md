@@ -53,5 +53,4 @@ A small, readable framework for the prototype; the full-scale framework chosen b
 ## Open items
 - Which machine the EuroHPC award lands on; it fixes the scale-up framework.
 - Unverified: whether Megatron Core 0.16 added layer-wise distributed Muon.
-- W&B or self-hosted MLflow: pick one before the first 150M run.
-- Launch scripts and a run-manifest format (config, seed, data version, commit) under `train/`.
+- Done (30 December 2026, Spec 003 / Exp 2): **W&B** chosen for experiment tracking (online when `WANDB_API_KEY` is set, offline otherwise); **nanotron** pinned at commit `a1d47c7` with `train/nanotron-qk-norm.patch` in `train/.venv`; **WSD** emulated via `lr_decay_starting_step` (80% stable / 20% linear decay); Exp 2 used Standard Parameterization (SP), with µP applying from 500M onward; launch script and run manifest implemented in `train/launch.py` and `train/run_exp2_arm.sh`.

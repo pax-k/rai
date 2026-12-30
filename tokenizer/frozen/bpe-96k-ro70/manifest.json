@@ -1,0 +1,138 @@
+{
+  "name": "bpe-96k-ro70",
+  "vocab_size": 96000,
+  "vocab_size_requested": 96000,
+  "ro_share": 0.7,
+  "min_frequency": 2,
+  "max_chars": 2000000000,
+  "budget_chars": 2000000000,
+  "seed": null,
+  "commit": "6860cc1082e8b57fd97c84b04c234f85679650c5-dirty",
+  "sources": {
+    "ro": {
+      "outputs/full/capped/000_00000.parquet": {
+        "sha256": "4c840ec92667285de873a62965417aa0d91bd47a2e200bc274a041fd9542609c",
+        "licence": "per source, see ADR 0001",
+        "verified": false,
+        "dataset": null
+      },
+      "outputs/full/capped/000_00001.parquet": {
+        "sha256": "264ee3fd350e27cf1468c5f7b4bf5acd370acc512ffb4d623e109367ff99cf96",
+        "licence": "per source, see ADR 0001",
+        "verified": false,
+        "dataset": null
+      },
+      "outputs/full/capped/000_00002.parquet": {
+        "sha256": "d8f77969363dbfd1b0b8d72d6b5e88892134de168d8ef445052a4b02fff1118e",
+        "licence": "per source, see ADR 0001",
+        "verified": false,
+        "dataset": null
+      },
+      "outputs/full/capped/000_00003.parquet": {
+        "sha256": "11fde2d335fbf75166ac5eec9937234b14e7ba15c7a1ff94333e7837386ad746",
+        "licence": "per source, see ADR 0001",
+        "verified": false,
+        "dataset": null
+      }
+    },
+    "other": {
+      "corpora/other_full/code/train.parquet": {
+        "sha256": "4aa749a30c97e75b8ac804562745b556b54f0ec37aea42ebb27ef0250bb13281",
+        "licence": "per file; permissive only (MIT, Apache-2.0, BSD, ISC, ...)",
+        "verified": false,
+        "dataset": "parquet"
+      },
+      "corpora/other_full/en_edu/train.parquet": {
+        "sha256": "fb7deeaa4c42c4173e9734dafe65f405b4827bc6165fdfb57a25ab41a11a547e",
+        "licence": "ODC-By 1.0",
+        "verified": false,
+        "dataset": "HuggingFaceFW/fineweb-edu"
+      },
+      "corpora/other_full/maths/train.parquet": {
+        "sha256": "7cc52013712e67cec153e20addd3213280634061de789c1133064e72dfc24070",
+        "licence": "ODC-By 1.0",
+        "verified": false,
+        "dataset": "HuggingFaceTB/finemath"
+      }
+    }
+  },
+  "chars": {
+    "ro": 1398622457,
+    "other": 599407775
+  },
+  "chars_by_source": {
+    "outputs/full/capped/000_00000.parquet": 587420768,
+    "corpora/other_full/code/train.parquet": 326862147,
+    "corpora/other_full/en_edu/train.parquet": 272545628,
+    "outputs/full/capped/000_00001.parquet": 591835656,
+    "outputs/full/capped/000_00002.parquet": 219366033
+  },
+  "skipped_overshoot": 0,
+  "filter": {
+    "settings": {
+      "max_non_latin": 0.05,
+      "min_lid_score": 0.8,
+      "min_stop_share": 0.01,
+      "min_words_for_stop": 20
+    },
+    "ro": {
+      "docs": 697716,
+      "chars": 2320497993,
+      "by_source": {
+        "outputs/full/capped/000_00000.parquet": 587420768,
+        "outputs/full/capped/000_00001.parquet": 591835656,
+        "outputs/full/capped/000_00002.parquet": 585882684,
+        "outputs/full/capped/000_00003.parquet": 555358885
+      },
+      "dropped_docs": {
+        "heldout": 40426,
+        "non_latin": 1889,
+        "stop_words": 1360,
+        "lid": 85
+      },
+      "dropped_chars": {
+        "heldout": 200531159,
+        "non_latin": 9175961,
+        "stop_words": 963228,
+        "lid": 278800
+      }
+    },
+    "other": {
+      "docs": 201874,
+      "chars": 1145288264,
+      "by_source": {
+        "corpora/other_full/code/train.parquet": 326862147,
+        "corpora/other_full/en_edu/train.parquet": 656985697,
+        "corpora/other_full/maths/train.parquet": 161440420
+      },
+      "dropped_docs": {
+        "heldout": 687
+      },
+      "dropped_chars": {
+        "heldout": 9729816
+      }
+    }
+  },
+  "heldout": {
+    "dirs": {
+      "eval/tokenizer": {
+        "manifest": "eval/tokenizer/manifest.json",
+        "manifest_sha256": "590bb1e1fb4bb874226b608bbb1dd74294e084b7daaa7a9c6d3d933264137c47",
+        "files": {
+          "eval/tokenizer/books.jsonl": "5df806bee566ec3c2a84ea848a71ddc5d6f0e4eff30bf56a7fa948bffdb1becb",
+          "eval/tokenizer/legal.jsonl": "75152722a2eb9bdfd4b5201ef5eed70465719213e2280d40e3533f5ac00affa3",
+          "eval/tokenizer/wiki.jsonl": "150a3b81dacaa004abadf8c3b01b52e562c6dd5fe5650e11d65e1bee4d478513"
+        }
+      },
+      "artifacts/heldout": {
+        "manifest": "artifacts/heldout/manifest.json",
+        "manifest_sha256": "590bb1e1fb4bb874226b608bbb1dd74294e084b7daaa7a9c6d3d933264137c47",
+        "files": {
+          "artifacts/heldout/en.jsonl": "228849a45ce19e068a387bf787325ee40b95fe49d3e5a0346a7e955db0fff3b9",
+          "artifacts/heldout/web.jsonl": "ec2e46f6769ea8b62d541e192713e63294752b338deed11d931c1d46011e6131"
+        }
+      }
+    }
+  },
+  "special_tokens": 128
+}

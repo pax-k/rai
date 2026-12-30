@@ -91,21 +91,19 @@ timeline, size ladder, consortium, capabilities by size) are in [docs/diagrams.m
 
 ## Status
 
-As of 28 December 2026. Nothing has been trained yet; the repository holds the pipeline, tokenizer,
-evaluation runner and plan the prototype needs. Each open item has an ID and its dependencies in the
-[technical roadmap](docs/roadmap.md).
+As of 30 December 2026. Experiment 2 (150M vocabulary ablation on 3B tokens, 5 runs across 2 seeds on H100) is complete: `bpe-96k-ro70` is provisionally frozen (`tokenizer/frozen/bpe-96k-ro70/`, [bpb.md](reports/exp2/bpb.md)). Each open item has an ID and its dependencies in the [technical roadmap](docs/roadmap.md).
 
 | Part | State | What is left |
 |---|---|---|
-| Data pipeline | Runs end to end: prepare, dedup, filter, cap, overlap report; full run of 500k FineWeb-2 and 500k HPLT documents (741,476 kept, 2.53B characters) | HTML and PDF extraction (trafilatura, docling); quality classifier; exact-substring dedup for legal boilerplate; CulturaX, FuLG and institutional sources are off in `configs/sample.yaml` |
-| Tokenizer | Six candidates trained and gated ([spec 001](specs/001-tokenizer-candidates/spec.md), complete; [gate report](reports/tokenizer/gate.md)): five of six pass; special-token IDs pinned by tests | Choose the vocabulary at 150M and 500M; freeze |
-| Training mix | Shares and licences set in `configs/mix/prototype.yaml` | `available_tokens` from experiment 1; every licence still `verified: false` |
-| Training | Not started | nanotron configs, launch scripts and a run manifest under `train/` |
-| Evaluation | English suites run; Neurograf 560M and 1.5B convert to Transformers for the gate (`tools/convert_neurograf_model.py`) | All eight Romanian tasks are `todo` in `eval/suites.yaml` |
+| Data pipeline | Runs end to end: prepare, dedup, filter, cap, overlap report; full run of 500k FineWeb-2 and 500k HPLT documents (741,476 kept, 2.53B characters) | HTML and PDF extraction (trafilatura, docling); FinePDFs/FinePDFs-Edu, CulturaX, FuLG and institutional sources (`S4`); quality classifier (`D4`) |
+| Tokenizer | Six candidates gated ([spec 001](specs/001-tokenizer-candidates/spec.md)); Experiment 2 chose `bpe-96k-ro70` ([bpb.md](reports/exp2/bpb.md)); provisionally frozen in `tokenizer/frozen/bpe-96k-ro70/` with pinned SHA256 test | Fix `tokenizer/train.py` per-source quotas (~65% Ro web+wiki+legal+`finepdfs-edu`, ~20% En, ~10% code, ~5% maths), confirm top-2 (`96k` vs `128k`) at 500M (`X5`), final public freeze |
+| Training mix | Provisional 3B-token stream built (`outputs/streams/exp2`); shares set in `configs/mix/prototype.yaml` | `available_tokens` from experiment 1 (`S4`); Exp 3 Ro-share ablation; licence verification (`verified: true`) |
+| Training | End-to-end nanotron + QK-norm + WSD pipeline (`train/launch.py`, `train/run_exp2_arm.sh`, `tools/convert_nanotron_model.py` with verified bf16 logit parity); 5× 150M runs completed on H100 | Exp 3 (Ro share), Exp 4 (diacritics), 500M confirmation (`X5`), 1B prototype (`X6`) |
+| Evaluation | `ro_bpb` (`eval/bpb.py`, `eval/compare_bpb.py`) and English suites run; Neurograf 560M/1.5B and Exp 2 150M BPB scored and exported to `rai-llm/rai-eval-results` | Native Romanian multiple-choice tasks (`GRILE`, `RoMath`, `WWTBM-Ro`) and grammar probe (`E3`–`E5`) |
 | Cost model | `tools/costs.py` writes `cost-estimates.csv`, checked by tests | — |
 | Colab | Smoke-test and baseline-evaluation notebooks | — |
-| Tests | 318 passing (`uv run pytest`) | CI (roadmap item F2) |
-| Licence | No licence file yet | Apache 2.0 is settled in the decision log; the file is roadmap item F2 |
+| Tests | 430+ passing (`uv run pytest`), including pinned frozen-tokenizer tests | CI (roadmap item F2) |
+| Licence | Apache 2.0 (`LICENSE`, `NOTICE`, CC BY-SA 4.0 notice for `eval/tokenizer/`) | — |
 
 First numbers, from the full data run and the tokenizer gate (not April-gate results):
 

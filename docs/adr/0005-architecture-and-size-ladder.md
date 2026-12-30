@@ -49,8 +49,6 @@ computed with tied embeddings, adds roughly 50–100% at 150M, 25–45% at 500M 
 - The April gate fails (ADR 0006); the architecture for an adapted model is then that model's own.
 
 ## Open items
-- Exact widths, depths and head counts for each step. Starting point: Neurograf's (nanochat's) rule
-  width = 128 × depth ([Neurograf, Section 4.1, Table 8](https://arxiv.org/abs/2610.13134)); final
-  shapes are set in the µP configs in `train/`.
+- Done (30 December 2026, Spec 003): final 150M, 500M, and 1B ladder shapes live in `src/rai/model_shapes.py` (fixed `head_dim=128`, power-of-2 TP-divisible KV heads: `150m` `12×1024` 8Q/4KV, `500m` `20×1536` 12Q/4KV, `1b` `22×2048` 16Q/8KV, `rope_theta=500_000.0`).
 - When to extend context: a mid-training stage after pretraining, see the [strategy](../strategy.md).
 - Shapes for 3B and about 8B, after the April gate.

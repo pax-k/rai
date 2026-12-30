@@ -31,7 +31,7 @@ FROZEN_ROOT = ROOT / "tokenizer" / "frozen"
 FIXTURES = ["tests/fixtures/src_a/docs.jsonl", "tests/fixtures/src_b/docs.jsonl"]
 
 # Populated in step C1 when the provisional tokenizer is frozen and committed.
-FROZEN_SHA256: str | None = None
+FROZEN_SHA256: str | None = "ff8c655d120cee11d2414599a857ce5b5d1ec8c0736a1dadccde7e72114d7d1a"
 
 
 def _load_freeze():

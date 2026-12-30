@@ -3,6 +3,7 @@
 Usage:
     uv run python eval/export_leaderboard.py \
         --baselines reports/baselines/neurograf_bpb.json \
+        --exp2 reports/exp2/bpb.json \
         --out outputs/eval_publish
 """
 
@@ -16,6 +17,12 @@ from pathlib import Path
 MODEL_META = {
     "neurograf-560m": {"display": "Neurograf-560M-Base", "params": "560M", "key": "neurograf_560m_bpb"},
     "neurograf-1.5b": {"display": "Neurograf-1.5B-Base", "params": "1.5B", "key": "neurograf_1_5b_bpb"},
+}
+
+EXP2_PARAMS = {
+    "bpe-64k-ro70": "150M (207M total)",
+    "bpe-96k-ro70": "150M (240M total)",
+    "bpe-128k-ro70": "150M (273M total)",
 }
 
 
@@ -57,16 +64,62 @@ def rows_from_neurograf_baseline(report: dict) -> list[dict]:
     return rows
 
 
+def rows_from_exp2(report: dict) -> list[dict]:
+    """Convert `reports/exp2/bpb.json` into normalized leaderboard rows (one per vocabulary arm)."""
+    arms = report.get("arms") or {}
+    decision = list(report.get("decision_domains") or ["web", "wiki", "legal_ws_collapsed"])
+    commit = str(((report.get("run") or {}).get("git") or {}).get("commit") or "unknown")[:10]
+    chosen = (report.get("choice") or {}).get("candidate")
+
+    rows: list[dict] = []
+    for cand, info in arms.items():
+        bpb_map = info.get("bpb") or {}
+        domain_scores = {
+            dom: round(float(val), 4) for dom, val in bpb_map.items() if isinstance(val, (int, float))
+        }
+        dec_vals = [domain_scores[d] for d in decision if d in domain_scores]
+        dec_mean = round(sum(dec_vals) / len(dec_vals), 4) if dec_vals else None
+        rows.append(
+            {
+                "model": f"Rai-150M-{cand}" + (" (provisional choice)" if cand == chosen else ""),
+                "suite": "ro_bpb",
+                "metric": "bpb",
+                "lower_is_better": True,
+                "params": EXP2_PARAMS.get(cand, "150M"),
+                "vocab_size": info.get("vocab_size"),
+                "num_seeds": info.get("num_seeds"),
+                "score": dec_mean,
+                "domains": domain_scores,
+                "decision_domains": decision,
+                "window": 4096,
+                "stride": 2048,
+                "commit": commit,
+            }
+        )
+    return rows
+
+
 def export_eval_bundle(
     *,
     baselines_path: Path,
     out_dir: Path,
+    exp2_path: Path | None = None,
     tokenizer_reports_dir: Path | None = None,
 ) -> Path:
-    """Write normalized leaderboard JSON + copy public baseline & tokenizer reports into `out_dir`."""
+    """Write normalized leaderboard JSON + copy public baseline, Exp 2 & tokenizer reports into `out_dir`."""
     out_dir.mkdir(parents=True, exist_ok=True)
     report = json.loads(baselines_path.read_text(encoding="utf-8"))
     rows = rows_from_neurograf_baseline(report)
+
+    if exp2_path is not None and exp2_path.is_file():
+        exp2_report = json.loads(exp2_path.read_text(encoding="utf-8"))
+        rows.extend(rows_from_exp2(exp2_report))
+        exp2_dir = out_dir / "exp2"
+        exp2_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(exp2_path, exp2_dir / exp2_path.name)
+        exp2_md = exp2_path.with_suffix(".md")
+        if exp2_md.is_file():
+            shutil.copy2(exp2_md, exp2_dir / exp2_md.name)
 
     lb_dir = out_dir / "leaderboard"
     lb_dir.mkdir(parents=True, exist_ok=True)
@@ -94,12 +147,14 @@ def export_eval_bundle(
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Export normalized eval results for rai-llm/rai-eval-results.")
     ap.add_argument("--baselines", type=Path, default=Path("reports/baselines/neurograf_bpb.json"))
+    ap.add_argument("--exp2", type=Path, default=None, help="optional reports/exp2/bpb.json to include")
     ap.add_argument("--tokenizer-reports", type=Path, default=Path("reports/tokenizer"))
     ap.add_argument("--out", type=Path, default=Path("outputs/eval_publish"))
     args = ap.parse_args(argv)
     lb_file = export_eval_bundle(
         baselines_path=args.baselines,
         out_dir=args.out,
+        exp2_path=args.exp2,
         tokenizer_reports_dir=args.tokenizer_reports,
     )
     print(f"exported {lb_file}")
