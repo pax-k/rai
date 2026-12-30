@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="ro">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Rai — Romanian LLM Preview (In-Browser)</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --ink: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #1d4ed8;
+      --accent-soft: #eff6ff;
+      --ok: #15803d;
+      --warn-bg: #fffbeb;
+      --warn-border: #fde68a;
+      --warn-ink: #92400e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.55;
+    }
+    .wrap { max-width: 960px; margin: 0 auto; padding: 28px 20px 60px; }
+    header { margin-bottom: 18px; }
+    h1 { margin: 0 0 6px; font-size: 1.75rem; }
+    .sub { color: var(--muted); margin: 0; font-size: 0.95rem; }
+    .sub a { color: var(--accent); text-decoration: none; }
+    .sub a:hover { text-decoration: underline; }
+    .notice {
+      background: var(--warn-bg);
+      border: 1px solid var(--warn-border);
+      color: var(--warn-ink);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 0.9rem;
+      margin-bottom: 16px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; margin-bottom: 12px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 12px 0; }
+    label.ctrl { display: flex; flex-direction: column; gap: 4px; font-size: 0.86rem; color: var(--muted); }
+    label.ctrl strong { color: var(--ink); font-weight: 600; }
+    select, textarea {
+      font-family: inherit;
+      font-size: 0.95rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 12px;
+      background: #fff;
+      color: var(--ink);
+    }
+    textarea { width: 100%; min-height: 110px; resize: vertical; }
+    button.primary {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      padding: 10px 18px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.94rem;
+    }
+    button.primary:disabled { opacity: 0.55; cursor: not-allowed; }
+    button.secondary {
+      background: #fff;
+      color: var(--ink);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 14px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+    }
+    button.secondary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+    .badge.ok { background: #dcfce7; color: var(--ok); }
+    .progress-wrap {
+      width: 100%;
+      height: 8px;
+      background: #e2e8f0;
+      border-radius: 999px;
+      overflow: hidden;
+      margin-top: 8px;
+      display: none;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: var(--accent);
+      transition: width 0.15s ease;
+    }
+    .output {
+      white-space: pre-wrap;
+      font-family: ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      font-size: 0.97rem;
+      background: #fcfdff;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 14px;
+      min-height: 140px;
+      line-height: 1.65;
+    }
+    .prompt-part { color: var(--muted); }
+    .gen-part { color: var(--ink); font-weight: 500; }
+    .status { font-size: 0.86rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>🇷🇴 Rai-150M-Base — In-Browser Preview</h1>
+      <p class="sub">
+        Rulează <strong>100% local în browser</strong> (WebGPU / WebAssembly) modelul
+        <a href="https://huggingface.co/rai-llm/rai-150m-base" target="_blank" rel="noopener"><code>rai-llm/rai-150m-base</code></a>
+        (<code>Qwen3ForCausalLM</code>, 240M parametri, tokenizer <code>bpe-96k-ro70</code>).
+        Vezi și <a href="https://huggingface.co/spaces/rai-llm/rai-tokenizer-demo" target="_blank" rel="noopener">Tokenizer Demo</a> ·
+        <a href="https://huggingface.co/spaces/rai-llm/ro-leaderboard" target="_blank" rel="noopener">Leaderboard</a> ·
+        <a href="https://github.com/pax-k/rai" target="_blank" rel="noopener">GitHub</a>.
+      </p>
+    </header>
+
+    <div class="notice">
+      <strong>Notă (Base Model Preview, pre-SFT):</strong> <code>rai-150m-base</code> este un model mic de 150M-body
+      antrenat pe 3B tokeni în Experiment 2 (fără SFT). <strong>Continuă textul</strong> în română, engleză, cod sau matematică
+      — nu este încă un asistent conversațional (chat-ul Instruct vine odată cu <code>rai-1b-instruct</code>).
+      Prima încărcare descarcă ~240 MB în cache-ul browserului.
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom: 6px;">
+        <button id="loadBtn" class="primary">Încarcă modelul (~240 MB)</button>
+        <span id="backendBadge" class="badge">Detectare backend…</span>
+        <span id="loadStatus" class="status">Neîncărcat</span>
+      </div>
+      <div id="progressWrap" class="progress-wrap">
+        <div id="progressBar" class="progress-bar"></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row">
+        <label for="preset"><strong>Exemplu:</strong></label>
+        <select id="preset"></select>
+      </div>
+      <textarea id="promptInput" placeholder="Scrie începutul unui paragraf în română, engleză, cod sau matematică…"></textarea>
+
+      <div class="grid">
+        <label class="ctrl">
+          <span>Max new tokens: <strong id="maxTokVal">120</strong></span>
+          <input id="maxTok" type="range" min="16" max="320" step="16" value="120" />
+        </label>
+        <label class="ctrl">
+          <span>Temperature: <strong id="tempVal">0.70</strong></span>
+          <input id="temp" type="range" min="0" max="1.4" step="0.05" value="0.7" />
+        </label>
+        <label class="ctrl">
+          <span>Top-p: <strong id="topPVal">0.90</strong></span>
+          <input id="topP" type="range" min="0.1" max="1.0" step="0.05" value="0.9" />
+        </label>
+        <label class="ctrl">
+          <span>Repetition penalty: <strong id="repVal">1.10</strong></span>
+          <input id="rep" type="range" min="1.0" max="1.5" step="0.05" value="1.1" />
+        </label>
+      </div>
+
+      <div class="row" style="margin-bottom: 0;">
+        <button id="genBtn" class="primary" disabled>Continuă textul</button>
+        <button id="stopBtn" class="secondary" disabled>Stop</button>
+        <span id="genStatus" class="status"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom: 8px;">
+        <strong>Rezultat (Prompt + Continuare):</strong>
+      </div>
+      <div id="outputBox" class="output"><span class="prompt-part">Încarcă modelul și apasă „Continuă textul”.</span></div>
+    </div>
+  </div>
+
+  <script type="module">
+    import {
+      AutoTokenizer,
+      AutoModelForCausalLM,
+      TextStreamer,
+      InterruptableStoppingCriteria,
+    } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
+
+    const MODEL_ID = "rai-llm/rai-150m-base";
+    const PRESETS = {
+      "Română — Wikipedia":
+        "România este un stat situat în sud-estul Europei Centrale, pe cursul inferior al Dunării,",
+      "Română — Juridic":
+        "Art. 1. — (1) Prezenta lege stabilește cadrul juridic privind accesul liber la informațiile de interes public.",
+      "Română — Matematică":
+        "Definiție: Un număr prim este un număr natural mai mare decât 1 care",
+      "Python — Cod":
+        "def normalize_romanian(text: str) -> str:\n    \"\"\"Convert legacy cedilla diacritics to comma-below.\"\"\"\n",
+      "English — Educational":
+        "In machine learning, tokenization directly affects training efficiency because",
+    };
+
+    const loadBtn = document.getElementById("loadBtn");
+    const genBtn = document.getElementById("genBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const backendBadge = document.getElementById("backendBadge");
+    const loadStatus = document.getElementById("loadStatus");
+    const genStatus = document.getElementById("genStatus");
+    const progressWrap = document.getElementById("progressWrap");
+    const progressBar = document.getElementById("progressBar");
+    const presetSel = document.getElementById("preset");
+    const promptInput = document.getElementById("promptInput");
+    const outputBox = document.getElementById("outputBox");
+
+    const maxTokEl = document.getElementById("maxTok");
+    const tempEl = document.getElementById("temp");
+    const topPEl = document.getElementById("topP");
+    const repEl = document.getElementById("rep");
+
+    maxTokEl.addEventListener("input", () => (document.getElementById("maxTokVal").textContent = maxTokEl.value));
+    tempEl.addEventListener("input", () => (document.getElementById("tempVal").textContent = Number(tempEl.value).toFixed(2)));
+    topPEl.addEventListener("input", () => (document.getElementById("topPVal").textContent = Number(topPEl.value).toFixed(2)));
+    repEl.addEventListener("input", () => (document.getElementById("repVal").textContent = Number(repEl.value).toFixed(2)));
+
+    Object.keys(PRESETS).forEach((k) => {
+      const opt = document.createElement("option");
+      opt.value = k;
+      opt.textContent = k;
+      presetSel.appendChild(opt);
+    });
+    promptInput.value = PRESETS[presetSel.value];
+    presetSel.addEventListener("change", () => {
+      promptInput.value = PRESETS[presetSel.value];
+    });
+
+    const esc = (s) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+
+    let hasWebGPU = false;
+    try {
+      if (navigator.gpu) {
+        const adapter = await navigator.gpu.requestAdapter();
+        hasWebGPU = Boolean(adapter);
+      }
+    } catch {
+      hasWebGPU = false;
+    }
+    const device = hasWebGPU ? "webgpu" : "wasm";
+    backendBadge.textContent = hasWebGPU ? "WebGPU disponibil" : "WASM (CPU)";
+
+    let tokenizer = null;
+    let model = null;
+    const stoppingCriteria = new InterruptableStoppingCriteria();
+
+    loadBtn.addEventListener("click", async () => {
+      if (model) return;
+      loadBtn.disabled = true;
+      progressWrap.style.display = "block";
+      loadStatus.textContent = `Se descarcă ${MODEL_ID} (q8 ONNX)…`;
+      const fileProgress = new Map();
+
+      const progress_callback = (info) => {
+        if (info.file && typeof info.progress === "number") {
+          fileProgress.set(info.file, info.progress);
+          const avg = [...fileProgress.values()].reduce((a, b) => a + b, 0) / fileProgress.size;
+          progressBar.style.width = `${Math.min(100, avg).toFixed(1)}%`;
+          loadStatus.textContent = `Se încarcă ${info.file} (${info.progress.toFixed(0)}%)`;
+        } else if (info.status === "ready") {
+          progressBar.style.width = "100%";
+        }
+      };
+
+      try {
+        tokenizer = await AutoTokenizer.from_pretrained(MODEL_ID, { progress_callback });
+        model = await AutoModelForCausalLM.from_pretrained(MODEL_ID, {
+          dtype: "q8",
+          device,
+          progress_callback,
+        });
+        backendBadge.classList.add("ok");
+        backendBadge.textContent = `Activ: ${device.toUpperCase()} (q8)`;
+        loadStatus.textContent = "Model încărcat și gata!";
+        loadBtn.textContent = "Model încărcat ✓";
+        genBtn.disabled = false;
+      } catch (err) {
+        console.error(err);
+        loadStatus.textContent = `Eroare la încărcare: ${err.message || err}`;
+        loadBtn.disabled = false;
+      }
+    });
+
+    stopBtn.addEventListener("click", () => {
+      stoppingCriteria.interrupt();
+      stopBtn.disabled = true;
+    });
+
+    genBtn.addEventListener("click", async () => {
+      const prompt = promptInput.value;
+      if (!prompt.trim() || !model || !tokenizer) return;
+
+      genBtn.disabled = true;
+      stopBtn.disabled = false;
+      stoppingCriteria.reset();
+
+      let generated = "";
+      let outTokens = 0;
+      const t0 = performance.now();
+
+      outputBox.innerHTML = `<span class="prompt-part">${esc(prompt)}</span><span class="gen-part"></span>`;
+      const genSpan = outputBox.querySelector(".gen-part");
+      genStatus.textContent = "Se generează…";
+
+      try {
+        const inputs = tokenizer(prompt, { add_special_tokens: false });
+        const promptTokens = inputs.input_ids.dims[1];
+        const temperature = Number(tempEl.value);
+        const do_sample = temperature > 0;
+
+        const streamer = new TextStreamer(tokenizer, {
+          skip_prompt: true,
+          skip_special_tokens: true,
+          callback_function: (text) => {
+            generated += text;
+            outTokens += 1;
+            genSpan.textContent = generated;
+            const secs = Math.max((performance.now() - t0) / 1000, 0.001);
+            genStatus.textContent = `Prompt: ${promptTokens} tok | Generat: ${outTokens} tok | ${(outTokens / secs).toFixed(1)} tok/s (${device})`;
+          },
+        });
+
+        await model.generate({
+          ...inputs,
+          max_new_tokens: Number(maxTokEl.value),
+          do_sample,
+          ...(do_sample ? { temperature, top_p: Number(topPEl.value) } : {}),
+          repetition_penalty: Number(repEl.value),
+          streamer,
+          stopping_criteria: stoppingCriteria,
+        });
+
+        const secs = Math.max((performance.now() - t0) / 1000, 0.001);
+        const cpt = outTokens ? (generated.length / outTokens).toFixed(2) : "0.00";
+        genStatus.textContent = `Gata — Prompt: ${promptTokens} tok | Generat: ${outTokens} tok (${cpt} chars/tok) | ${(outTokens / secs).toFixed(1)} tok/s | ${secs.toFixed(1)}s (${device})`;
+      } catch (err) {
+        console.error(err);
+        genStatus.textContent = `Eroare la generare: ${err.message || err}`;
+      } finally {
+        genBtn.disabled = false;
+        stopBtn.disabled = true;
+      }
+    });
+  </script>
+</body>
+</html>

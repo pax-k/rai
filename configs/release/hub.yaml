@@ -100,10 +100,10 @@ repos:
   chat_demo:
     id: rai-llm/rai-chat
     type: space
-    sdk: gradio
-    hardware: zero-a10g
+    sdk: static
     visibility: public
     licence: apache-2.0
+    local_dir: spaces/rai-chat
     require_verified_sources: false
 
 # Path segments / glob patterns that are NEVER allowed in any public Hub upload (ADR 0007).
