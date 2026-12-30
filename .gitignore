@@ -11,3 +11,4 @@ wandb/
 train/.nanotron/
 train/.venv/
 spaces/tokenizer-demo/tokenizers/
+.worktrees/

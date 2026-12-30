@@ -267,7 +267,7 @@
       { label: "Neurograf-80k (ref)", dir: "./tokenizers/neurograf-80k" },
     ];
     const HUB_BASELINES = [
-      { label: "EuroLLM-9B (baseline)", repo: "utter-project/EuroLLM-9B" },
+      { label: "Qwen2.5-7B (open baseline)", repo: "Qwen/Qwen2.5-7B" },
     ];
 
     const loaded = new Map();
@@ -357,7 +357,7 @@
       for (const name of names) {
         const tok = loaded.get(name);
         if (!tok) continue;
-        const ids = tok.encode(text, null, { add_special_tokens: false });
+        const ids = tok.encode(text, { add_special_tokens: false });
         const decoded = tok.decode(ids, { skip_special_tokens: false });
         const pieces = ids.map((id) => tok.decode([id], { skip_special_tokens: false }));
         const nTok = ids.length;
