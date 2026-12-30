@@ -13,6 +13,7 @@ The plan, decisions and resources for the Romanian LLM. Start with the overview,
 | [plan/prototype-2027.md](plan/prototype-2027.md) | Prototype plan, February to April 2027: workstreams, experiments, the April gate |
 | [plan/public-release-demo.md](plan/public-release-demo.md) | End-to-end public release and demo playbook (post-training, export, API gateway, SDK) |
 | [sft-toolkit-interop.md](sft-toolkit-interop.md) | SFT dataset quality & `Romanian-AI-Initiative/sft-quality-toolkit` interoperability guide (zero-dep sync manifest, blind G4 index spec, Karina Issue #2 rubric & IAA) |
+| [blood-acceleration-candidates.md](blood-acceleration-candidates.md) | Exploratory tiering of `rai` components worth rewriting in Blood (`blood-lang.org`), grounded in `outputs/full_run.log` timings |
 | [decisions/log.md](decisions/log.md) | Every decision with the options weighed and the evidence |
 | [decisions/sources.md](decisions/sources.md) | Sources behind the decision log |
 | [adr/](adr/README.md) | One architecture decision record per choice |
