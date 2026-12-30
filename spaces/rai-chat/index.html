@@ -143,12 +143,12 @@
       <strong>Notă (Base Model Preview, pre-SFT):</strong> <code>rai-150m-base</code> este un model mic de 150M-body
       antrenat pe 3B tokeni în Experiment 2 (fără SFT). <strong>Continuă textul</strong> în română, engleză, cod sau matematică
       — nu este încă un asistent conversațional (chat-ul Instruct vine odată cu <code>rai-1b-instruct</code>).
-      Prima încărcare descarcă ~240 MB în cache-ul browserului.
+      Prima încărcare descarcă ~480 MB (<code>fp16</code> ONNX) în cache-ul browserului.
     </div>
 
     <div class="card">
       <div class="row" style="margin-bottom: 6px;">
-        <button id="loadBtn" class="primary">Încarcă modelul (~240 MB)</button>
+        <button id="loadBtn" class="primary">Încarcă modelul (~480 MB, fp16)</button>
         <span id="backendBadge" class="badge">Detectare backend…</span>
         <span id="loadStatus" class="status">Neîncărcat</span>
       </div>
@@ -275,7 +275,7 @@
       if (model) return;
       loadBtn.disabled = true;
       progressWrap.style.display = "block";
-      loadStatus.textContent = `Se descarcă ${MODEL_ID} (q8 ONNX)…`;
+      loadStatus.textContent = `Se descarcă ${MODEL_ID} (fp16 ONNX)…`;
       const fileProgress = new Map();
 
       const progress_callback = (info) => {
@@ -292,12 +292,12 @@
       try {
         tokenizer = await AutoTokenizer.from_pretrained(MODEL_ID, { progress_callback });
         model = await AutoModelForCausalLM.from_pretrained(MODEL_ID, {
-          dtype: "q8",
+          dtype: "fp16",
           device,
           progress_callback,
         });
         backendBadge.classList.add("ok");
-        backendBadge.textContent = `Activ: ${device.toUpperCase()} (q8)`;
+        backendBadge.textContent = `Activ: ${device.toUpperCase()} (fp16)`;
         loadStatus.textContent = "Model încărcat și gata!";
         loadBtn.textContent = "Model încărcat ✓";
         genBtn.disabled = false;
