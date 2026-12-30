@@ -241,13 +241,39 @@
           "id": "BASE",
           "title": "Foundation, Pipeline, Tokenizer & First 150M Runs",
           "status": "done",
-          "ids": ["F0", "F1", "D0", "T0", "T1", "X2", "M1", "M2", "M3", "M4", "E0", "E1", "E2", "R1", "R2", "R3"],
+          "ids": [
+            "F0",
+            "F1",
+            "F2",
+            "D0",
+            "D2",
+            "S1",
+            "T0",
+            "T1",
+            "X2",
+            "M1",
+            "M2",
+            "M3",
+            "M4",
+            "M5",
+            "M6",
+            "E0",
+            "E1",
+            "E2",
+            "E3",
+            "E8",
+            "E9",
+            "E10",
+            "R1",
+            "R2",
+            "R3"
+          ],
           "timing": "Done (Dec 2026)",
           "hLow": 30,
           "hHigh": 30,
-          "metrics": "741k docs (2.53B chars) · 5x 150M runs · 450+ tests passing",
-          "desc": "Scaffold & manifest provenance (F0/F1), 5-stage datatrove pipeline (D0), 6 BPE tokenizers gated & bpe-96k-ro70 provisionally frozen via Exp 2 (T0/T1/X2), nanotron + QK-norm + Qwen3ForCausalLM parity converter (M1–M4), ro_bpb + Neurograf 560M/1.5B converted & scored (E0–E2), Hub publish/card tools (R1–R3).",
-          "tests": "uv run pytest (450+ unit & Hypothesis property tests), bf16 logit parity verified, pinned tokenizer SHA256.",
+          "metrics": "741k docs (2.53B chars) · 5x 150M runs (X3 running) · 520+ tests passing",
+          "desc": "Scaffold, manifest provenance & CI (F0–F2), 5-stage datatrove pipeline + para dedup + HTML/PDF extract (D0/D2/S1), 6 BPE tokenizers gated & bpe-96k-ro70 provisionally frozen via Exp 2 (T0/T1/X2; T3 quota fix wired), nanotron + QK-norm + Qwen3ForCausalLM parity + cooldown/scaling fit + LM-head costs (M1–M6), ro_bpb, 100 grammar minimal pairs, diacritics probe, April gate table & serving efficiency (E0–E3, E8–E10), Hub publish/card tools + export/ (R1–R3).",
+          "tests": "uv run pytest (520+ unit & Hypothesis property tests) + pnpm -r test (10 TS tests), bf16 logit parity verified, pinned tokenizer SHA256.",
           "docs": "README.md, reports/exp2/bpb.md, reports/tokenizer/gate.md"
         }
       ]
@@ -263,7 +289,21 @@
           "id": "TRK-DATA",
           "title": "Data Sources, Cleaning, Quality Tiers & Licences",
           "status": "planned",
-          "ids": ["S1", "S2", "S3", "S4", "S5", "S6", "D1", "D2", "D3", "D4", "D5", "D6", "S7"],
+          "ids": [
+            "S1",
+            "S2",
+            "S3",
+            "S4",
+            "S5",
+            "S6",
+            "D1",
+            "D2",
+            "D3",
+            "D4",
+            "D5",
+            "D6",
+            "S7"
+          ],
           "timing": "Jan – Mar 2027",
           "hLow": 0,
           "hHigh": 0,
@@ -276,7 +316,16 @@
           "id": "TRK-EVAL",
           "title": "Native Romanian Evaluation, Decontam & Baselines (Exp 7)",
           "status": "planned",
-          "ids": ["E3", "E4", "E5", "E6", "E7", "E8", "E9", "X7"],
+          "ids": [
+            "E3",
+            "E4",
+            "E5",
+            "E6",
+            "E7",
+            "E8",
+            "E9",
+            "X7"
+          ],
           "timing": "Feb – Mar 2027",
           "hLow": 150,
           "hHigh": 300,
@@ -289,7 +338,12 @@
           "id": "TRK-INFRA",
           "title": "Governance, CI, Scaling Fit & EuroHPC Application",
           "status": "planned",
-          "ids": ["F2", "F3", "M5", "M6"],
+          "ids": [
+            "F2",
+            "F3",
+            "M5",
+            "M6"
+          ],
           "timing": "10 Jan – Feb 2027",
           "hLow": 0,
           "hHigh": 0,
@@ -311,7 +365,12 @@
           "id": "EXP-150M",
           "title": "150M Ablations: Mix (X3), Diacritics (X4), Recipe (X9) & Opt. Muon (X8)",
           "status": "planned",
-          "ids": ["X3", "X4", "X9", "X8"],
+          "ids": [
+            "X3",
+            "X4",
+            "X9",
+            "X8"
+          ],
           "timing": "Feb 2027",
           "hLow": 48,
           "hHigh": 89,
@@ -324,7 +383,12 @@
           "id": "TOK-500M",
           "title": "Final Tokenizer Freeze (T3 → R4) & 500M Confirmation (X5)",
           "status": "planned",
-          "ids": ["T2", "T3", "X5", "R4"],
+          "ids": [
+            "T2",
+            "T3",
+            "X5",
+            "R4"
+          ],
           "timing": "Mar 2027",
           "hLow": 40,
           "hHigh": 85,
@@ -337,7 +401,14 @@
           "id": "PROTO-1B",
           "title": "1B Prototype Run (X6) + Cooldown Fit (M5) + Release (R5–R7)",
           "status": "planned",
-          "ids": ["X6", "M5", "E9", "R5", "R6", "R7"],
+          "ids": [
+            "X6",
+            "M5",
+            "E9",
+            "R5",
+            "R6",
+            "R7"
+          ],
           "timing": "Mar – Apr 2027",
           "hLow": 84,
           "hHigh": 126,
@@ -359,7 +430,11 @@
           "id": "APRIL-GATE",
           "title": "April Gate: Four Binding Rules (ADR 0006)",
           "status": "gate",
-          "ids": ["E9", "T3", "S4"],
+          "ids": [
+            "E9",
+            "T3",
+            "S4"
+          ],
           "timing": "30 Apr 2027",
           "hLow": 0,
           "hHigh": 0,
@@ -381,7 +456,10 @@
           "id": "SCALE-3B",
           "title": "Framework Port (U1) & 3B Pretraining + Mid-Training (U2)",
           "status": "conditional",
-          "ids": ["U1", "U2"],
+          "ids": [
+            "U1",
+            "U2"
+          ],
           "timing": "May – Jun 2027",
           "hLow": 760,
           "hHigh": 3800,
@@ -394,7 +472,9 @@
           "id": "CPT-YARDSTICK",
           "title": "8B Continued-Pretraining Yardstick (U3 — Required Before 8B)",
           "status": "conditional",
-          "ids": ["U3"],
+          "ids": [
+            "U3"
+          ],
           "timing": "May – Jun 2027",
           "hLow": 3400,
           "hHigh": 3400,
@@ -416,7 +496,11 @@
           "id": "GATE-8B",
           "title": "8B Go / No-Go Gate: Evidence Before 12k–34k GPU-Hours",
           "status": "gate",
-          "ids": ["M5", "U2", "U3"],
+          "ids": [
+            "M5",
+            "U2",
+            "U3"
+          ],
           "timing": "Jun – Jul 2027",
           "hLow": 0,
           "hHigh": 0,
@@ -438,7 +522,9 @@
           "id": "FLAGSHIP-8B",
           "title": "8B Pretraining & Mid-Training (U2 · 160B / 375B / 1T Tiers)",
           "status": "conditional",
-          "ids": ["U2"],
+          "ids": [
+            "U2"
+          ],
           "timing": "H2 2027 (8–11 days on 64–128 GPUs)",
           "hLow": 5400,
           "hHigh": 34000,
@@ -460,7 +546,9 @@
           "id": "DISTILL-DATA",
           "title": "Native + Distilled Synthetic Data (Licensed Teachers Only)",
           "status": "release",
-          "ids": ["U4"],
+          "ids": [
+            "U4"
+          ],
           "timing": "Starts Feb 2027 → Ongoing",
           "hLow": 0,
           "hHigh": 0,
@@ -473,7 +561,9 @@
           "id": "POST-TRAIN",
           "title": "SFT → DPO → GRPO Reasoning & Domain Adapters (U4)",
           "status": "release",
-          "ids": ["U4"],
+          "ids": [
+            "U4"
+          ],
           "timing": "Per size (1B smoke / 3B / 8B)",
           "hLow": 0,
           "hHigh": 0,
@@ -486,7 +576,12 @@
           "id": "SAFETY-REL",
           "title": "Safety, Quantization, Serving & Public Release (R5–R8)",
           "status": "release",
-          "ids": ["R5", "R6", "R7", "R8"],
+          "ids": [
+            "R5",
+            "R6",
+            "R7",
+            "R8"
+          ],
           "timing": "Per major release",
           "hLow": 0,
           "hHigh": 0,
@@ -499,7 +594,9 @@
           "id": "YEAR-2",
           "title": "Year 2 Optional: Vision Encoder & Computer Use",
           "status": "optional",
-          "ids": ["Y2"],
+          "ids": [
+            "Y2"
+          ],
           "timing": "2028 (Year 2)",
           "hLow": 0,
           "hHigh": 0,
@@ -512,97 +609,989 @@
     }
   ],
   "granular_items": [
-    { "id": "F0", "phase": "Phase 0 · Foundation", "title": "Repo scaffold & property tests", "status": "done", "deps": [], "cost": "Done", "desc": "uv project, src/rai library, offline fixtures, Hypothesis property tests, Colab notebooks, Spec Kit & constitution." },
-    { "id": "F1", "phase": "Phase 0 · Foundation", "title": "Run provenance (src/rai/manifest.py)", "status": "done", "deps": ["F0"], "cost": "Done", "desc": "Git commit/dirty, config hash, seed, upstream hashes, uv.lock hash written by pipeline, tokenizer, train & eval." },
-    { "id": "F2", "phase": "Phase 0 · Foundation", "title": "CI, ruff, LICENSE & NOTICE", "status": "planned", "deps": [], "cost": "Eng only", "desc": "GitHub Actions CI (uv sync, ruff, pytest, smoke pipeline), Hypothesis dev/ci profiles, Apache 2.0 LICENSE & CC BY-SA NOTICE." },
-    { "id": "F3", "phase": "Phase 0 · Foundation", "title": "Static typing & structured logging", "status": "planned", "deps": ["F1", "F2"], "cost": "Eng only", "desc": "Type checker scoped to src/rai (py.typed) + src/rai/log.py writing to stderr & run directory." },
-    { "id": "F4", "phase": "Phase 0 · Foundation", "title": "Mutation testing (mutmut)", "status": "optional", "deps": ["F2"], "cost": "Optional", "desc": "mutmut on src/rai/text.py and src/rai/mix.py (ADR 0008)." },
-    { "id": "F5", "phase": "Phase 0 · Foundation", "title": "Spec Kit upkeep", "status": "planned", "deps": [], "cost": "No spec", "desc": "Upgrade Specify CLI & agent integrations." },
-
-    { "id": "D0", "phase": "Phase 1 · Data Pipeline", "title": "5-stage datatrove pipeline core", "status": "done", "deps": ["F0"], "cost": "Done", "desc": "prepare (NFC, cedilla→comma-below, CNP mask, GlotLID, signals) → dedup (MinHash) → filter → cap (1%/domain) → overlap." },
-    { "id": "D1", "phase": "Phase 1 · Data Pipeline", "title": "Gold set & threshold calibration", "status": "planned", "deps": ["F1", "S1"], "cost": "CPU + annot.", "desc": "Labelled Romanian gold set (incl. short diacritic-free docs); calibrate GlotLID, Gopher, FineWeb & line-filter thresholds." },
-    { "id": "D2", "phase": "Phase 1 · Data Pipeline", "title": "Paragraph dedup & legal boilerplate", "status": "planned", "deps": ["F1", "S2"], "cost": "CPU", "desc": "Paragraph-level exact dedup before MinHash + exact-substring removal for legal boilerplate." },
-    { "id": "D3", "phase": "Phase 1 · Data Pipeline", "title": "Slurm cluster execution", "status": "planned", "deps": ["F1"], "cost": "CPU cluster", "desc": "SlurmPipelineExecutor, distributed domain char counts for cap stage, optimize GopherRepetition cost." },
-    { "id": "D4", "phase": "Phase 1 · Data Pipeline", "title": "Quality classifier & tiers (≥30B Ro)", "status": "planned", "deps": ["D1", "S4"], "cost": "GPU infer.", "desc": "FineWeb2-Edu-Ro (after licence check) or Apache-2.0 re-annotation; topic rebalancing + top tier for anneal + April gate condition 3." },
-    { "id": "D5", "phase": "Phase 1 · Data Pipeline", "title": "Diacritic restoration (src/rai/restore.py)", "status": "planned", "deps": ["F1"], "cost": "Priority X4", "desc": "Benchmark fast taggers (UPB/UTCN/RoBERT, optional 2-stage) vs ByT5 upper bound on DER/WDER/sentence_accuracy/CER, chars/sec, and zero non-diacritic edit invariant; MEID-style synthesis on clean Rai text; RoNACC/RoComments noisy eval." },
-    { "id": "D6", "phase": "Phase 1 · Data Pipeline", "title": "Extended PII (IBAN & ID cards)", "status": "planned", "deps": ["D1", "S2"], "cost": "CPU", "desc": "Validate-then-mask IBAN checksums and Romanian ID series + Hypothesis property tests." },
-
-    { "id": "S1", "phase": "Phase 2 · Data Sources", "title": "HTML (trafilatura) & PDF (docling) extract", "status": "planned", "deps": [], "cost": "CPU/GPU OCR", "desc": "Datatrove extractors + vision OCR only for scans + diacritic-survival gold check." },
-    { "id": "S2", "phase": "Phase 2 · Data Sources", "title": "Institutional crawl (laws, M.Of., Parl.)", "status": "planned", "deps": ["S1"], "cost": "CPU", "desc": "Rate-limited downloaders respecting robots & TDM opt-outs with URL/date/reuse/sha256 manifests." },
-    { "id": "S3", "phase": "Phase 2 · Data Sources", "title": "Enable ro_institutional & rerun legal gate", "status": "planned", "deps": ["S2", "D6"], "cost": "CPU", "desc": "Exempt institutional from 1% domain cap, replace Wikisource legal stand-in in tokenizer gate & rerun." },
-    { "id": "S4", "phase": "Phase 2 · Data Sources", "title": "Exp 1 (X1) at scale: cross-source overlap", "status": "planned", "deps": ["D3"], "cost": "CPU cluster", "desc": "Full FineWeb-2, HPLT, CulturaX, FuLG, FinePDFs-Edu through prepare + MinHash dedup; measure unique Ro tokens & tune domain cap." },
-    { "id": "S5", "phase": "Phase 2 · Data Sources", "title": "Non-Ro sources (150M done; 1B planned)", "status": "planned", "deps": ["F1"], "cost": "Bandwidth", "desc": "FineWeb-Edu, Stack-Edu (permissive only), FineMath fetched to 1B mix volume (~12B non-Ro tokens)." },
-    { "id": "S6", "phase": "Phase 2 · Data Sources", "title": "Licence register (verified: true)", "status": "planned", "deps": [], "cost": "Legal/Audit", "desc": "Check CulturaX, HPLT, institutional reuse terms; add --release guard refusing unverified sources." },
-    { "id": "S7", "phase": "Phase 2 · Data Sources", "title": "Mix builder (150M done; 1B planned)", "status": "planned", "deps": ["M2", "S4", "S5", "D4"], "cost": "CPU", "desc": "Document streams with parameterized Ro share (X3) & diacritic arms (X4), held-out exclusion, ≤4-epoch & no-exhaustion guards." },
-
-    { "id": "T0", "phase": "Phase 3 · Tokenizer", "title": "6 BPE candidates & compression gate", "status": "done", "deps": ["F0", "D0"], "cost": "Done", "desc": "64k/96k/128k x 47.5%/70% Ro trained & gated against Llama 3, Gemma 3, EuroLLM-9B (+ Neurograf 80k ref)." },
-    { "id": "T1", "phase": "Phase 3 · Tokenizer", "title": "Close Spec 001 (hash-verified baselines)", "status": "done", "deps": ["T0"], "cost": "Done", "desc": "Official repo SHA256 verification, SC-006 met, deterministic rebuild verified." },
-    { "id": "T2", "phase": "Phase 3 · Tokenizer", "title": "Vocab choice: 96k prov. → 500M confirm", "status": "planned", "deps": ["X2", "X5"], "cost": "Via X2/X5", "desc": "Exp 2 chose bpe-96k-ro70 provisionally; Exp 5 confirms top-2 (96k vs 128k) at 500M." },
-    { "id": "T3", "phase": "Phase 3 · Tokenizer", "title": "Final freeze (fix train.py per-source quotas)", "status": "planned", "deps": ["T1", "T2"], "cost": "CPU", "desc": "Fix sequential exhaustion so maths (5%) & wiki/legal/FinePDFs-Edu are included (~65% Ro / 20% En / 10% code / 5% math); rerun gate & pin SHA256." },
-    { "id": "T4", "phase": "Phase 3 · Tokenizer", "title": "Unigram arm & affix diagnostic", "status": "optional", "deps": ["T0"], "cost": "Optional", "desc": "Suffix-alignment Unigram comparison & vocabulary-size affix entry diagnostic." },
-
-    { "id": "E0", "phase": "Phase 4 · Evaluation", "title": "lm-eval runner, EN suites & Neurograf conv.", "status": "done", "deps": ["F0"], "cost": "Done", "desc": "eval/run.py, English base/instruct suites, Neurograf 560M/1.5B conversion with logit parity." },
-    { "id": "E1", "phase": "Phase 4 · Evaluation", "title": "Eval provenance & byte-norm MC scoring", "status": "done", "deps": ["F1"], "cost": "Done", "desc": "--log_samples always on, pinned Hub revisions, run manifests, byte-normalized log-likelihood." },
-    { "id": "E2", "phase": "Phase 4 · Evaluation", "title": "ro_bpb evaluator & paired bootstrap", "status": "done", "deps": ["E1"], "cost": "Done", "desc": "Per-domain held-out BPB (web, wiki, legal_ws_collapsed, books, en, code, maths) with Holm-corrected paired bootstrap." },
-    { "id": "E3", "phase": "Phase 4 · Evaluation", "title": "100 Romanian grammar minimal pairs", "status": "planned", "deps": ["E1"], "cost": "Linguist/Eng", "desc": "Counterbalanced pairs with phenomenon tags; reports raw vs byte-norm LL & flip rate." },
-    { "id": "E4", "phase": "Phase 4 · Evaluation", "title": "Native MC tasks: GRILE, RoMath, WWTBM-Ro", "status": "planned", "deps": ["E1"], "cost": "Eng", "desc": "Licence-checked lm-eval tasks with WWTBM topic/Ro-context splits and strict/normalized RoMath extraction." },
-    { "id": "E5", "phase": "Phase 4 · Evaluation", "title": "~200 private fresh questions", "status": "planned", "deps": ["E1"], "cost": "Authoring", "desc": "Written after data freeze, stored privately (never on Hub) to catch crawl contamination." },
-    { "id": "E6", "phase": "Phase 4 · Evaluation", "title": "OpenLLM-Ro & GMTW-Ro tasks", "status": "planned", "deps": ["E1"], "cost": "Eng", "desc": "Translated comparability suite + code-scored GMTW-Ro instruction-following regression gate." },
-    { "id": "E7", "phase": "Phase 4 · Evaluation", "title": "Decontamination ON (13-word + folded)", "status": "planned", "deps": ["E3", "E4", "E5"], "cost": "CPU", "desc": "Export eval items, check question/solution/answer separately, add diacritic-folded channel in pipeline." },
-    { "id": "E8", "phase": "Phase 4 · Evaluation", "title": "Generation diacritic accuracy", "status": "planned", "deps": ["E1", "D5"], "cost": "GPU eval", "desc": "DER/WDER/CER on generated text + paired diacritics vs plain-ASCII diagnostic (rai-diacritics-108 + contextual robustness on non-ambiguous prompts; no static fata/fată cosine)." },
-    { "id": "E9", "phase": "Phase 4 · Evaluation", "title": "Gate comparison & results table", "status": "planned", "deps": ["E1", "E4", "E5"], "cost": "CPU", "desc": "95% paired bootstrap of 1B minus log-linearly interpolated Neurograf 560M–1.5B (> -3 pt check)." },
-    { "id": "E10", "phase": "Phase 4 · Evaluation", "title": "Serving efficiency & KV benchmark (eval/efficiency.py)", "status": "done", "deps": ["E1", "M1"], "cost": "Done", "desc": "Batch=1 & batch=N TTFT, TPOT, tok/s, Ro words/s, peak VRAM, and offline analytic KV-cache / tokenizer–SWA co-design calculator across all SHAPES & SCALE_CANDIDATES." },
-
-    { "id": "M1", "phase": "Phase 5 · Training Infra", "title": "Shapes, nanotron + QK-norm & X9/U2 knobs", "status": "done", "deps": ["F1"], "cost": "Done", "desc": "model_shapes.py (150m/500m/1b + SCALE_CANDIDATES 3b/8b), train_config.py, nanotron-qk-norm.patch." },
-    { "id": "M2", "phase": "Phase 5 · Training Infra", "title": "Tokenized binary shards (encode_raw)", "status": "done", "deps": ["M1"], "cost": "Done", "desc": "train/tokenize.py preserving literal special-token strings as text + shard manifests." },
-    { "id": "M3", "phase": "Phase 5 · Training Infra", "title": "Launcher & run provenance manifest", "status": "done", "deps": ["M1", "M2"], "cost": "Done", "desc": "train/launch.py with dirty-tree refusal, W&B tracking, and X9/U2 CLI flags." },
-    { "id": "M4", "phase": "Phase 5 · Training Infra", "title": "nanotron → Qwen3ForCausalLM converter", "status": "done", "deps": ["M1"], "cost": "Done", "desc": "Exact HF conversion with bf16 logit parity check and no_rope_layer isomorphism guard." },
-    { "id": "M5", "phase": "Phase 5 · Training Infra", "title": "Cooldown branches & scaling curve fit", "status": "planned", "deps": ["M3", "M4", "E2"], "cost": "In rerun margin", "desc": "10–20% decay branches from stable checkpoints + annealing stage; fit scaling curve on decayed checkpoints only." },
-    { "id": "M6", "phase": "Phase 5 · Training Infra", "title": "Output-layer FLOPs in tools/costs.py", "status": "planned", "deps": ["M1"], "cost": "Eng", "desc": "Add tied/untied LM-head FLOPs per vocab size directly into cost-estimates.csv." },
-
-    { "id": "MA", "phase": "Phase 6 · Experiments & Milestones", "title": "Milestone A: First 150M run scored", "status": "done", "deps": ["F1", "M1", "M2", "M3", "M4", "E1", "E2", "S5"], "cost": "Reached", "desc": "Unlocked Experiment 2." },
-    { "id": "X1", "phase": "Phase 6 · Experiments & Milestones", "title": "Exp 1: Cross-source overlap (= S4)", "status": "planned", "deps": ["D3"], "cost": "CPU cluster", "desc": "Partial (500k FineWeb-2 + 500k HPLT done); full overlap across FineWeb-2, HPLT, CulturaX, FuLG & FinePDFs-Edu." },
-    { "id": "X2", "phase": "Phase 6 · Experiments & Milestones", "title": "Exp 2: Vocab sweep at 150M (64k/96k/128k)", "status": "done", "deps": ["MA"], "cost": "Done (~30h)", "desc": "5 runs across 2 seeds selected bpe-96k-ro70 (all_three, split=false)." },
-    { "id": "X3", "phase": "Phase 6 · Experiments & Milestones", "title": "Exp 3: Romanian share (30/40/50%) at 150M", "status": "planned", "deps": ["MA", "S7"], "cost": "~18 H100h", "desc": "Decides Ro share in 1B mix by ro_bpb + E3 grammar probe." },
-    { "id": "X4", "phase": "Phase 6 · Experiments & Milestones", "title": "Exp 4: Diacritics (keep/drop/restore) at 150M", "status": "planned", "deps": ["MA", "D5", "S7", "E8"], "cost": "~18 H100h + restore", "desc": "Ablates keep, drop, restore 100%, and restore 85–90% (keeping 10–15% natural stripped web text, never cloned duplicates) on the ~21–27% nearly diacritic-free slice." },
-    { "id": "X9", "phase": "Phase 6 · Experiments & Milestones", "title": "Exp 9: Recipe ablations at 150M (WSD & embed WD)", "status": "planned", "deps": ["X2", "M3"], "cost": "~12–18 H100h", "desc": "Test WSD decay→0.0 / 1-sqrt and --exclude-embed-wd before locking 500M (X5) & 1B (X6)." },
-    { "id": "X8", "phase": "Phase 6 · Experiments & Milestones", "title": "Exp 8: Muon vs AdamW at 150M–500M", "status": "optional", "deps": ["M3"], "cost": "~35 H100h", "desc": "NVIDIA-only optional test; adopt only if ≥5% fewer tokens at 1B." },
-    { "id": "X5", "phase": "Phase 6 · Experiments & Milestones", "title": "Exp 5: 500M confirmation (10B tokens)", "status": "planned", "deps": ["X2", "X3", "X4", "X9", "S4"], "cost": "40–85 H100h", "desc": "Confirms final vocab (96k vs 128k) & recipe with uP; needs ≥1B unique Ro tokens." },
-    { "id": "MB", "phase": "Phase 6 · Experiments & Milestones", "title": "Milestone B: Final vocabulary frozen", "status": "gate", "deps": ["T3", "X5"], "cost": "Milestone", "desc": "Unlocks public tokenizer release R4 and final token counts." },
-    { "id": "MC", "phase": "Phase 6 · Experiments & Milestones", "title": "Milestone C: 1B prototype mix frozen", "status": "gate", "deps": ["D1", "D4", "S4", "S5", "S7", "E7", "MB"], "cost": "Milestone", "desc": "Clean, decontaminated 20B-token mix ready for 1B." },
-    { "id": "X6", "phase": "Phase 6 · Experiments & Milestones", "title": "Exp 6: 1B prototype run (20B tokens)", "status": "planned", "deps": ["X5", "MC", "M5"], "cost": "~84 H100h", "desc": "22Lx2048d, 1.00B body / 1.20B tied, ~8B Ro tokens, 90% main / 10% anneal + cooldown branches." },
-    { "id": "X7", "phase": "Phase 6 · Experiments & Milestones", "title": "Exp 7: Baselines scored in one harness", "status": "planned", "deps": ["E1", "E2", "E4", "E5"], "cost": "150–300 H100h", "desc": "Neurograf 560M & 1.5B, RoBaseLM-S/M (125M/260M once public on Hub), LLMic-3B, EuroLLM-9B / Apertus-8B / Qwen3-8B." },
-    { "id": "MD", "phase": "Phase 6 · Experiments & Milestones", "title": "Milestone D: 1B trained & scored", "status": "gate", "deps": ["X6", "X7", "E9", "M5"], "cost": "Milestone", "desc": "Feeds directly into the April Gate." },
-
-    { "id": "R1", "phase": "Phase 7 · Prototype Release", "title": "Hub layout (rai-llm) & hub.yaml", "status": "done", "deps": [], "cost": "Done", "desc": "Public models/datasets/Spaces + private bucket layout (ADR 0007)." },
-    { "id": "R2", "phase": "Phase 7 · Prototype Release", "title": "Card generator (src/rai/cards.py)", "status": "done", "deps": ["F1"], "cost": "Done", "desc": "Renders cards from manifests; refuses public cards if any source is unverified." },
-    { "id": "R3", "phase": "Phase 7 · Prototype Release", "title": "Guarded publish & sync CLI", "status": "done", "deps": ["R1", "R2"], "cost": "Done", "desc": "tools/publish.py & sync_hub.py with --dry-run, step-<n> branches & Hypothesis guards." },
-    { "id": "R4", "phase": "Phase 7 · Prototype Release", "title": "Public tokenizer release", "status": "planned", "deps": ["T3", "R3", "F2", "S6", "MB"], "cost": "Release", "desc": "Private provisional upload done; public Apache 2.0 release after X5 + S6." },
-    { "id": "R5", "phase": "Phase 7 · Prototype Release", "title": "Datasheet & EU AI Act Art. 53 summary", "status": "planned", "deps": ["MC", "S6", "R2"], "cost": "Release", "desc": "Training-data summary, licences, filtering, CNP masking, TDM opt-out compliance." },
-    { "id": "R6", "phase": "Phase 7 · Prototype Release", "title": "Results, leaderboard & Ro tasks release", "status": "planned", "deps": ["E9", "R3"], "cost": "Release", "desc": "Normalized leaderboard + licence-cleared Ro tasks (fresh questions stay private)." },
-    { "id": "R7", "phase": "Phase 7 · Prototype Release", "title": "1B base release + step-<n> checkpoints", "status": "planned", "deps": ["X6", "R3", "S6"], "cost": "Release", "desc": "Converted Qwen3ForCausalLM weights with logit parity & model card." },
-    { "id": "R8", "phase": "Phase 7 · Prototype Release", "title": "Cleaned Romanian corpus release", "status": "planned", "deps": ["MC", "S6", "R3", "R5"], "cost": "Release", "desc": "Redistributable cleaned Romanian sources only." },
-    { "id": "ME", "phase": "Phase 7 · Prototype Release", "title": "Milestone E: Prototype publicly released", "status": "gate", "deps": ["R4", "R5", "R6", "R7", "R8"], "cost": "Milestone", "desc": "Full open Apache 2.0 prototype release on rai-llm." },
-
-    { "id": "G1", "phase": "Phase 8 · Gates, Scale-Up & Release", "title": "APRIL GATE (Dir A / B / C)", "status": "gate", "deps": ["MD", "MB"], "cost": "Decision", "desc": "4 rules (ADR 0006): 1B LB > -3 pts vs Neurograf, tokenizer ≥20% reduction, ≥30B quality Ro, scale compute allocated." },
-    { "id": "U1", "phase": "Phase 8 · Gates, Scale-Up & Release", "title": "Framework port: Megatron Core or TorchTitan", "status": "conditional", "deps": ["G1"], "cost": "Eng + test", "desc": "Awarded EuroHPC hardware decides NVIDIA Megatron Core (uP ≥0.17) vs AMD TorchTitan (FSDP2+FP8); parity test vs nanotron." },
-    { "id": "U2", "phase": "Phase 8 · Gates, Scale-Up & Release", "title": "3B & 8B shapes, pretraining & context extension", "status": "conditional", "deps": ["U1", "G2"], "cost": "760–34,000 H100h", "desc": "3B (3b-deep vs 3b-balanced, tied, 60B–300B tok) → Gate 2 → 8B (8b vs 8b-deep, untied, 160B–1T tok, z_loss=1e-4, YaRN mid-train; optional 3:1 SWA/NoPE gated on 3B-tok proxy + retrieval eval + E10 efficiency)." },
-    { "id": "U3", "phase": "Phase 8 · Gates, Scale-Up & Release", "title": "8B Continued-Pretraining Yardstick (~100B tok)", "status": "conditional", "deps": ["G1", "MC", "E9"], "cost": "~3,400 H100h", "desc": "Adapt open ~8B base on our mix; score base & instruct. Main path for Dir B; mandatory yardstick before 8B." },
-    { "id": "G2", "phase": "Phase 8 · Gates, Scale-Up & Release", "title": "8B GO / NO-GO GATE", "status": "gate", "deps": ["U1", "U3", "M5"], "cost": "Decision", "desc": "Cooldown scaling curve must predict beating U3 adapted 8B + ≥40B–100B unique Ro + EuroHPC 64–128 GPU award." },
-    { "id": "U4", "phase": "Phase 8 · Gates, Scale-Up & Release", "title": "Distillation, SFT, DPO, GRPO, Safety & Release", "status": "release", "deps": ["U2", "U3", "E6"], "cost": "Post-train", "desc": "Licensed Apache-2.0/MIT teachers (Gemma 4, R1, gpt-oss-120b) → SFT → DPO (GMTW-Ro) → GRPO (verl) → Safety x Utility (rai-eval-sec) & RO-FIN-LLM domain eval (closed-book vs RAG) → FP8/AWQ/GGUF quant diacritic check → Public release." }
+    {
+      "id": "F0",
+      "phase": "Phase 0 · Foundation",
+      "title": "Repo scaffold & property tests",
+      "status": "done",
+      "deps": [],
+      "cost": "Done",
+      "desc": "uv project, src/rai library, offline fixtures, Hypothesis property tests, Colab notebooks, Spec Kit & constitution."
+    },
+    {
+      "id": "F1",
+      "phase": "Phase 0 · Foundation",
+      "title": "Run provenance (src/rai/manifest.py)",
+      "status": "done",
+      "deps": [
+        "F0"
+      ],
+      "cost": "Done",
+      "desc": "Git commit/dirty, config hash, seed, upstream hashes, uv.lock hash written by pipeline, tokenizer, train & eval."
+    },
+    {
+      "id": "F2",
+      "phase": "Phase 0 · Foundation",
+      "title": "CI, ruff, LICENSE & NOTICE",
+      "status": "done",
+      "deps": [],
+      "cost": "Eng only",
+      "desc": "GitHub Actions CI (uv sync, ruff, pytest, smoke pipeline), Hypothesis dev/ci profiles, Apache 2.0 LICENSE & CC BY-SA NOTICE."
+    },
+    {
+      "id": "F3",
+      "phase": "Phase 0 · Foundation",
+      "title": "Static typing & structured logging",
+      "status": "planned",
+      "deps": [
+        "F1",
+        "F2"
+      ],
+      "cost": "Eng only",
+      "desc": "Type checker scoped to src/rai (py.typed) + src/rai/log.py writing to stderr & run directory."
+    },
+    {
+      "id": "F4",
+      "phase": "Phase 0 · Foundation",
+      "title": "Mutation testing (mutmut)",
+      "status": "optional",
+      "deps": [
+        "F2"
+      ],
+      "cost": "Optional",
+      "desc": "mutmut on src/rai/text.py and src/rai/mix.py (ADR 0008)."
+    },
+    {
+      "id": "F5",
+      "phase": "Phase 0 · Foundation",
+      "title": "Spec Kit upkeep",
+      "status": "planned",
+      "deps": [],
+      "cost": "No spec",
+      "desc": "Upgrade Specify CLI & agent integrations."
+    },
+    {
+      "id": "D0",
+      "phase": "Phase 1 · Data Pipeline",
+      "title": "5-stage datatrove pipeline core",
+      "status": "done",
+      "deps": [
+        "F0"
+      ],
+      "cost": "Done",
+      "desc": "prepare (NFC, cedilla→comma-below, CNP mask, GlotLID, signals) → dedup (MinHash) → filter → cap (1%/domain) → overlap."
+    },
+    {
+      "id": "D1",
+      "phase": "Phase 1 · Data Pipeline",
+      "title": "Gold set & threshold calibration",
+      "status": "planned",
+      "deps": [
+        "F1",
+        "S1"
+      ],
+      "cost": "CPU + annot.",
+      "desc": "Labelled Romanian gold set (incl. short diacritic-free docs); calibrate GlotLID, Gopher, FineWeb & line-filter thresholds."
+    },
+    {
+      "id": "D2",
+      "phase": "Phase 1 · Data Pipeline",
+      "title": "Paragraph dedup & legal boilerplate",
+      "status": "done",
+      "deps": [
+        "F1",
+        "S2"
+      ],
+      "cost": "CPU",
+      "desc": "Paragraph-level exact dedup before MinHash + exact-substring removal for legal boilerplate."
+    },
+    {
+      "id": "D3",
+      "phase": "Phase 1 · Data Pipeline",
+      "title": "Slurm cluster execution",
+      "status": "planned",
+      "deps": [
+        "F1"
+      ],
+      "cost": "CPU cluster",
+      "desc": "SlurmPipelineExecutor, distributed domain char counts for cap stage, optimize GopherRepetition cost."
+    },
+    {
+      "id": "D4",
+      "phase": "Phase 1 · Data Pipeline",
+      "title": "Quality classifier & tiers (≥30B Ro)",
+      "status": "planned",
+      "deps": [
+        "D1",
+        "S4"
+      ],
+      "cost": "GPU infer.",
+      "desc": "FineWeb2-Edu-Ro (after licence check) or Apache-2.0 re-annotation; topic rebalancing + top tier for anneal + April gate condition 3."
+    },
+    {
+      "id": "D5",
+      "phase": "Phase 1 · Data Pipeline",
+      "title": "Diacritic restoration (src/rai/restore.py)",
+      "status": "planned",
+      "deps": [
+        "F1"
+      ],
+      "cost": "Priority X4",
+      "desc": "Benchmark fast taggers (UPB/UTCN/RoBERT, optional 2-stage) vs ByT5 upper bound on DER/WDER/sentence_accuracy/CER, chars/sec, and zero non-diacritic edit invariant; MEID-style synthesis on clean Rai text; RoNACC/RoComments noisy eval."
+    },
+    {
+      "id": "D6",
+      "phase": "Phase 1 · Data Pipeline",
+      "title": "Extended PII (IBAN & ID cards)",
+      "status": "planned",
+      "deps": [
+        "D1",
+        "S2"
+      ],
+      "cost": "CPU",
+      "desc": "Validate-then-mask IBAN checksums and Romanian ID series + Hypothesis property tests."
+    },
+    {
+      "id": "S1",
+      "phase": "Phase 2 · Data Sources",
+      "title": "HTML (trafilatura) & PDF (docling) extract",
+      "status": "done",
+      "deps": [],
+      "cost": "CPU/GPU OCR",
+      "desc": "Datatrove extractors + vision OCR only for scans + diacritic-survival gold check."
+    },
+    {
+      "id": "S2",
+      "phase": "Phase 2 · Data Sources",
+      "title": "Institutional crawl (laws, M.Of., Parl.)",
+      "status": "planned",
+      "deps": [
+        "S1"
+      ],
+      "cost": "CPU",
+      "desc": "Rate-limited downloaders respecting robots & TDM opt-outs with URL/date/reuse/sha256 manifests."
+    },
+    {
+      "id": "S3",
+      "phase": "Phase 2 · Data Sources",
+      "title": "Enable ro_institutional & rerun legal gate",
+      "status": "planned",
+      "deps": [
+        "S2",
+        "D6"
+      ],
+      "cost": "CPU",
+      "desc": "Exempt institutional from 1% domain cap, replace Wikisource legal stand-in in tokenizer gate & rerun."
+    },
+    {
+      "id": "S4",
+      "phase": "Phase 2 · Data Sources",
+      "title": "Exp 1 (X1) at scale: cross-source overlap",
+      "status": "planned",
+      "deps": [
+        "D3"
+      ],
+      "cost": "CPU cluster",
+      "desc": "Full FineWeb-2, HPLT, CulturaX, FuLG, FinePDFs-Edu through prepare + MinHash dedup; measure unique Ro tokens & tune domain cap."
+    },
+    {
+      "id": "S5",
+      "phase": "Phase 2 · Data Sources",
+      "title": "Non-Ro sources (150M done; 1B planned)",
+      "status": "planned",
+      "deps": [
+        "F1"
+      ],
+      "cost": "Bandwidth",
+      "desc": "FineWeb-Edu, Stack-Edu (permissive only), FineMath fetched to 1B mix volume (~12B non-Ro tokens)."
+    },
+    {
+      "id": "S6",
+      "phase": "Phase 2 · Data Sources",
+      "title": "Licence register (verified: true)",
+      "status": "planned",
+      "deps": [],
+      "cost": "Legal/Audit",
+      "desc": "Check CulturaX, HPLT, institutional reuse terms; add --release guard refusing unverified sources."
+    },
+    {
+      "id": "S7",
+      "phase": "Phase 2 · Data Sources",
+      "title": "Mix builder (150M done; 1B planned)",
+      "status": "planned",
+      "deps": [
+        "M2",
+        "S4",
+        "S5",
+        "D4"
+      ],
+      "cost": "CPU",
+      "desc": "Document streams with parameterized Ro share (X3) & diacritic arms (X4), held-out exclusion, ≤4-epoch & no-exhaustion guards."
+    },
+    {
+      "id": "T0",
+      "phase": "Phase 3 · Tokenizer",
+      "title": "6 BPE candidates & compression gate",
+      "status": "done",
+      "deps": [
+        "F0",
+        "D0"
+      ],
+      "cost": "Done",
+      "desc": "64k/96k/128k x 47.5%/70% Ro trained & gated against Llama 3, Gemma 3, EuroLLM-9B (+ Neurograf 80k ref)."
+    },
+    {
+      "id": "T1",
+      "phase": "Phase 3 · Tokenizer",
+      "title": "Close Spec 001 (hash-verified baselines)",
+      "status": "done",
+      "deps": [
+        "T0"
+      ],
+      "cost": "Done",
+      "desc": "Official repo SHA256 verification, SC-006 met, deterministic rebuild verified."
+    },
+    {
+      "id": "T2",
+      "phase": "Phase 3 · Tokenizer",
+      "title": "Vocab choice: 96k prov. → 500M confirm",
+      "status": "planned",
+      "deps": [
+        "X2",
+        "X5"
+      ],
+      "cost": "Via X2/X5",
+      "desc": "Exp 2 chose bpe-96k-ro70 provisionally; Exp 5 confirms top-2 (96k vs 128k) at 500M."
+    },
+    {
+      "id": "T3",
+      "phase": "Phase 3 · Tokenizer",
+      "title": "Final freeze (fix train.py per-source quotas)",
+      "status": "planned",
+      "deps": [
+        "T1",
+        "T2"
+      ],
+      "cost": "CPU",
+      "desc": "Fix sequential exhaustion so maths (5%) & wiki/legal/FinePDFs-Edu are included (~65% Ro / 20% En / 10% code / 5% math); rerun gate & pin SHA256."
+    },
+    {
+      "id": "T4",
+      "phase": "Phase 3 · Tokenizer",
+      "title": "Unigram arm & affix diagnostic",
+      "status": "optional",
+      "deps": [
+        "T0"
+      ],
+      "cost": "Optional",
+      "desc": "Suffix-alignment Unigram comparison & vocabulary-size affix entry diagnostic."
+    },
+    {
+      "id": "E0",
+      "phase": "Phase 4 · Evaluation",
+      "title": "lm-eval runner, EN suites & Neurograf conv.",
+      "status": "done",
+      "deps": [
+        "F0"
+      ],
+      "cost": "Done",
+      "desc": "eval/run.py, English base/instruct suites, Neurograf 560M/1.5B conversion with logit parity."
+    },
+    {
+      "id": "E1",
+      "phase": "Phase 4 · Evaluation",
+      "title": "Eval provenance & byte-norm MC scoring",
+      "status": "done",
+      "deps": [
+        "F1"
+      ],
+      "cost": "Done",
+      "desc": "--log_samples always on, pinned Hub revisions, run manifests, byte-normalized log-likelihood."
+    },
+    {
+      "id": "E2",
+      "phase": "Phase 4 · Evaluation",
+      "title": "ro_bpb evaluator & paired bootstrap",
+      "status": "done",
+      "deps": [
+        "E1"
+      ],
+      "cost": "Done",
+      "desc": "Per-domain held-out BPB (web, wiki, legal_ws_collapsed, books, en, code, maths) with Holm-corrected paired bootstrap."
+    },
+    {
+      "id": "E3",
+      "phase": "Phase 4 · Evaluation",
+      "title": "100 Romanian grammar minimal pairs",
+      "status": "done",
+      "deps": [
+        "E1"
+      ],
+      "cost": "Linguist/Eng",
+      "desc": "Counterbalanced pairs with phenomenon tags; reports raw vs byte-norm LL & flip rate."
+    },
+    {
+      "id": "E4",
+      "phase": "Phase 4 · Evaluation",
+      "title": "Native MC tasks: GRILE, RoMath, WWTBM-Ro",
+      "status": "planned",
+      "deps": [
+        "E1"
+      ],
+      "cost": "Eng",
+      "desc": "Licence-checked lm-eval tasks with WWTBM topic/Ro-context splits and strict/normalized RoMath extraction."
+    },
+    {
+      "id": "E5",
+      "phase": "Phase 4 · Evaluation",
+      "title": "~200 private fresh questions",
+      "status": "planned",
+      "deps": [
+        "E1"
+      ],
+      "cost": "Authoring",
+      "desc": "Written after data freeze, stored privately (never on Hub) to catch crawl contamination."
+    },
+    {
+      "id": "E6",
+      "phase": "Phase 4 · Evaluation",
+      "title": "OpenLLM-Ro & GMTW-Ro tasks",
+      "status": "planned",
+      "deps": [
+        "E1"
+      ],
+      "cost": "Eng",
+      "desc": "Translated comparability suite + code-scored GMTW-Ro instruction-following regression gate."
+    },
+    {
+      "id": "E7",
+      "phase": "Phase 4 · Evaluation",
+      "title": "Decontamination ON (13-word + folded)",
+      "status": "planned",
+      "deps": [
+        "E3",
+        "E4",
+        "E5"
+      ],
+      "cost": "CPU",
+      "desc": "Export eval items, check question/solution/answer separately, add diacritic-folded channel in pipeline."
+    },
+    {
+      "id": "E8",
+      "phase": "Phase 4 · Evaluation",
+      "title": "Generation diacritic accuracy",
+      "status": "done",
+      "deps": [
+        "E1",
+        "D5"
+      ],
+      "cost": "GPU eval",
+      "desc": "DER/WDER/CER on generated text + paired diacritics vs plain-ASCII diagnostic (rai-diacritics-108 + contextual robustness on non-ambiguous prompts; no static fata/fată cosine)."
+    },
+    {
+      "id": "E9",
+      "phase": "Phase 4 · Evaluation",
+      "title": "Gate comparison & results table",
+      "status": "done",
+      "deps": [
+        "E1",
+        "E4",
+        "E5"
+      ],
+      "cost": "CPU",
+      "desc": "95% paired bootstrap of 1B minus log-linearly interpolated Neurograf 560M–1.5B (> -3 pt check)."
+    },
+    {
+      "id": "E10",
+      "phase": "Phase 4 · Evaluation",
+      "title": "Serving efficiency & KV benchmark (eval/efficiency.py)",
+      "status": "done",
+      "deps": [
+        "E1",
+        "M1"
+      ],
+      "cost": "Done",
+      "desc": "Batch=1 & batch=N TTFT, TPOT, tok/s, Ro words/s, peak VRAM, and offline analytic KV-cache / tokenizer–SWA co-design calculator across all SHAPES & SCALE_CANDIDATES."
+    },
+    {
+      "id": "M1",
+      "phase": "Phase 5 · Training Infra",
+      "title": "Shapes, nanotron + QK-norm & X9/U2 knobs",
+      "status": "done",
+      "deps": [
+        "F1"
+      ],
+      "cost": "Done",
+      "desc": "model_shapes.py (150m/500m/1b + SCALE_CANDIDATES 3b/8b), train_config.py, nanotron-qk-norm.patch."
+    },
+    {
+      "id": "M2",
+      "phase": "Phase 5 · Training Infra",
+      "title": "Tokenized binary shards (encode_raw)",
+      "status": "done",
+      "deps": [
+        "M1"
+      ],
+      "cost": "Done",
+      "desc": "train/tokenize.py preserving literal special-token strings as text + shard manifests."
+    },
+    {
+      "id": "M3",
+      "phase": "Phase 5 · Training Infra",
+      "title": "Launcher & run provenance manifest",
+      "status": "done",
+      "deps": [
+        "M1",
+        "M2"
+      ],
+      "cost": "Done",
+      "desc": "train/launch.py with dirty-tree refusal, W&B tracking, and X9/U2 CLI flags."
+    },
+    {
+      "id": "M4",
+      "phase": "Phase 5 · Training Infra",
+      "title": "nanotron → Qwen3ForCausalLM converter",
+      "status": "done",
+      "deps": [
+        "M1"
+      ],
+      "cost": "Done",
+      "desc": "Exact HF conversion with bf16 logit parity check and no_rope_layer isomorphism guard."
+    },
+    {
+      "id": "M5",
+      "phase": "Phase 5 · Training Infra",
+      "title": "Cooldown branches & scaling curve fit",
+      "status": "done",
+      "deps": [
+        "M3",
+        "M4",
+        "E2"
+      ],
+      "cost": "In rerun margin",
+      "desc": "10–20% decay branches from stable checkpoints + annealing stage; fit scaling curve on decayed checkpoints only."
+    },
+    {
+      "id": "M6",
+      "phase": "Phase 5 · Training Infra",
+      "title": "Output-layer FLOPs in tools/costs.py",
+      "status": "done",
+      "deps": [
+        "M1"
+      ],
+      "cost": "Eng",
+      "desc": "Add tied/untied LM-head FLOPs per vocab size directly into cost-estimates.csv."
+    },
+    {
+      "id": "MA",
+      "phase": "Phase 6 · Experiments & Milestones",
+      "title": "Milestone A: First 150M run scored",
+      "status": "done",
+      "deps": [
+        "F1",
+        "M1",
+        "M2",
+        "M3",
+        "M4",
+        "E1",
+        "E2",
+        "S5"
+      ],
+      "cost": "Reached",
+      "desc": "Unlocked Experiment 2."
+    },
+    {
+      "id": "X1",
+      "phase": "Phase 6 · Experiments & Milestones",
+      "title": "Exp 1: Cross-source overlap (= S4)",
+      "status": "planned",
+      "deps": [
+        "D3"
+      ],
+      "cost": "CPU cluster",
+      "desc": "Partial (500k FineWeb-2 + 500k HPLT done); full overlap across FineWeb-2, HPLT, CulturaX, FuLG & FinePDFs-Edu."
+    },
+    {
+      "id": "X2",
+      "phase": "Phase 6 · Experiments & Milestones",
+      "title": "Exp 2: Vocab sweep at 150M (64k/96k/128k)",
+      "status": "done",
+      "deps": [
+        "MA"
+      ],
+      "cost": "Done (~30h)",
+      "desc": "5 runs across 2 seeds selected bpe-96k-ro70 (all_three, split=false)."
+    },
+    {
+      "id": "X3",
+      "phase": "Phase 6 · Experiments & Milestones",
+      "title": "Exp 3: Romanian share (30/40/50%) at 150M",
+      "status": "planned",
+      "deps": [
+        "MA",
+        "S7"
+      ],
+      "cost": "~18 H100h",
+      "desc": "Decides Ro share in 1B mix by ro_bpb + E3 grammar probe."
+    },
+    {
+      "id": "X4",
+      "phase": "Phase 6 · Experiments & Milestones",
+      "title": "Exp 4: Diacritics (keep/drop/restore) at 150M",
+      "status": "planned",
+      "deps": [
+        "MA",
+        "D5",
+        "S7",
+        "E8"
+      ],
+      "cost": "~18 H100h + restore",
+      "desc": "Ablates keep, drop, restore 100%, and restore 85–90% (keeping 10–15% natural stripped web text, never cloned duplicates) on the ~21–27% nearly diacritic-free slice."
+    },
+    {
+      "id": "X9",
+      "phase": "Phase 6 · Experiments & Milestones",
+      "title": "Exp 9: Recipe ablations at 150M (WSD & embed WD)",
+      "status": "planned",
+      "deps": [
+        "X2",
+        "M3"
+      ],
+      "cost": "~12–18 H100h",
+      "desc": "Test WSD decay→0.0 / 1-sqrt and --exclude-embed-wd before locking 500M (X5) & 1B (X6)."
+    },
+    {
+      "id": "X8",
+      "phase": "Phase 6 · Experiments & Milestones",
+      "title": "Exp 8: Muon vs AdamW at 150M–500M",
+      "status": "optional",
+      "deps": [
+        "M3"
+      ],
+      "cost": "~35 H100h",
+      "desc": "NVIDIA-only optional test; adopt only if ≥5% fewer tokens at 1B."
+    },
+    {
+      "id": "X5",
+      "phase": "Phase 6 · Experiments & Milestones",
+      "title": "Exp 5: 500M confirmation (10B tokens)",
+      "status": "planned",
+      "deps": [
+        "X2",
+        "X3",
+        "X4",
+        "X9",
+        "S4"
+      ],
+      "cost": "40–85 H100h",
+      "desc": "Confirms final vocab (96k vs 128k) & recipe with uP; needs ≥1B unique Ro tokens."
+    },
+    {
+      "id": "MB",
+      "phase": "Phase 6 · Experiments & Milestones",
+      "title": "Milestone B: Final vocabulary frozen",
+      "status": "gate",
+      "deps": [
+        "T3",
+        "X5"
+      ],
+      "cost": "Milestone",
+      "desc": "Unlocks public tokenizer release R4 and final token counts."
+    },
+    {
+      "id": "MC",
+      "phase": "Phase 6 · Experiments & Milestones",
+      "title": "Milestone C: 1B prototype mix frozen",
+      "status": "gate",
+      "deps": [
+        "D1",
+        "D4",
+        "S4",
+        "S5",
+        "S7",
+        "E7",
+        "MB"
+      ],
+      "cost": "Milestone",
+      "desc": "Clean, decontaminated 20B-token mix ready for 1B."
+    },
+    {
+      "id": "X6",
+      "phase": "Phase 6 · Experiments & Milestones",
+      "title": "Exp 6: 1B prototype run (20B tokens)",
+      "status": "planned",
+      "deps": [
+        "X5",
+        "MC",
+        "M5"
+      ],
+      "cost": "~84 H100h",
+      "desc": "22Lx2048d, 1.00B body / 1.20B tied, ~8B Ro tokens, 90% main / 10% anneal + cooldown branches."
+    },
+    {
+      "id": "X7",
+      "phase": "Phase 6 · Experiments & Milestones",
+      "title": "Exp 7: Baselines scored in one harness",
+      "status": "planned",
+      "deps": [
+        "E1",
+        "E2",
+        "E4",
+        "E5"
+      ],
+      "cost": "150–300 H100h",
+      "desc": "Neurograf 560M & 1.5B, RoBaseLM-S/M (125M/260M once public on Hub), LLMic-3B, EuroLLM-9B / Apertus-8B / Qwen3-8B."
+    },
+    {
+      "id": "MD",
+      "phase": "Phase 6 · Experiments & Milestones",
+      "title": "Milestone D: 1B trained & scored",
+      "status": "gate",
+      "deps": [
+        "X6",
+        "X7",
+        "E9",
+        "M5"
+      ],
+      "cost": "Milestone",
+      "desc": "Feeds directly into the April Gate."
+    },
+    {
+      "id": "R1",
+      "phase": "Phase 7 · Prototype Release",
+      "title": "Hub layout (rai-llm) & hub.yaml",
+      "status": "done",
+      "deps": [],
+      "cost": "Done",
+      "desc": "Public models/datasets/Spaces + private bucket layout (ADR 0007)."
+    },
+    {
+      "id": "R2",
+      "phase": "Phase 7 · Prototype Release",
+      "title": "Card generator (src/rai/cards.py)",
+      "status": "done",
+      "deps": [
+        "F1"
+      ],
+      "cost": "Done",
+      "desc": "Renders cards from manifests; refuses public cards if any source is unverified."
+    },
+    {
+      "id": "R3",
+      "phase": "Phase 7 · Prototype Release",
+      "title": "Guarded publish & sync CLI",
+      "status": "done",
+      "deps": [
+        "R1",
+        "R2"
+      ],
+      "cost": "Done",
+      "desc": "tools/publish.py & sync_hub.py with --dry-run, step-<n> branches & Hypothesis guards."
+    },
+    {
+      "id": "R4",
+      "phase": "Phase 7 · Prototype Release",
+      "title": "Public tokenizer release",
+      "status": "planned",
+      "deps": [
+        "T3",
+        "R3",
+        "F2",
+        "S6",
+        "MB"
+      ],
+      "cost": "Release",
+      "desc": "Private provisional upload done; public Apache 2.0 release after X5 + S6."
+    },
+    {
+      "id": "R5",
+      "phase": "Phase 7 · Prototype Release",
+      "title": "Datasheet & EU AI Act Art. 53 summary",
+      "status": "planned",
+      "deps": [
+        "MC",
+        "S6",
+        "R2"
+      ],
+      "cost": "Release",
+      "desc": "Training-data summary, licences, filtering, CNP masking, TDM opt-out compliance."
+    },
+    {
+      "id": "R6",
+      "phase": "Phase 7 · Prototype Release",
+      "title": "Results, leaderboard & Ro tasks release",
+      "status": "planned",
+      "deps": [
+        "E9",
+        "R3"
+      ],
+      "cost": "Release",
+      "desc": "Normalized leaderboard + licence-cleared Ro tasks (fresh questions stay private)."
+    },
+    {
+      "id": "R7",
+      "phase": "Phase 7 · Prototype Release",
+      "title": "1B base release + step-<n> checkpoints",
+      "status": "planned",
+      "deps": [
+        "X6",
+        "R3",
+        "S6"
+      ],
+      "cost": "Release",
+      "desc": "Converted Qwen3ForCausalLM weights with logit parity & model card."
+    },
+    {
+      "id": "R8",
+      "phase": "Phase 7 · Prototype Release",
+      "title": "Cleaned Romanian corpus release",
+      "status": "planned",
+      "deps": [
+        "MC",
+        "S6",
+        "R3",
+        "R5"
+      ],
+      "cost": "Release",
+      "desc": "Redistributable cleaned Romanian sources only."
+    },
+    {
+      "id": "ME",
+      "phase": "Phase 7 · Prototype Release",
+      "title": "Milestone E: Prototype publicly released",
+      "status": "gate",
+      "deps": [
+        "R4",
+        "R5",
+        "R6",
+        "R7",
+        "R8"
+      ],
+      "cost": "Milestone",
+      "desc": "Full open Apache 2.0 prototype release on rai-llm."
+    },
+    {
+      "id": "G1",
+      "phase": "Phase 8 · Gates, Scale-Up & Release",
+      "title": "APRIL GATE (Dir A / B / C)",
+      "status": "gate",
+      "deps": [
+        "MD",
+        "MB"
+      ],
+      "cost": "Decision",
+      "desc": "4 rules (ADR 0006): 1B LB > -3 pts vs Neurograf, tokenizer ≥20% reduction, ≥30B quality Ro, scale compute allocated."
+    },
+    {
+      "id": "U1",
+      "phase": "Phase 8 · Gates, Scale-Up & Release",
+      "title": "Framework port: Megatron Core or TorchTitan",
+      "status": "conditional",
+      "deps": [
+        "G1"
+      ],
+      "cost": "Eng + test",
+      "desc": "Awarded EuroHPC hardware decides NVIDIA Megatron Core (uP ≥0.17) vs AMD TorchTitan (FSDP2+FP8); parity test vs nanotron."
+    },
+    {
+      "id": "U2",
+      "phase": "Phase 8 · Gates, Scale-Up & Release",
+      "title": "3B & 8B shapes, pretraining & context extension",
+      "status": "conditional",
+      "deps": [
+        "U1",
+        "G2"
+      ],
+      "cost": "760–34,000 H100h",
+      "desc": "3B (3b-deep vs 3b-balanced, tied, 60B–300B tok) → Gate 2 → 8B (8b vs 8b-deep, untied, 160B–1T tok, z_loss=1e-4, YaRN mid-train; optional 3:1 SWA/NoPE gated on 3B-tok proxy + retrieval eval + E10 efficiency)."
+    },
+    {
+      "id": "U3",
+      "phase": "Phase 8 · Gates, Scale-Up & Release",
+      "title": "8B Continued-Pretraining Yardstick (~100B tok)",
+      "status": "conditional",
+      "deps": [
+        "G1",
+        "MC",
+        "E9"
+      ],
+      "cost": "~3,400 H100h",
+      "desc": "Adapt open ~8B base on our mix; score base & instruct. Main path for Dir B; mandatory yardstick before 8B."
+    },
+    {
+      "id": "G2",
+      "phase": "Phase 8 · Gates, Scale-Up & Release",
+      "title": "8B GO / NO-GO GATE",
+      "status": "gate",
+      "deps": [
+        "U1",
+        "U3",
+        "M5"
+      ],
+      "cost": "Decision",
+      "desc": "Cooldown scaling curve must predict beating U3 adapted 8B + ≥40B–100B unique Ro + EuroHPC 64–128 GPU award."
+    },
+    {
+      "id": "U4",
+      "phase": "Phase 8 · Gates, Scale-Up & Release",
+      "title": "Distillation, SFT, DPO, GRPO, Safety & Release",
+      "status": "release",
+      "deps": [
+        "U2",
+        "U3",
+        "E6"
+      ],
+      "cost": "Post-train",
+      "desc": "Licensed Apache-2.0/MIT teachers (Gemma 4, R1, gpt-oss-120b) → SFT → DPO (GMTW-Ro) → GRPO (verl) → Safety x Utility (rai-eval-sec) & RO-FIN-LLM domain eval (closed-book vs RAG) → FP8/AWQ/GGUF quant diacritic check → Public release."
+    }
   ],
   "cost_rows": [
-    { "csv_model": "150M", "name": "150M (single arm)", "body": "142M", "total": "240M tied", "tokens": "3B", "roTok": "1.2B", "uniqueRo": "0.6B", "hours": 6, "flop": "2.7e18", "note": "12% MFU; ~9–12h incl. LM head", "route": "Bridge / Cloud" },
-    { "csv_model": "500M", "name": "500M (single arm)", "body": "503M", "total": "651M tied", "tokens": "10B", "roTok": "4B", "uniqueRo": "≥1B", "hours": 21, "flop": "3.0e19", "note": "Confirms vocab & recipe (uP)", "route": "Bridge / Cloud" },
-    { "csv_model": "1B", "name": "1B (April prototype)", "body": "1.00B", "total": "1.20B tied", "tokens": "20B", "roTok": "8B", "uniqueRo": "≥2B", "hours": 84, "flop": "1.2e20", "note": "90% main / 10% anneal", "route": "Bridge / Cloud" },
-    { "csv_model": "Whole prototype phase, low", "name": "Whole prototype (low)", "body": "150M–1B", "total": "+ baselines", "tokens": "All proto", "roTok": "—", "uniqueRo": "≥30B gate", "hours": 500, "flop": "—", "note": "All runs, baselines & reruns", "route": "Bridge / Cloud", "highlight": true },
-    { "csv_model": "Whole prototype phase, high", "name": "Whole prototype (high)", "body": "150M–1B", "total": "+ baselines", "tokens": "All proto", "roTok": "—", "uniqueRo": "≥30B gate", "hours": 1000, "flop": "—", "note": "Upper bound with reruns", "route": "Bridge / Cloud", "highlight": true },
-    { "csv_model": "3B, minimum", "name": "3B minimum", "body": "2.81B", "total": "3.01–3.11B tied", "tokens": "60B", "roTok": "24B", "uniqueRo": "≥6B", "hours": 760, "flop": "1.08e21", "note": "Credits or EuroHPC Dev", "route": "Credits / EuroHPC" },
-    { "csv_model": "3B, trained longer", "name": "3B trained longer", "body": "2.81B", "total": "3.01–3.11B tied", "tokens": "300B", "roTok": "120B", "uniqueRo": "≥30B", "hours": 3800, "flop": "5.4e21", "note": "4 passes over 30B unique Ro", "route": "EuroHPC Dev" },
-    { "csv_model": null, "name": "8B CPT yardstick (U3)", "body": "~8B", "total": "Open base", "tokens": "100B", "roTok": "40B", "uniqueRo": "≥10B", "hours": 3400, "flop": "—", "note": "Mandatory before 8B scratch", "route": "EuroHPC" },
-    { "csv_model": "8B, minimum", "name": "8B minimum", "body": "6.95–6.98B", "total": "7.73–7.77B untied", "tokens": "160B", "roTok": "64B", "uniqueRo": "≥16B", "hours": 5400, "flop": "7.68e21", "note": "Needs multi-node cluster", "route": "EuroHPC AI4Sci" },
-    { "csv_model": "8B, mid-length", "name": "8B mid-length", "body": "6.95–6.98B", "total": "7.73–7.77B untied", "tokens": "375B", "roTok": "150B", "uniqueRo": "≥40B", "hours": 12600, "flop": "1.8e22", "note": "~8 days @ 64 GPUs", "route": "EuroHPC AI4Sci" },
-    { "csv_model": "8B, modern practice", "name": "8B modern practice", "body": "6.95–6.98B", "total": "7.73–7.77B untied", "tokens": "1T", "roTok": "400B", "uniqueRo": "≥100B", "hours": 34000, "flop": "4.8e22", "note": "~11 days @ 128 GPUs (<10^23)", "route": "EuroHPC AI4Sci", "highlight": true }
+    {
+      "csv_model": "150M",
+      "name": "150M (single arm)",
+      "body": "142M",
+      "total": "240M tied",
+      "tokens": "3B",
+      "roTok": "1.2B",
+      "uniqueRo": "0.6B",
+      "hours": 6,
+      "flop": "2.7e18",
+      "note": "12% MFU; ~9–12h incl. LM head",
+      "route": "Bridge / Cloud"
+    },
+    {
+      "csv_model": "500M",
+      "name": "500M (single arm)",
+      "body": "503M",
+      "total": "651M tied",
+      "tokens": "10B",
+      "roTok": "4B",
+      "uniqueRo": "≥1B",
+      "hours": 21,
+      "flop": "3.0e19",
+      "note": "Confirms vocab & recipe (uP)",
+      "route": "Bridge / Cloud"
+    },
+    {
+      "csv_model": "1B",
+      "name": "1B (April prototype)",
+      "body": "1.00B",
+      "total": "1.20B tied",
+      "tokens": "20B",
+      "roTok": "8B",
+      "uniqueRo": "≥2B",
+      "hours": 84,
+      "flop": "1.2e20",
+      "note": "90% main / 10% anneal",
+      "route": "Bridge / Cloud"
+    },
+    {
+      "csv_model": "Whole prototype phase, low",
+      "name": "Whole prototype (low)",
+      "body": "150M–1B",
+      "total": "+ baselines",
+      "tokens": "All proto",
+      "roTok": "—",
+      "uniqueRo": "≥30B gate",
+      "hours": 500,
+      "flop": "—",
+      "note": "All runs, baselines & reruns",
+      "route": "Bridge / Cloud",
+      "highlight": true
+    },
+    {
+      "csv_model": "Whole prototype phase, high",
+      "name": "Whole prototype (high)",
+      "body": "150M–1B",
+      "total": "+ baselines",
+      "tokens": "All proto",
+      "roTok": "—",
+      "uniqueRo": "≥30B gate",
+      "hours": 1000,
+      "flop": "—",
+      "note": "Upper bound with reruns",
+      "route": "Bridge / Cloud",
+      "highlight": true
+    },
+    {
+      "csv_model": "3B, minimum",
+      "name": "3B minimum",
+      "body": "2.81B",
+      "total": "3.01–3.11B tied",
+      "tokens": "60B",
+      "roTok": "24B",
+      "uniqueRo": "≥6B",
+      "hours": 760,
+      "flop": "1.08e21",
+      "note": "Credits or EuroHPC Dev",
+      "route": "Credits / EuroHPC"
+    },
+    {
+      "csv_model": "3B, trained longer",
+      "name": "3B trained longer",
+      "body": "2.81B",
+      "total": "3.01–3.11B tied",
+      "tokens": "300B",
+      "roTok": "120B",
+      "uniqueRo": "≥30B",
+      "hours": 3800,
+      "flop": "5.4e21",
+      "note": "4 passes over 30B unique Ro",
+      "route": "EuroHPC Dev"
+    },
+    {
+      "csv_model": null,
+      "name": "8B CPT yardstick (U3)",
+      "body": "~8B",
+      "total": "Open base",
+      "tokens": "100B",
+      "roTok": "40B",
+      "uniqueRo": "≥10B",
+      "hours": 3400,
+      "flop": "—",
+      "note": "Mandatory before 8B scratch",
+      "route": "EuroHPC"
+    },
+    {
+      "csv_model": "8B, minimum",
+      "name": "8B minimum",
+      "body": "6.95–6.98B",
+      "total": "7.73–7.77B untied",
+      "tokens": "160B",
+      "roTok": "64B",
+      "uniqueRo": "≥16B",
+      "hours": 5400,
+      "flop": "7.68e21",
+      "note": "Needs multi-node cluster",
+      "route": "EuroHPC AI4Sci"
+    },
+    {
+      "csv_model": "8B, mid-length",
+      "name": "8B mid-length",
+      "body": "6.95–6.98B",
+      "total": "7.73–7.77B untied",
+      "tokens": "375B",
+      "roTok": "150B",
+      "uniqueRo": "≥40B",
+      "hours": 12600,
+      "flop": "1.8e22",
+      "note": "~8 days @ 64 GPUs",
+      "route": "EuroHPC AI4Sci"
+    },
+    {
+      "csv_model": "8B, modern practice",
+      "name": "8B modern practice",
+      "body": "6.95–6.98B",
+      "total": "7.73–7.77B untied",
+      "tokens": "1T",
+      "roTok": "400B",
+      "uniqueRo": "≥100B",
+      "hours": 34000,
+      "flop": "4.8e22",
+      "note": "~11 days @ 128 GPUs (<10^23)",
+      "route": "EuroHPC AI4Sci",
+      "highlight": true
+    }
   ]
 }
   </script>

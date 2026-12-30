@@ -18,7 +18,7 @@ distillation/post-training, and Apache 2.0 public release. Canonical costs come 
 ```mermaid
 flowchart TD
     subgraph S0["STAGE 0 · DONE BASELINE (YOU ARE HERE — 30 Dec 2026)"]
-        DONE["F0/F1 scaffold + provenance · D0 5-stage pipeline (741k docs / 2.53B chars)<br/>T0/T1/X2 6 tokenizers gated + bpe-96k-ro70 provisionally frozen (5x 150M H100 runs)<br/>M1–M4 nanotron + QK-norm + Qwen3ForCausalLM parity · E0–E2 ro_bpb + E10 serving efficiency<br/>R1–R3 Hub publish tools · 460+ tests passing"]
+        DONE["F0–F2 scaffold, provenance & CI · D0/D2/S1 5-stage pipeline, para dedup & HTML/PDF extract<br/>T0/T1/X2 6 tokenizers gated + bpe-96k-ro70 provisionally frozen (5x 150M H100 runs; X3 running)<br/>M1–M6 nanotron + QK-norm + Qwen3ForCausalLM parity + cooldown/scaling fit + LM-head costs<br/>E0–E3/E8–E10 ro_bpb, 100 grammar pairs, diacritics probe, gate table, serving efficiency · R1–R3 + export/ · 520+ tests"]
     end
 
     subgraph S1["STAGE 1 · PARALLEL FOUNDATIONS: DATA, EVAL & INFRA (Jan–Feb 2027)"]
@@ -120,7 +120,7 @@ flowchart TD
     subgraph P0["Phase 0 · Foundation"]
         F0["F0 Scaffold (done)"]
         F1["F1 Run provenance (done)"]
-        F2["F2 CI, ruff, LICENSE/NOTICE"]
+        F2["F2 CI, ruff, LICENSE/NOTICE (done)"]
         F3["F3 Typing & structured logging"]
         F4["F4 Mutation testing (opt)"]
         F5["F5 Spec Kit upkeep"]
@@ -131,11 +131,11 @@ flowchart TD
 
     subgraph P12["Phases 1–2 · Data Pipeline & Sources"]
         D0["D0 Pipeline core (done)"]
-        S1["S1 HTML/PDF extract + diacritic check"]
+        S1["S1 HTML/PDF extract + diacritic check (done)"]
         S2["S2 Institutional crawl"]
         S3["S3 Institutional on + legal gate rerun"]
         D1["D1 Gold set & filter calibration"]
-        D2["D2 Para dedup & legal boilerplate"]
+        D2["D2 Para dedup & legal boilerplate (done)"]
         D3["D3 Slurm cluster execution"]
         S4["S4 / X1 Exp 1 at scale (FineWeb-2, HPLT, CulturaX, FuLG, FinePDFs)"]
         D4["D4 Quality classifier & tiers (≥30B Ro)"]
@@ -171,13 +171,13 @@ flowchart TD
         E0["E0 Runner & EN suites (done)"]
         E1["E1 Eval provenance & byte-norm MC (done)"]
         E2["E2 ro_bpb evaluator (done)"]
-        E3["E3 100 grammar minimal pairs"]
+        E3["E3 100 grammar minimal pairs (done)"]
         E4["E4 GRILE, RoMath, WWTBM-Ro"]
         E5["E5 ~200 private fresh questions"]
         E6["E6 OpenLLM-Ro & GMTW-Ro"]
         E7["E7 Decontamination ON (13w + folded)"]
-        E8["E8 Gen diacritics (DER/WDER + non-ambiguous ASCII probe)"]
-        E9["E9 Gate comparison & paired bootstrap"]
+        E8["E8 Gen diacritics (DER/WDER + non-ambiguous ASCII probe) (done)"]
+        E9["E9 Gate comparison & paired bootstrap (done)"]
         E10["E10 Serving efficiency & KV benchmark (done)"]
         F1 --> E1 --> E2
         E1 --> E10
@@ -197,8 +197,8 @@ flowchart TD
         M2["M2 Tokenized shards (done)"]
         M3["M3 Launch & manifest (done)"]
         M4["M4 nanotron → Qwen3ForCausalLM parity (done)"]
-        M5["M5 Cooldown branches & scaling fit"]
-        M6["M6 Output-layer FLOPs in costs.py"]
+        M5["M5 Cooldown branches & scaling fit (done)"]
+        M6["M6 Output-layer FLOPs in costs.py (done)"]
         F1 --> M1 --> M2 --> M3
         M1 --> M4
         M1 --> M6
@@ -299,8 +299,8 @@ flowchart TD
     classDef ms fill:#fef3c7,stroke:#d97706,color:#78350f
     classDef scale fill:#f3e8ff,stroke:#7c3aed,color:#3b0764
     classDef opt fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:4 3,color:#374151
-    class F0,F1,D0,T0,T1,E0,E1,E2,E10,M1,M2,M3,M4,MA,X2,R1,R2,R3 done
-    class F2,F3,F5,S1,S2,S3,S4,S5,S6,S7,D1,D2,D3,D4,D5,D6,T2,T3,E3,E4,E5,E6,E7,E8,E9,M5,M6,X3,X4,X5,X6,X7,X9,R4,R5,R6,R7,R8 prog
+    class F0,F1,F2,D0,D2,S1,T0,T1,E0,E1,E2,E3,E8,E9,E10,M1,M2,M3,M4,M5,M6,MA,X2,R1,R2,R3 done
+    class F3,F5,S2,S3,S4,S5,S6,S7,D1,D3,D4,D5,D6,T2,T3,E4,E5,E6,E7,X3,X4,X5,X6,X7,X9,R4,R5,R6,R7,R8 prog
     class MB,MC,MD,ME,G1,G2 ms
     class U1,U2_3B,U3,U2_8B,U4 scale
     class F4,T4,X8 opt
