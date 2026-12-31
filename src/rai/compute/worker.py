@@ -18,6 +18,7 @@ import sys
 import threading
 from collections.abc import Callable
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -89,6 +90,39 @@ def probe_tailscale_ip() -> str:
     except OSError:
         pass
     return ""
+
+
+def parse_active_hours(window: str) -> tuple[int, int]:
+    """Parse an `HH:MM-HH:MM` active window into `(start_minute, end_minute)` in `[0, 1439]`."""
+    parts = window.strip().split("-")
+    if len(parts) != 2:
+        raise ValueError(f"active_hours must use 'HH:MM-HH:MM' format, got {window!r}")
+
+    def _to_min(tok: str) -> int:
+        hm = tok.strip().split(":")
+        if len(hm) != 2:
+            raise ValueError(f"invalid time {tok!r} in active_hours {window!r}")
+        h, m = int(hm[0]), int(hm[1])
+        if not (0 <= h <= 23 and 0 <= m <= 59):
+            raise ValueError(f"time out of range in active_hours {window!r}")
+        return h * 60 + m
+
+    return _to_min(parts[0]), _to_min(parts[1])
+
+
+def is_within_active_hours(window: str | None, now: datetime | None = None) -> bool:
+    """Return True if `now` falls inside `window` (`HH:MM-HH:MM`), supporting overnight wrap-around."""
+    if not window or not window.strip():
+        return True
+    start_m, end_m = parse_active_hours(window)
+    current = now if now is not None else datetime.now(UTC)
+    cur_m = current.hour * 60 + current.minute
+    if start_m == end_m:
+        return True
+    if start_m < end_m:
+        return start_m <= cur_m < end_m
+    # Overnight window (e.g. 23:00-07:00)
+    return cur_m >= start_m or cur_m < end_m
 
 
 def probe_cache_free_gb(cache_dir: Path) -> float:
@@ -237,6 +271,9 @@ class WorkerAgent:
         poll_interval_seconds: float = 10.0,
         heartbeat_interval_seconds: float = 30.0,
         gloo_ifname: str = "tailscale0",
+        active_hours: str | None = None,
+        max_job_seconds: int | None = None,
+        now_fn: Callable[[], datetime] | None = None,
         dry_run: bool = False,
         gpus: list[GpuDevice] | None = None,
         tailscale_ip: str | None = None,
@@ -251,6 +288,13 @@ class WorkerAgent:
         self.poll_interval_seconds = poll_interval_seconds
         self.heartbeat_interval_seconds = heartbeat_interval_seconds
         self.gloo_ifname = gloo_ifname
+        self.active_hours = active_hours.strip() if active_hours else None
+        if self.active_hours:
+            parse_active_hours(self.active_hours)
+        if max_job_seconds is not None and max_job_seconds < 1:
+            raise ValueError(f"max_job_seconds must be >= 1, got {max_job_seconds}")
+        self.max_job_seconds = max_job_seconds
+        self._now_fn = now_fn or (lambda: datetime.now(UTC))
         self.dry_run = dry_run
         self.hostname = hostname or socket.gethostname()
         self.gpus = gpus if gpus is not None else probe_gpus()
@@ -399,22 +443,43 @@ class WorkerAgent:
 
         env = {**os.environ, **extra_env}
         log_path = work_dir / "worker_job.log"
+        timed_out = False
         with log_path.open("wb") as log_file:
             proc = subprocess.Popen(argv, env=env, stdout=log_file, stderr=subprocess.STDOUT)
             self._active_proc = proc
-            rc = proc.wait()
-            self._active_proc = None
+            try:
+                rc = proc.wait(timeout=self.max_job_seconds)
+            except subprocess.TimeoutExpired:
+                timed_out = True
+                proc.terminate()
+                try:
+                    proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                    proc.wait()
+                rc = -1
+            finally:
+                self._active_proc = None
 
         artifacts = [p for p in [log_path, *expected_files] if p.is_file()]
+        if timed_out:
+            return ExecutionResult(
+                ok=False,
+                summary={"returncode": rc, "timed_out": True, "max_job_seconds": self.max_job_seconds},
+                artifact_paths=artifacts,
+                error=f"job exceeded volunteer max_job_seconds ({self.max_job_seconds}s)",
+            )
         if rc != 0:
             tail = log_path.read_text(encoding="utf-8", errors="replace")[-1500:]
             return ExecutionResult(ok=False, summary={"returncode": rc}, artifact_paths=artifacts, error=tail)
         return ExecutionResult(ok=True, summary={"returncode": 0}, artifact_paths=artifacts)
 
     def run_once(self) -> bool:
-        """Claim and execute a single job if available. Returns True if a job was processed."""
+        """Claim and execute a single job if available and within `active_hours`. Returns True if a job ran."""
         if not self.worker_id:
             self.register()
+        if not is_within_active_hours(self.active_hours, now=self._now_fn()):
+            return False
         job = self.claim()
         if job is None:
             return False
@@ -438,6 +503,8 @@ class WorkerAgent:
             summary = {**result.summary, "uploaded_artifacts": uploaded}
             if result.ok:
                 self.report(job.id, status="completed", result_summary=summary)
+            elif result.summary.get("timed_out"):
+                self.report(job.id, status="cancelled", result_summary=summary, error=result.error)
             else:
                 self.report(job.id, status="failed", result_summary=summary, error=result.error or "job failed")
         except Exception as exc:

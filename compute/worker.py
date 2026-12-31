@@ -22,6 +22,17 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--cache-dir", type=Path, default=Path(os.environ.get("RAI_CACHE_DIR", "/cache")))
     ap.add_argument("--gpu-tier", default=os.environ.get("RAI_GPU_TIER", "default"))
     ap.add_argument("--gloo-ifname", default=os.environ.get("GLOO_SOCKET_IFNAME", "tailscale0"))
+    ap.add_argument(
+        "--active-hours",
+        default=os.environ.get("RAI_ACTIVE_HOURS", "") or None,
+        help="Optional UTC window 'HH:MM-HH:MM' when this worker may claim jobs (e.g. '23:00-07:00')",
+    )
+    ap.add_argument(
+        "--max-job-seconds",
+        type=int,
+        default=int(os.environ["RAI_MAX_JOB_SECONDS"]) if os.environ.get("RAI_MAX_JOB_SECONDS") else None,
+        help="Hard per-job runtime cap in seconds before cleanly cancelling",
+    )
     ap.add_argument("--poll-interval", type=float, default=10.0)
     ap.add_argument("--heartbeat-interval", type=float, default=30.0)
     ap.add_argument("--once", action="store_true", help="Claim and run at most one job, then exit")
@@ -43,6 +54,8 @@ def main(argv: list[str] | None = None) -> int:
         poll_interval_seconds=args.poll_interval,
         heartbeat_interval_seconds=args.heartbeat_interval,
         gloo_ifname=args.gloo_ifname,
+        active_hours=args.active_hours,
+        max_job_seconds=args.max_job_seconds,
         dry_run=args.dry_run,
     )
     if args.once:

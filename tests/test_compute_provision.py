@@ -31,7 +31,14 @@ def test_compose_cloud_init_and_workflow_are_valid_yaml():
 
     wf = yaml.safe_load((ROOT / ".github" / "workflows" / "build-worker.yml").read_text(encoding="utf-8"))
     assert "build-coordinator" in wf["jobs"]
-    assert "build-worker" in wf["jobs"]
+    assert "build-worker-cuda" in wf["jobs"]
+    assert "build-worker-rocm" in wf["jobs"]
+    assert wf["permissions"]["id-token"] == "write"
+    assert wf["permissions"]["attestations"] == "write"
+    for job_name in ("build-coordinator", "build-worker-cuda", "build-worker-rocm"):
+        steps = wf["jobs"][job_name]["steps"]
+        assert any(s.get("uses", "").startswith("actions/attest-build-provenance@") for s in steps)
+    assert (DEPLOY_COMPUTE / "worker.rocm.Dockerfile").is_file()
 
 
 def test_tailscale_acl_blocks_worker_ssh_and_allows_lighthouse():

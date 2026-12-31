@@ -204,16 +204,17 @@ uv run python compute/ctl.py swarm stop rai-3b-diloco-01
 ## 4. Volunteer Onboarding Guide (3 Minutes)
 
 ### Prerequisites
-- Linux machine (or WSL2) with an NVIDIA GPU (≥12 GB VRAM for evals/150M–500M; ≥24 GB for 1B–3B)
-- Docker + [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)
+- Linux machine (or WSL2) with an **NVIDIA GPU** (CUDA + [NVIDIA Container Toolkit](https://docs.nvidia.com/datacenter/cloud-native/container-toolkit/latest/install-guide.html)) or **AMD GPU** (ROCm `/dev/kfd` + `/dev/dri`) — ≥12 GB VRAM for evals/150M–500M; ≥24 GB for 1B–3B
+- Docker Engine
 - Two tokens provided by the Rai operator: `TS_AUTHKEY` and `RAI_WORKER_TOKEN`
 
 ### Security Guarantees for Volunteers
 - **No SSH access** to your machine.
 - Runs inside a sandboxed container with access **only** to your GPU and a dedicated Docker volume (`rai-cache`).
+- Every published image (`rai-worker`, `rai-worker-rocm`, `rai-coordinator`) includes a signed **GitHub Artifact Attestation** (`actions/attest-build-provenance`); set `RAI_VERIFY_ATTESTATION=true` in `join.sh` to verify provenance automatically via `gh attestation verify` before starting.
 - Stop or remove at any time with `docker rm -f rai-worker`.
 
-### One-Command Start
+### One-Command Start (Auto-detects CUDA or ROCm)
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/pax-k/rai/main/deploy/compute/join.sh | \
@@ -223,18 +224,30 @@ curl -fsSL https://raw.githubusercontent.com/pax-k/rai/main/deploy/compute/join.
   bash
 ```
 
-Or invoke `docker run` directly:
+### Optional Resource, Schedule & Verification Controls
+
+Volunteers can cap resource usage, restrict runtime to off-peak hours (UTC), pin a specific GPU, or verify image provenance:
 
 ```bash
-docker run -d --name rai-worker --restart unless-stopped \
-  --gpus all --ipc=host --shm-size=16g \
-  --cap-add=NET_ADMIN --device=/dev/net/tun \
-  -v rai-cache:/cache \
-  -e TS_AUTHKEY="tskey-auth-..." \
-  -e RAI_WORKER_TOKEN="rai_w_..." \
-  -e RAI_COORDINATOR="https://coord.yourdomain.ro" \
-  ghcr.io/rai-llm/rai-worker:latest
+curl -fsSL https://raw.githubusercontent.com/pax-k/rai/main/deploy/compute/join.sh | \
+  TS_AUTHKEY="tskey-auth-..." \
+  RAI_WORKER_TOKEN="rai_w_..." \
+  RAI_COORDINATOR="https://coord.yourdomain.ro" \
+  RAI_BACKEND="auto" \
+  RAI_GPU_DEVICES="device=0" \
+  RAI_MAX_RAM="32g" \
+  RAI_MAX_CPUS="8" \
+  RAI_ACTIVE_HOURS="23:00-07:00" \
+  RAI_MAX_JOB_SECONDS="14400" \
+  RAI_VERIFY_ATTESTATION="true" \
+  bash
 ```
+
+- `RAI_BACKEND`: `auto` (default), `cuda` (`ghcr.io/rai-llm/rai-worker:latest`), or `rocm` (`ghcr.io/rai-llm/rai-worker-rocm:latest`).
+- `RAI_GPU_DEVICES`: NVIDIA GPU selector (`all` or `device=0`, `device=0,1`).
+- `RAI_MAX_RAM` / `RAI_MAX_CPUS`: Docker `--memory` and `--cpus` hard caps.
+- `RAI_ACTIVE_HOURS`: `HH:MM-HH:MM` UTC window (supports overnight wrap-around like `23:00-07:00`); outside the window, the worker stays idle and does not claim new jobs.
+- `RAI_MAX_JOB_SECONDS`: hard per-job timeout; if exceeded, the worker cleanly stops the child process and releases the slot back to the queue.
 
 View worker logs: `docker logs -f rai-worker`
 
