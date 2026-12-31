@@ -183,9 +183,14 @@ def test_m5_cooldown_plan_and_scaling_fit(tmp_path: Path) -> None:
 
 
 def test_d1_calibration_and_d2_para_dedup_legal_stripper() -> None:
+    clean_ro = (
+        "Acesta este un articol enciclopedic amplu în limba română despre istoria științei, "
+        "cercetarea modernă și dezvoltarea tehnologiilor de procesare a limbajului natural. "
+        "Textul conține suficiente caractere pentru a trece filtrul implicit de lungime minimă."
+    )
     rep = evaluate_line_filter(
         [
-            {"text": "Acesta este un articol normal în limba română despre știință.", "keep": True, "slice": "wiki"},
+            {"text": clean_ro, "keep": True, "slice": "wiki"},
             {"text": "Acceptă cookie-uri pentru a continua", "keep": False, "slice": "web"},
         ]
     )
