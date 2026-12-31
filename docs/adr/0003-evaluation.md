@@ -55,14 +55,9 @@ Neurograf's evaluation shows why the rules above are needed
   same items is tighter than comparing two separate intervals.
 
 ## Open items
-- Add the Romanian task configs under `eval/tasks/`, after checking each dataset's licence; check
-  reuse of Apache-2.0 task plugins from `Romanian-AI-Initiative/evaluation` (G4) where aligned.
-- Build the 100-item grammar probe (`ro_grammar_pairs`): counterbalanced minimal pairs with a shared
-  prefix and a correct/incorrect continuation, reporting raw log-likelihood, byte-normalised
-  log-likelihood and preference flip rate.
-- Export each Romanian task's items to `eval/decontam/` (question, solution and answer fields
-  checked separately, plus diacritic-folded matching) so the pipeline's decontamination step reads
-  them (ADR 0001); weigh fresh items most.
+- Partial (`E4`–`E6`): task YAML scaffolds and Romanian numerical/format normalisers are in place under `eval/tasks/` (8 task directories); dataset licence checks (`GRILE`, `RoMath`, `WWTBM-Ro`) and private fresh-set authoring (`E5`) remain pending. Check reuse of Apache-2.0 task plugins from `Romanian-AI-Initiative/evaluation` (G4) where aligned.
+- Done (`E3`): 100-item grammar minimal-pair probe (`eval/tasks/ro_grammar_pairs/`), with counterbalanced pairs, phenomenon tags, raw vs. byte-normalised log-likelihood, preference flip rate, and negative-control validators.
+- Partial (`E7`): `eval/export_decontam.py` (per-field `question`/`solution`/`answer` export) and the diacritic-folded matching channel in `src/rai/steps.py` are implemented; full export to `eval/decontam/` and enabling in 1B pipeline configs waits on `E4`/`E5`. Weigh fresh items most.
 - For post-training / instruct releases (roadmap `U4`), add two-axis Safety & Robustness evaluation
   (Security × Task Utility, Secure Task Completion Rate, multi-seed consistency and always-refuse /
   irrelevant negative controls, e.g. `rai-eval-sec` / `ro_injection`), and adopt a domain-evaluation

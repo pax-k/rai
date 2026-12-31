@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ROADMAP_MD = ROOT / "docs/roadmap.md"
 DIAGRAMS_MD = ROOT / "docs/diagrams.md"
 BLUEPRINT_HTML = ROOT / "docs/blueprint.html"
+SPACE_HTML = ROOT / "spaces/rai-blueprint/index.html"
 ARCH_BENCH_MD = ROOT / "docs/architecture-benchmark.md"
 COSTS_CSV = ROOT / "docs/inventory/cost-estimates.csv"
 
@@ -149,3 +150,11 @@ def test_diagrams_mermaid_blocks_are_well_formed():
         quotes = body.count('"')
         assert opens == ends, f"docs/diagrams.md mermaid block {idx}: unbalanced subgraphs ({opens} vs {ends})"
         assert quotes % 2 == 0, f"docs/diagrams.md mermaid block {idx}: unbalanced double quotes ({quotes})"
+
+
+def test_blueprint_html_and_hf_space_are_identical():
+    assert SPACE_HTML.is_file(), f"missing HF Space blueprint mirror: {SPACE_HTML}"
+    assert SPACE_HTML.read_text(encoding="utf-8") == BLUEPRINT_HTML.read_text(encoding="utf-8"), (
+        "spaces/rai-blueprint/index.html differs from docs/blueprint.html; "
+        "run .agents/skills/sync-blueprint/scripts/sync_blueprint.py --apply"
+    )

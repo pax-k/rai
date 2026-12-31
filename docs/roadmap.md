@@ -1,6 +1,6 @@
 # Technical roadmap
 
-Status: proposed (updated 30 December 2026)
+Status: proposed (updated 31 December 2026)
 
 What has to be built, in what order, to go from this repository to a trained, scored and released
 Romanian model. It lists the technical work only; people, dates, funding and partners are in the
@@ -21,11 +21,11 @@ Decisions live in the [ADRs](adr/README.md); this file never overrides one.
   so the two cannot drift.
 - **Status**: done, in progress, partial, next, planned, optional, conditional.
 - **Experiments** keep the numbers of the [prototype plan](plan/prototype-2027.md#experiments-in-order)
-  (experiment 1 to 8).
+  (experiment 1 to 9).
 
 ## Where things stand
 
-| Phase | State (30 December 2026) |
+| Phase | State (31 December 2026) |
 |---|---|
 | 0. Foundation | Scaffold (`F0`), run provenance (`F1`), and CI/hygiene (`F2`: `.github/workflows/ci.yml`, ruff, Hypothesis profiles, smoke E2E) done; `src/rai/log.py` (`F3` partial); `tests/test_docs_sync.py` guards roadmap/diagram/blueprint sync |
 | 1. Data pipeline | All five stages run end to end (full run: 741,476 documents, 2.53B characters); `D2` (paragraph dedup + legal boilerplate) done; `D1` calibration, `D5` tagger/benchmark, `D6` extended PII partial; `D3`/`D4` planned |
@@ -225,20 +225,25 @@ guards in code.
 
 ## Next specs, in order
 
-The priority is choosing the vocabulary (T2): experiment 2 at 150M, then its 500M confirmation.
+Milestone A, foundation (`F0`–`F2`), training infrastructure (`M1`–`M6`), core evaluation (`E0`–`E3`,
+`E8`–`E10`), and the first two 150M experiments (`X2` vocabulary choice → `bpe-96k-ro70`; `X3`
+Romanian share → `50%` Ro) are done. The next priority is locking the remaining 150M ablations and
+corpus supply before the 500M confirmation (`X5`) and final tokenizer freeze (`T3`).
 
-1. **F1 run provenance**: done ([spec 002](../specs/002-run-provenance/spec.md)); every later item writes a manifest with `rai.manifest`.
-2. **M1 training scaffold**, **E1 eval provenance** and **S5 at the 150M volume** (done), in parallel. Experiment 2's arms are the three ro70 candidates.
-3. **M2 tokenized shards**, **M4 checkpoint conversion**, **E2 `ro_bpb`** and the provisional **S7**
-   (same documents for every vocabulary arm, held-out documents excluded), in parallel.
-4. **M3 launch and run manifest**: milestone A, the first 150M run.
-5. **X2**: three 150M runs and a second seed for the best; the smallest vocabulary within noise of the
-   best is the provisional choice.
-6. **S4** (enough of FineWeb-2 and HPLT for at least 1B unique Romanian tokens) and **D5**, then X3 and
-   X4, then **X5** at 500M; **T3** freezes the vocabulary (milestone B).
-7. Meanwhile, off the critical path: **F2** (CI and licence), **E4** and **E5** (native tasks and the fresh set, which the
-   baselines and decontamination need). Baseline scoring (X7) can start on the English suites and
-   `ro_bpb` as soon as E1 and E2 exist.
+1. **D5 diacritic restoration benchmark** and **X4 diacritics arms at 150M**: run the fast-tagger vs.
+   ByT5 benchmark on real Romanian text (`D5`), then run the `keep`/`drop`/`restore` 150M arms (`X4`).
+2. **X9 pre-500M recipe ablations at 150M**: test WSD decay floor (`0.0` vs `0.05×`), `1-sqrt` vs
+   `linear` decay, and `--exclude-embed-wd` (~12–18 H100-hours) before locking `X5` and `X6`.
+3. **S4 (Experiment 1 at scale)**: process FineWeb-2, HPLT, CulturaX, FuLG, and FinePDFs-Edu through
+   prepare and dedup for ≥1B unique Romanian tokens (and tune the domain cap), unblocking `X5` and `D4`.
+4. **X5 (500M confirmation)** and **T3 final freeze (milestone B)**: retrain the tokenizer with
+   `--quota-config` (~65% Ro mixing web + wiki/legal/`finepdfs-edu`, ~20% En, ~10% code, ~5% maths),
+   confirm `96k` vs `128k` and winning `X3`/`X4`/`X9` settings at 500M, then publish `R4` (after `S6`).
+5. **Milestone C & X6 (1B prototype run)**: finish `D1` calibration, `D4` quality tiers, `S5` 1B
+   non-Ro volume, `E7` decontamination ON, and `S6` licence verification, then train the 1B model.
+6. Meanwhile, off the critical path: finish **E4**–**E6** dataset licence checks and private fresh
+   question authoring (`E5`), run **S2**/**S3** institutional collection, and score baselines (**X7**)
+   as tasks become ready.
 
 ## Keeping this file current
 

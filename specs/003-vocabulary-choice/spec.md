@@ -7,7 +7,7 @@
 **Status**: Draft
 
 **Input**: Approved plan "Vocabulary choice (experiment 2) and provisional tokenizer release"
-(`VOCABULARY_CHOICE_AND_TOKENIZER_PLAN.md`). It merges roadmap items M1, M2, M3, M4, E1, E2,
+(`docs/plan/VOCABULARY_CHOICE_AND_TOKENIZER_PLAN.md`). It merges roadmap items M1, M2, M3, M4, E1, E2,
 S7 (provisional), X2, T3 (provisional) and R2–R4 (tokenizer only) into one spec, because experiment 2
 needs all of them and none is useful alone.
 

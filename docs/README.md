@@ -12,18 +12,26 @@ The plan, decisions and resources for the Romanian LLM. Start with the overview,
 | [roadmap.md](roadmap.md) | Technical roadmap: phases, specs, milestones and the critical path to the first 150M run |
 | [plan/prototype-2027.md](plan/prototype-2027.md) | Prototype plan, February to April 2027: workstreams, experiments, the April gate |
 | [plan/public-release-demo.md](plan/public-release-demo.md) | End-to-end public release and demo playbook (post-training, export, API gateway, SDK) |
+| [plan/community-compute.md](plan/community-compute.md) | Community GPU compute network implementation plan (coordinator, workers, DiLoCo) |
+| [plan/VOCABULARY_CHOICE_AND_TOKENIZER_PLAN.md](plan/VOCABULARY_CHOICE_AND_TOKENIZER_PLAN.md) | Experiment 2 vocabulary choice and provisional tokenizer freeze plan |
 | [inference-infrastructure.md](inference-infrastructure.md) | Inference serving architecture, KV-cache sizing ladder, open-source AI gateway comparison, and `rai-150m-base` operational lessons |
+| [compute-network.md](compute-network.md) | Community GPU compute network: Ubuntu 24.04 VPS provisioning, Tailscale ACLs, sole-operator CLI, Docker worker onboarding, and `torchft` + `torchtitan` DiLoCo |
+| [independent-evaluation.md](independent-evaluation.md) | Independent evaluation protocol and external reproducibility checks |
 | [sft-toolkit-interop.md](sft-toolkit-interop.md) | SFT dataset quality & `Romanian-AI-Initiative/sft-quality-toolkit` interoperability guide (zero-dep sync manifest, blind G4 index spec, Karina Issue #2 rubric & IAA) |
 | [blood-acceleration-candidates.md](blood-acceleration-candidates.md) | Exploratory tiering of `rai` components worth rewriting in Blood (`blood-lang.org`), grounded in `outputs/full_run.log` timings |
 | [decisions/log.md](decisions/log.md) | Every decision with the options weighed and the evidence |
 | [decisions/sources.md](decisions/sources.md) | Sources behind the decision log |
-| [adr/](adr/README.md) | One architecture decision record per choice |
+| [adr/](adr/README.md) | One architecture decision record per choice (0001–0010) |
+| [adr/0001-data-pipeline.md](adr/0001-data-pipeline.md) | Data pipeline on datatrove |
+| [adr/0002-tokenizer.md](adr/0002-tokenizer.md) | Own byte-level BPE tokenizer |
+| [adr/0003-evaluation.md](adr/0003-evaluation.md) | One evaluation harness, Romanian and English suites |
 | [adr/0004-training-framework.md](adr/0004-training-framework.md) | Prototype training framework (nanotron) |
 | [adr/0005-architecture-and-size-ladder.md](adr/0005-architecture-and-size-ladder.md) | Architecture and size ladder |
 | [adr/0006-prototype-mix-and-april-gate.md](adr/0006-prototype-mix-and-april-gate.md) | Prototype mix and the April gate |
 | [adr/0007-hugging-face-hub.md](adr/0007-hugging-face-hub.md) | Releases on the Hugging Face Hub |
 | [adr/0008-development-process.md](adr/0008-development-process.md) | Development process: Spec Kit and property tests |
 | [adr/0009-inference-infrastructure.md](adr/0009-inference-infrastructure.md) | Inference infrastructure: vLLM / llama.cpp, hardened OpenAI gateway, KV cache, multi-target export, observability |
+| [adr/0010-community-compute-and-diloco.md](adr/0010-community-compute-and-diloco.md) | Community compute network and DiLoCo (`torchft` + `torchtitan`) |
 | [../.specify/memory/constitution.md](../.specify/memory/constitution.md) | Constitution: the rules every spec, plan and change is checked against |
 | [diagrams.md](diagrams.md) | Diagrams: end-to-end master blueprint (executive + granular per-ID), sovereignty ladder, roadmap and gate, timeline, pipeline, layers, size ladder, consortium, capabilities |
 | [blueprint.html](blueprint.html) | Offline interactive end-to-end blueprint (executive flow, clickable per-ID dependency highlighter, live H100 cost & data supply calculator); synced by `tests/test_docs_sync.py` |

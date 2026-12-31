@@ -9,7 +9,7 @@ elsewhere; follow the links for the reasoning and the numbers.
 
 ## End-to-end master blueprint (executive view)
 
-The full journey from the current baseline (30 December 2026) through the April gate, 3B and 8B scale-up,
+The full journey from the current baseline (31 December 2026) through the April gate, 3B and 8B scale-up,
 distillation/post-training, and Apache 2.0 public release. Canonical costs come from
 [`inventory/cost-estimates.csv`](inventory/cost-estimates.csv); architecture and recipe gates come from
 [ADR 0004](adr/0004-training-framework.md), [ADR 0005](adr/0005-architecture-and-size-ladder.md),
@@ -17,20 +17,20 @@ distillation/post-training, and Apache 2.0 public release. Canonical costs come 
 
 ```mermaid
 flowchart TD
-    subgraph S0["STAGE 0 · DONE BASELINE (YOU ARE HERE — 30 Dec 2026)"]
-        DONE["F0–F2 scaffold, provenance & CI · D0/D2/S1 5-stage pipeline, para dedup & HTML/PDF extract<br/>T0/T1/X2 6 tokenizers gated + bpe-96k-ro70 provisionally frozen (5x 150M H100 runs; X3 running)<br/>M1–M6 nanotron + QK-norm + Qwen3ForCausalLM parity + cooldown/scaling fit + LM-head costs<br/>E0–E3/E8–E10 ro_bpb, 100 grammar pairs, diacritics probe, gate table, serving efficiency · R1–R3 + export/ · 520+ tests"]
+    subgraph S0["STAGE 0 · DONE BASELINE (YOU ARE HERE — 31 Dec 2026)"]
+        DONE["F0–F2 scaffold, provenance & CI · D0/D2/S1 5-stage pipeline, para dedup & HTML/PDF extract<br/>T0/T1/X2/X3 6 tokenizers gated + bpe-96k-ro70 provisionally frozen (5x 150M H100 runs) + Exp 3 Ro share done (50% Ro wins)<br/>M1–M6 nanotron + QK-norm + Qwen3ForCausalLM parity + cooldown/scaling fit + LM-head costs<br/>E0–E3/E8–E10 ro_bpb, 100 grammar pairs, diacritics probe, gate table, serving efficiency · R1–R3 + export/ · 555+ tests"]
     end
 
     subgraph S1["STAGE 1 · PARALLEL FOUNDATIONS: DATA, EVAL & INFRA (Jan–Feb 2027)"]
         direction LR
-        D_TRK["Data & Licences (S1–S6, D1–D6) · CPU / Slurm<br/>S1 trafilatura + docling PDFs (diacritic check)<br/>S2/S3 institutional crawl (laws, M.Of., Parliament)<br/>S4 Exp 1 at scale: FineWeb-2 + HPLT + CulturaX + FuLG + FinePDFs-Edu<br/>D1 gold-set calibration · D2 para dedup · D4 quality classifier (≥30B Ro)<br/>D5 diacritic restoration (tagger vs ByT5, DER/WDER) · D6 extended PII · S5 non-Ro 1B · S6 licences"]
-        E_TRK["Native Eval & Baselines (E3–E9, X7) · ~150–300 H100h ($375–$1.2k)<br/>E3 100 grammar minimal pairs · E4 GRILE, RoMath, WWTBM-Ro<br/>E5 ~200 private fresh questions · E6 OpenLLM-Ro + GMTW-Ro<br/>E7 decontamination ON (13-word + diacritic-folded) · E8 gen DER/WDER + ASCII probe<br/>X7 score Neurograf 560M/1.5B, RoBaseLM-S/M, LLMic-3B, EuroLLM-9B / Qwen3-8B"]
-        I_TRK["Governance, CI & Compute (F2–F3, M5–M6)<br/>20 Jan strategy sign-off · 31 Jan bridge GPUs + EuroHPC app (UTCN)<br/>F2 CI + ruff + LICENSE/NOTICE · M5 cooldown scaling fit · M6 LM-head cost<br/>Feb: start native Romanian post-training seed collection"]
+        D_TRK["Data & Licences (S2–S6, D1, D3–D6) · CPU / Slurm<br/>S2/S3 institutional crawl (laws, M.Of., Parliament)<br/>S4 Exp 1 at scale: FineWeb-2 + HPLT + CulturaX + FuLG + FinePDFs-Edu<br/>D1 gold-set calibration · D3 Slurm execution · D4 quality classifier (≥30B Ro)<br/>D5 diacritic restoration (tagger vs ByT5, DER/WDER) · D6 extended PII · S5 non-Ro 1B · S6 licences"]
+        E_TRK["Native Eval & Baselines (E4–E7, X7) · ~150–300 H100h ($375–$1.2k)<br/>E4 GRILE, RoMath, WWTBM-Ro (licence checks + datasets)<br/>E5 ~200 private fresh questions · E6 OpenLLM-Ro + GMTW-Ro<br/>E7 decontamination ON (13-word + diacritic-folded)<br/>X7 score Neurograf 560M/1.5B, RoBaseLM-S/M, LLMic-3B, EuroLLM-9B / Qwen3-8B"]
+        I_TRK["Governance, Typing & Compute (F3, EuroHPC)<br/>20 Jan strategy sign-off · 31 Jan bridge GPUs + EuroHPC app (UTCN)<br/>F3 static typing (py.typed) & structured logging<br/>Feb: start native Romanian post-training seed collection"]
     end
 
     subgraph S2["STAGE 2 · PROTOTYPE EXPERIMENTS & 1B LADDER (Feb–Apr 2027 · Total 500–1,000 H100h / $1.25k–$4k typ.)"]
         direction TB
-        EXP150["150M Ablations (12Lx1024d · 142M body / 240M tied · 3B tok · ~6h body / ~9–12h total per arm)<br/>X3 Ro share 30/40/50% (~18h) · X4 Diacritics keep/drop/restore 100% vs 85–90% natural (~18h)<br/>X9 Recipe: WSD decay→0 / 1-sqrt + --exclude-embed-wd (~12–18h) · X8 opt. Muon (~35h)"]
+        EXP150["150M Ablations (12Lx1024d · 142M body / 240M tied · 3B tok · ~6h body / ~9–12h total per arm)<br/>X4 Diacritics keep/drop/restore 100% vs 85–90% natural (~18h)<br/>X9 Recipe: WSD decay→0 / 1-sqrt + --exclude-embed-wd (~12–18h) · X8 opt. Muon (~35h)"]
         TOK500["Milestone B · Final Tokenizer Freeze (T3 → R4) & 500M Confirmation (X5)<br/>Fix tokenizer/train.py quotas (~65% Ro w/ wiki+legal+FinePDFs-Edu, 20% En, 10% code, 5% math)<br/>X5 500M (20Lx1536d · 503M body / 651M tied · 10B tok · ~21h/run · 40–85h total · ≥1B unique Ro)<br/>Public tokenizer release R4"]
         RUN1B["Milestone C & D · 1B Prototype Run (X6 → E9 → R5–R7)<br/>22Lx2048d · 1.00B body / 1.20B tied · 20B tokens (~8B Ro; 90% main / 10% anneal)<br/>~84 H100h ($210–$336) + M5 cooldown branches · E9 paired-bootstrap table · 1B base + smoke chat"]
         EXP150 --> TOK500 --> RUN1B
@@ -102,8 +102,8 @@ flowchart TD
 | `500M` (single run) | 503M / 651M tied | 10B (4B Ro) | ≥1B | ~21 | $53 | $84 | $168 | Bridge / Cloud |
 | `1B` (April prototype) | 1.00B / 1.20B tied | 20B (~8B Ro) | ≥2B (cleanest tier) | ~84 | $210 | $336 | $672 | Bridge / Cloud |
 | **Whole prototype phase** | 150M–1B + baselines + reruns | — | ≥30B (April gate bar) | **500–1,000** | **$1,250–$2,500** | **$2,000–$4,000** | **$4,000–$8,000** | Bridge / Cloud |
-| `3B` minimum | 2.81B / 3.01B–3.11B tied | 60B (24B Ro) | ≥6B | 760 | $1,900 | $3,040 | $6,080 | Credits / EuroHPC Dev |
-| `3B` longer | 2.81B / 3.01B–3.11B tied | 300B (120B Ro) | ≥30B | 3,800 | $9,500 | $15,200 | $30,400 | EuroHPC Benchmark/Dev |
+| `3B` minimum | 2.81B–2.82B / 3.01B–3.11B tied | 60B (24B Ro) | ≥6B | 760 | $1,900 | $3,040 | $6,080 | Credits / EuroHPC Dev |
+| `3B` longer | 2.81B–2.82B / 3.01B–3.11B tied | 300B (120B Ro) | ≥30B | 3,800 | $9,500 | $15,200 | $30,400 | EuroHPC Benchmark/Dev |
 | `8B` CPT yardstick (`U3`) | ~8B open base | ~100B | ≥25B | ~3,400 | $8,500 | $13,600 | $27,200 | EuroHPC |
 | `8B` minimum | 6.95B–6.98B / 7.73B–7.77B untied | 160B (64B Ro) | ≥16B | 5,400 | $13,500 | $21,600 | $43,200 | EuroHPC AI for Science |
 | `8B` mid-length | 6.95B–6.98B / 7.73B–7.77B untied | 375B (150B Ro) | ≥40B | 12,600 | $31,500 | $50,400 | $100,800 | EuroHPC (8d @ 64 GPUs) |
@@ -215,7 +215,7 @@ flowchart TD
 
     subgraph P6["Phase 6 · Prototype Experiments"]
         X2["X2 Vocab at 150M → bpe-96k-ro70 (done)"]
-        X3["X3 Ro share 30/40/50% at 150M (~18h)"]
+        X3["X3 Ro share 30/40/50% at 150M → 50% Ro (done)"]
         X4["X4 Diacritics keep/drop/restore 100% vs 85–90% (~18h)"]
         X9["X9 Recipe: WSD→0 / 1-sqrt + no-emb-WD (~12–18h)"]
         X8["X8 Muon vs AdamW (~35h, opt)"]
@@ -299,8 +299,8 @@ flowchart TD
     classDef ms fill:#fef3c7,stroke:#d97706,color:#78350f
     classDef scale fill:#f3e8ff,stroke:#7c3aed,color:#3b0764
     classDef opt fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:4 3,color:#374151
-    class F0,F1,F2,D0,D2,S1,T0,T1,E0,E1,E2,E3,E8,E9,E10,M1,M2,M3,M4,M5,M6,MA,X2,R1,R2,R3 done
-    class F3,F5,S2,S3,S4,S5,S6,S7,D1,D3,D4,D5,D6,T2,T3,E4,E5,E6,E7,X3,X4,X5,X6,X7,X9,R4,R5,R6,R7,R8 prog
+    class F0,F1,F2,D0,D2,S1,T0,T1,E0,E1,E2,E3,E8,E9,E10,M1,M2,M3,M4,M5,M6,MA,X2,X3,R1,R2,R3 done
+    class F3,F5,S2,S3,S4,S5,S6,S7,D1,D3,D4,D5,D6,T2,T3,E4,E5,E6,E7,X4,X5,X6,X7,X9,R4,R5,R6,R7,R8 prog
     class MB,MC,MD,ME,G1,G2 ms
     class U1,U2_3B,U3,U2_8B,U4 scale
     class F4,T4,X8 opt
@@ -503,7 +503,7 @@ The whiteboard's "Key numbers" and "Tech stack" panels are not redrawn; their fa
   generated by [`tools/costs.py`](../tools/costs.py)
 - Romanian data available per source: [`inventory/data-sources.csv`](inventory/data-sources.csv)
 - Compute options, funding and partners: [`inventory/`](inventory/README.md)
-- Prototype experiment hours (360–560 H100-hours in total): [prototype plan](plan/prototype-2027.md)
+- Prototype experiment hours (375–580 H100-hours in total, incl. Exp 9): [prototype plan](plan/prototype-2027.md)
 - April gate thresholds: [ADR 0006](adr/0006-prototype-mix-and-april-gate.md)
 - Settled tech stack, one record per choice: [`adr/`](adr/README.md)
 - Options, evidence and sources: [decision log](decisions/log.md) and [sources](decisions/sources.md)

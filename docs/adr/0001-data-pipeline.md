@@ -82,27 +82,23 @@ residual spread and the word mass flagged as degenerate or punctuation-dominated
   set; Gopher's were made for English and [FuLG](https://doi.org/10.48550/arXiv.2407.13657) left them as they were.
 - Only CulturaX is gated (accept its terms on the Hub). FuLG is verified as `faur-ai/fulg` (ODC-BY,
   about 150B tokens).
-- Exact-substring removal for legal boilerplate.
+- Done (`D2`): exact-substring removal for legal boilerplate (`src/rai/steps.py`).
 - A quality score per document, for the top tier used in annealing. Either reuse the public
   [FineWeb2-Edu-Ro](https://doi.org/10.18653/v1/2026.loreslm-1.13) classifier (RoBERT-base; educational value, topic, format and level) after checking its
   licence, or re-annotate with an Apache-2.0 model such as GPT-OSS-120B, since its labels come from
   Gemma-3-12B (see the decision log). Choose the threshold by the volume it keeps (ADR 0006).
 - Rebalance topics with the classifier's topic labels: after filtering, science, maths and technology
   are scarce and finance and gastronomy over-represented ([FineWeb2-Edu-Ro](https://doi.org/10.18653/v1/2026.loreslm-1.13)).
-- Paragraph-level deduplication (exact hashes of paragraphs) before document-level MinHash ([RoBaseLM](https://doi.org/10.3390/ai7020061)).
+- Done (`D2`): paragraph-level deduplication (exact hashes of paragraphs) before document-level MinHash (`src/rai/steps.py`, [RoBaseLM](https://doi.org/10.3390/ai7020061)).
 - Measure what the line filter removes from Wikipedia and legal text on the gold set before the
   prototype mix is frozen.
-- Other identifiers in court text (IBANs, ID card series) if the gold set shows them.
+- Partial (`D6`): other identifiers in court text (IBANs with checksum, Romanian ID card series) — `mask_pii` and property tests are implemented in `src/rai/text.py`; institutional gold-set evidence pending `S2`.
 - Our line rules are milder than Neurograf's medium tier, which drops any line containing a URL or
   bare domain and matches its boilerplate keywords at any length; we drop only mostly-URL lines and
   boilerplate lines up to 120 characters. Its other rules (prices, SKU-like tokens, lines without a
   common Romanian verb form) are not adopted; test them only against the gold set
   ([Neurograf, Appendix A.2](https://arxiv.org/abs/2610.13134)).
-- Decontamination hardening (before freezing the 1B mix, roadmap `E7`): check benchmark fields
-  separately (`question`, `solution`, `answer`) rather than only their concatenation in
-  `rai.io.iter_items`; add a diacritic-folded secondary matching channel so diacritic-stripped web
-  copies of Romanian benchmark items are caught; verify with synthetic tests covering exact,
-  normalised and approximate matches (aligned with the RAI G2–G4 data-integrity protocol).
+- Partial (`E7` — code done, full enablement pending `E4`/`E5`): decontamination hardening before freezing the 1B mix — per-field extraction (`question`, `solution`, `answer`) in `eval/export_decontam.py`, diacritic-folded secondary matching channel in `src/rai/steps.py`, and synthetic tests covering exact, normalised and approximate matches are implemented; populating all `decontamination.paths` in the 1B pipeline config waits on `E4`/`E5` dataset exports.
 - Diacritic restoration (`D5` → `X4`): run restoration before tokenization (never inside the
   tokenizer) on `nearly_diacritic_free` documents (~21–27% of web mass). Benchmark fast
   character/subword taggers (UPB, UTCN, RoBERT, optional two-stage detect-then-restore per

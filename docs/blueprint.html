@@ -152,12 +152,12 @@
       <div class="row">
         <div>
           <div class="row-tight">
-            <span class="badge b-done">YOU ARE HERE · 30 Dec 2026</span>
+            <span class="badge b-done">YOU ARE HERE · 31 Dec 2026</span>
             <span class="badge">Qwen3ForCausalLM isomorphic · Apache 2.0</span>
             <span class="badge">Synced with docs/roadmap.md &amp; tests/test_docs_sync.py</span>
           </div>
           <h1>Rai — End-to-End Master Blueprint (150M → 500M → 1B → 3B → 8B)</h1>
-          <p class="small muted">Canonical execution map from Exp 2 baseline through April Gate, 3B/8B scale-up, licensed teacher distillation, post-training &amp; release. Works 100% offline.</p>
+          <p class="small muted">Canonical execution map from Exp 2 &amp; Exp 3 baseline through April Gate, 3B/8B scale-up, licensed teacher distillation, post-training &amp; release. Works 100% offline.</p>
         </div>
         <div class="row-tight">
           <div class="tabs" role="tablist">
@@ -228,14 +228,14 @@
   <!-- Structured blueprint data parsed by both the UI below and tests/test_docs_sync.py -->
   <script id="blueprint-data" type="application/json">
 {
-  "updated": "2026-12-30",
+  "updated": "2026-12-31",
   "exec_stages": [
     {
       "id": "ST0",
-      "stage": "STAGE 0 · CURRENT BASELINE (30 Dec 2026)",
+      "stage": "STAGE 0 · CURRENT BASELINE (31 Dec 2026)",
       "timing": "Completed",
       "status": "done",
-      "summary": "Working end-to-end prototype infrastructure, provisionally frozen 96k tokenizer, and first 5x 150M H100 runs done.",
+      "summary": "Working end-to-end prototype infrastructure, provisionally frozen 96k tokenizer, and Exp 2 (vocab) & Exp 3 (Ro share) 150M H100 runs done.",
       "cards": [
         {
           "id": "BASE",
@@ -251,6 +251,7 @@
             "T0",
             "T1",
             "X2",
+            "X3",
             "M1",
             "M2",
             "M3",
@@ -269,12 +270,12 @@
             "R3"
           ],
           "timing": "Done (Dec 2026)",
-          "hLow": 30,
-          "hHigh": 30,
-          "metrics": "741k docs (2.53B chars) · 5x 150M runs (X3 running) · 520+ tests passing",
-          "desc": "Scaffold, manifest provenance & CI (F0–F2), 5-stage datatrove pipeline + para dedup + HTML/PDF extract (D0/D2/S1), 6 BPE tokenizers gated & bpe-96k-ro70 provisionally frozen via Exp 2 (T0/T1/X2; T3 quota fix wired), nanotron + QK-norm + Qwen3ForCausalLM parity + cooldown/scaling fit + LM-head costs (M1–M6), ro_bpb, 100 grammar minimal pairs, diacritics probe, April gate table & serving efficiency (E0–E3, E8–E10), Hub publish/card tools + export/ (R1–R3).",
-          "tests": "uv run pytest (520+ unit & Hypothesis property tests) + pnpm -r test (10 TS tests), bf16 logit parity verified, pinned tokenizer SHA256.",
-          "docs": "README.md, reports/exp2/bpb.md, reports/tokenizer/gate.md"
+          "hLow": 48,
+          "hHigh": 48,
+          "metrics": "741k docs (2.53B chars) · Exp 2 (5x) & Exp 3 (3x) 150M runs done · 555+ tests passing",
+          "desc": "Scaffold, manifest provenance & CI (F0–F2), 5-stage datatrove pipeline + para dedup + HTML/PDF extract (D0/D2/S1), 6 BPE tokenizers gated & bpe-96k-ro70 provisionally frozen via Exp 2 (T0/T1/X2; T3 quota fix wired) + Exp 3 Ro share done (X3: 50% Ro wins all 3 Ro domains, p_holm=0.0006), nanotron + QK-norm + Qwen3ForCausalLM parity + cooldown/scaling fit + LM-head costs (M1–M6), ro_bpb, 100 grammar minimal pairs, diacritics probe, April gate table & serving efficiency (E0–E3, E8–E10), Hub publish/card tools + export/ (R1–R3).",
+          "tests": "uv run pytest (555+ unit & Hypothesis property tests) + pnpm -r test (10 TS tests), bf16 logit parity verified, pinned tokenizer SHA256.",
+          "docs": "README.md, reports/exp2/bpb.md, reports/exp3/bpb.md, reports/tokenizer/gate.md"
         }
       ]
     },
@@ -283,21 +284,19 @@
       "stage": "STAGE 1 · PARALLEL FOUNDATIONS: DATA SCALE-UP, NATIVE EVAL & INFRA",
       "timing": "Jan – Feb 2027",
       "status": "planned",
-      "summary": "Three parallel workstreams run before 500M/1B training: full Romanian corpus dedup & quality tiers, native Romanian benchmarks + baselines, and CI/compute bridge.",
+      "summary": "Three parallel workstreams run before 500M/1B training: full Romanian corpus dedup & quality tiers, native Romanian benchmarks + baselines, and governance/compute bridge.",
       "cards": [
         {
           "id": "TRK-DATA",
           "title": "Data Sources, Cleaning, Quality Tiers & Licences",
           "status": "planned",
           "ids": [
-            "S1",
             "S2",
             "S3",
             "S4",
             "S5",
             "S6",
             "D1",
-            "D2",
             "D3",
             "D4",
             "D5",
@@ -308,7 +307,7 @@
           "hLow": 0,
           "hHigh": 0,
           "metrics": "~345B gross → ~69B–242B deduped · Target ≥30B quality Ro",
-          "desc": "S1 trafilatura HTML + docling PDFs (diacritic check); S2/S3 institutional crawl (laws, M.Of., Parliament); S4/X1 Exp 1 at scale across FineWeb-2, HPLT, CulturaX, FuLG, FinePDFs-Edu on Slurm (D3); D1 gold-set calibration; D2 paragraph dedup; D4 quality classifier (FineWeb2-Edu-Ro / Apache-2.0); D5 diacritic restoration; D6 IBAN/ID PII; S5 non-Ro 1B volume; S6 licence register (verified: true).",
+          "desc": "S2/S3 institutional crawl (laws, M.Of., Parliament); S4/X1 Exp 1 at scale across FineWeb-2, HPLT, CulturaX, FuLG, FinePDFs-Edu on Slurm (D3); D1 gold-set calibration; D4 quality classifier (FineWeb2-Edu-Ro / Apache-2.0); D5 diacritic restoration benchmark; D6 IBAN/ID PII evidence; S5 non-Ro 1B volume; S6 licence register (verified: true); S7 1B mix stream.",
           "tests": "Hypothesis property tests for CNP/IBAN masking, NFC + comma-below normalization, restoration invariance, 4-epoch guard, --release refusal.",
           "docs": "ADR 0001, ADR 0006, configs/mix/prototype.yaml"
         },
@@ -317,38 +316,32 @@
           "title": "Native Romanian Evaluation, Decontam & Baselines (Exp 7)",
           "status": "planned",
           "ids": [
-            "E3",
             "E4",
             "E5",
             "E6",
             "E7",
-            "E8",
-            "E9",
             "X7"
           ],
           "timing": "Feb – Mar 2027",
           "hLow": 150,
           "hHigh": 300,
-          "metrics": "100 minimal pairs · GRILE/RoMath/WWTBM · ~200 fresh items",
-          "desc": "Build E3 counterbalanced grammar minimal pairs, E4 GRILE/RoMath/WWTBM-Ro, E5 ~200 private fresh questions, E6 OpenLLM-Ro + GMTW-Ro; enable E7 decontamination (13-word + diacritic-folded) and E8 generation diacritic accuracy; run X7 baselines (Neurograf 560M & 1.5B, LLMic-3B, EuroLLM-9B / Qwen3-8B) in one harness.",
+          "metrics": "GRILE/RoMath/WWTBM · ~200 fresh items · Decontam ON · Baselines",
+          "desc": "Complete E4 GRILE/RoMath/WWTBM-Ro dataset licence checks, E5 ~200 private fresh questions, E6 OpenLLM-Ro + GMTW-Ro; enable E7 decontamination (13-word + diacritic-folded) in pipeline configs; run X7 baselines (Neurograf 560M & 1.5B, RoBaseLM-S/M, LLMic-3B, EuroLLM-9B / Qwen3-8B) in one harness.",
           "tests": "Byte-normalized cross-tokenizer MC scoring, evaluator negative controls, exact & diacritic-folded decontam tests.",
           "docs": "ADR 0003, eval/suites.yaml"
         },
         {
           "id": "TRK-INFRA",
-          "title": "Governance, CI, Scaling Fit & EuroHPC Application",
+          "title": "Governance, Typing & EuroHPC Application",
           "status": "planned",
           "ids": [
-            "F2",
-            "F3",
-            "M5",
-            "M6"
+            "F3"
           ],
           "timing": "10 Jan – Feb 2027",
           "hLow": 0,
           "hHigh": 0,
           "metrics": "20 Jan sign-off · 31 Jan bridge GPUs + EuroHPC app",
-          "desc": "20 Jan strategy sign-off; 31 Jan bridge GPUs & UTCN EuroHPC AI for Science application sized for 3B/8B; F2 GitHub CI + LICENSE/NOTICE; F3 typing & logging; M5 cooldown-branch scaling fit; M6 output-layer FLOPs in costs.py; Feb native Ro post-training seed collection.",
+          "desc": "20 Jan strategy sign-off; 31 Jan bridge GPUs & UTCN EuroHPC AI for Science application sized for 3B/8B; F3 static typing (py.typed) & structured logging; Feb native Ro post-training seed collection.",
           "tests": "CI workflow on offline smoke.yaml, test_costs.py, test_docs_sync.py.",
           "docs": "docs/strategy.md, docs/plan/prototype-2027.md, tools/costs.py"
         }
@@ -359,23 +352,22 @@
       "stage": "STAGE 2 · PROTOTYPE EXPERIMENTS & 1B LADDER (Whole Phase: 500–1,000 H100h)",
       "timing": "Feb – Apr 2027",
       "status": "planned",
-      "summary": "Cheap 150M ablations lock mix, diacritics & recipe; 500M confirms final frozen tokenizer; 1B trains on 20B tokens for the April Gate.",
+      "summary": "Cheap 150M ablations lock diacritics & recipe; 500M confirms final frozen tokenizer; 1B trains on 20B tokens for the April Gate.",
       "cards": [
         {
           "id": "EXP-150M",
-          "title": "150M Ablations: Mix (X3), Diacritics (X4), Recipe (X9) & Opt. Muon (X8)",
+          "title": "150M Ablations: Diacritics (X4), Recipe (X9) & Opt. Muon (X8)",
           "status": "planned",
           "ids": [
-            "X3",
             "X4",
             "X9",
             "X8"
           ],
           "timing": "Feb 2027",
-          "hLow": 48,
-          "hHigh": 89,
+          "hLow": 30,
+          "hHigh": 71,
           "metrics": "12Lx1024d · 142M body / 240M tied · 3B tok · ~6h body / ~9–12h total per arm",
-          "desc": "X3 Ro share (30/40/50%, ~18h); X4 diacritics (keep/drop/restore, ~18h); X9 recipe (WSD decay-to-0 / 1-sqrt + --exclude-embed-wd, ~12–18h); optional X8 Muon vs AdamW (~35h, adopt only if ≥5% token win at 1B).",
+          "desc": "X4 diacritics (keep/drop/restore 100% vs 85–90% natural, ~18h); X9 recipe (WSD decay-to-0 / 1-sqrt + --exclude-embed-wd, ~12–18h); optional X8 Muon vs AdamW (~35h, adopt only if ≥5% token win at 1B).",
           "tests": "ro_bpb paired bootstrap + E3 grammar probe + E8 diacritic diagnostic.",
           "docs": "docs/architecture-benchmark.md, train/launch.py, src/rai/train_config.py"
         },
@@ -1126,13 +1118,13 @@
       "id": "X3",
       "phase": "Phase 6 · Experiments & Milestones",
       "title": "Exp 3: Romanian share (30/40/50%) at 150M",
-      "status": "planned",
+      "status": "done",
       "deps": [
         "MA",
         "S7"
       ],
-      "cost": "~18 H100h",
-      "desc": "Decides Ro share in 1B mix by ro_bpb + E3 grammar probe."
+      "cost": "Done (~18h)",
+      "desc": "50% Ro wins all 3 Ro decision domains (p_holm=0.0006) while beating Neurograf-1.5B on En/code/maths (reports/exp3/bpb.md)."
     },
     {
       "id": "X4",
@@ -1516,7 +1508,7 @@
     {
       "csv_model": "3B, minimum",
       "name": "3B minimum",
-      "body": "2.81B",
+      "body": "2.81B–2.82B",
       "total": "3.01–3.11B tied",
       "tokens": "60B",
       "roTok": "24B",
@@ -1529,7 +1521,7 @@
     {
       "csv_model": "3B, trained longer",
       "name": "3B trained longer",
-      "body": "2.81B",
+      "body": "2.81B–2.82B",
       "total": "3.01–3.11B tied",
       "tokens": "300B",
       "roTok": "120B",
@@ -1674,7 +1666,7 @@
       const total = DATA.granular_items.length;
       const r = state.rateKey;
       const kpis = [
-        ['Roadmap Progress', `${done} / ${total} items done`, 'Exp 2 done · bpe-96k-ro70 frozen'],
+        ['Roadmap Progress', `${done} / ${total} items done`, 'Exp 2 & 3 done · bpe-96k-ro70 frozen'],
         ['Prototype Budget (to Apr)', fmtRange(500, 1000, r), '150M→500M→1B + baselines + reruns'],
         ['3B Scale-Up (May–Jun)', fmtRange(760, 3800, r), '60B–300B tok · ≥30B unique Ro'],
         ['8B Flagship (H2 2027)', fmtRange(12600, 34000, r), '375B–1T tok · 64–128 GPUs'],

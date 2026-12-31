@@ -14,6 +14,7 @@ Headers are lower_snake_case, links are plain URLs, numbers are unformatted and 
 | [funding.csv](funding.csv) | Possible funding sources and what each could pay for |
 | [partners.csv](partners.csv) | Romanian groups with relevant work, their possible role and contact status |
 | [cost-estimates.csv](cost-estimates.csv) | H100-hours and cost per training run; generated, do not edit by hand |
+| [licences.yaml](licences.yaml) | Structured licence and provenance register checked by `data/mix.py --release` and `src/rai/cards.py` |
 
 ## Status vocabularies
 
@@ -43,7 +44,8 @@ uv run pytest tests/test_costs.py
   [Table 10](https://arxiv.org/abs/2610.13134)), so a 150M run is ~6 H100-hours. Add 20–50% for restarts
   and evaluation. These count the body only (non-embedding parameters): the output layer, still computed with tied
   embeddings, adds roughly 50–100% at 150M, 25–45% at 500M and 15–30% at 1B for 64k–128k vocabularies
-  (width = 128 × depth), so a 150M run is about 9–12 H100-hours with it.
+  (exact model shapes in `src/rai/model_shapes.py`; total hours with the 96k output layer are recorded in
+  the `h100_hours_with_lm_head_96k` column of `cost-estimates.csv`), so a 150M run is about 9–12 H100-hours with it.
 - Rounded hours: whole hours below 10, otherwise two significant figures, three when the leading digit is 1
   (so 12,639 → 12,600 and 33,704 → 34,000). Costs use the rounded hours.
 - Prices per H100-hour, checked on 23 December 2026: **$2.50** cheap (marketplace and reserved; lowest

@@ -34,7 +34,7 @@ The data, tokenizer and evaluation work follows [ADR 0001](../adr/0001-data-pipe
 
 ## Experiments in order
 
-Eight experiments, cheapest first, each answering one decision. H100-hours are rough estimates at 40%
+Nine experiments, cheapest first, each answering one decision. H100-hours are rough estimates at 40%
 utilisation, before reruns, except 150M runs: they are overhead-bound at about 12%, so each costs ~6 H100-hours
 ([Neurograf, Table 10](https://arxiv.org/abs/2610.13134) measured 12.4% at 160M and 42–52% from 560M to 6B).
 The canonical figures are in
@@ -43,13 +43,13 @@ The canonical figures are in
 | # | Experiment | Approx. cost | Decision it informs | Runs with |
 |---|---|---|---|---|
 | 1 | Cross-source overlap: MinHash across FineWeb-2, FuLG, CulturaX, HPLT and institutional text | CPU only | How much unique Romanian text exists; how much the prototype can use | `data/pipeline.py`, then `data/overlap.py` (writes `overlap.md`) |
-| 2 | Tokenizer sweep: 64k, 96k, 128k, each scored on characters per token, then on a 150M model with tied embeddings and the same non-embedding parameters, judged by bits per byte; the smallest vocabulary within noise of the best wins (ADR 0002) and is confirmed at 500M (experiment 5) | ~18 H100-hours | Vocabulary size for the 1B–8B models | `tokenizer/train.py --vocab-size 64000 96000 128000`, then `tokenizer/chars_per_token.py` |
-| 3 | Data mix at 150M: Romanian share of 30%, 40% and 50%, judged on bits per byte per domain and the grammar probe | ~18 H100-hours | Romanian share in the 1B mix | `configs/mix/prototype.yaml` (40% now), checked with `data/mix.py` |
-| 4 | Diacritics, three arms at 150M: keep stripped text, drop it, or restore its diacritics | ~18 H100-hours, plus restoration time | How to treat the nearly diacritic-free fifth of the corpus | `nearly_diacritic_free` flag from `DiacriticAnnotator` (`src/rai/steps.py`); restoration not written yet: restore only the prototype's slice, or with a small model, since large LLMs restore well ([Nadăș and Dioșan](https://doi.org/10.48550/arXiv.2511.13182), abstract only) but cost too much at tens of billions of tokens |
-| 5 | 500M confirmation of the best settings from 2–4 | 40–85 H100-hours | Final 1B configuration | `train/` (nanotron configs, to write) |
-| 6 | 1B prototype run, 20B tokens | ~84 H100-hours, plus margin for restarts | The April result | `train/` (to write), mix from `configs/mix/prototype.yaml` |
+| 2 | Tokenizer sweep: 64k, 96k, 128k, each scored on characters per token, then on a 150M model with tied embeddings and the same non-embedding parameters, judged by bits per byte; the smallest vocabulary within noise of the best wins (ADR 0002) and is confirmed at 500M (experiment 5) — **done (30 Dec 2026: `bpe-96k-ro70` provisionally chosen, [bpb.md](../../reports/exp2/bpb.md))** | ~18 H100-hours (actual: ~30h across 5 runs / 2 seeds) | Vocabulary size for the 1B–8B models | `tokenizer/train.py`, `tokenizer/chars_per_token.py`, `train/run_exp2_arm.sh` |
+| 3 | Data mix at 150M: Romanian share of 30%, 40% and 50%, judged on bits per byte per domain and the grammar probe — **done (31 Dec 2026: `50%` Ro wins all 3 Ro domains, `p_holm=0.0006`, [bpb.md](../../reports/exp3/bpb.md))** | ~18 H100-hours | Romanian share in the 1B mix | `configs/mix/prototype.yaml`, `data/mix.py`, `train/run_exp3_arm.sh` |
+| 4 | Diacritics, arms at 150M: keep stripped text, drop it, restore 100%, or restore 85–90% (keeping 10–15% natural stripped web text) | ~18 H100-hours, plus restoration time | How to treat the nearly diacritic-free fifth of the corpus | `nearly_diacritic_free` flag from `DiacriticAnnotator` (`src/rai/steps.py`); `src/rai/restore.py` & `data/restore.py` (code & tests done; real-corpus benchmark & 150M arms pending — restore with a fast tagger since large LLMs like [Nadăș and Dioșan](https://doi.org/10.48550/arXiv.2511.13182) cost too much at tens of billions of tokens) |
+| 5 | 500M confirmation of the best settings from 2–4 and 9 | 40–85 H100-hours | Final 1B configuration | `train/launch.py`, `src/rai/train_config.py` |
+| 6 | 1B prototype run, 20B tokens | ~84 H100-hours, plus margin for restarts | The April result | `train/launch.py`, mix from `configs/mix/prototype.yaml` |
 | 7 | Baselines scored in our harness: LLMic-3B, Neurograf models (at least 560M and 1.5B), one open multilingual model | ~150–300 H100-hours | Where the prototype stands | `eval/run.py` |
-| 8 | Optional: Muon vs AdamW at 150M and 500M | ~35 H100-hours | Optimizer for the next stage | `train/` (to write) |
+| 8 | Optional: Muon vs AdamW at 150M and 500M | ~35 H100-hours | Optimizer for the next stage | `train/launch.py` |
 | 9 | Pre-500M recipe ablations at 150M: WSD decay floor (`0.0` vs `0.05×`), decay shape (`1-sqrt` vs `linear`), and excluding token embeddings from weight decay (`--exclude-embed-wd`), judged by `ro_bpb` with paired bootstrap ([architecture-benchmark.md](../architecture-benchmark.md)) | ~12–18 H100-hours | Final WSD + weight-decay recipe for 500M (`X5`) and 1B (`X6`), keeping Exp 2–4 defaults comparable | `train/launch.py --lr-decay-style 1-sqrt --min-decay-lr-ratio 0.0 --exclude-embed-wd` |
 
 Experiment 2 compares vocabularies at an equal model body because at 150M the embeddings dominate the
@@ -79,11 +79,12 @@ to the 0.743 and 0.666 their cards report on Neurograf's own validation set. On 
 barely differ (0.964 and 0.959 on 100 documents), so Wikipedia bits per byte says little about Neurograf's
 scaling; the gate's comparison rests on the native suite, not on it.
 
-**Total: roughly 360–560 H100-hours of planned runs** (experiments 2–8: low 363, high 558), inside the strategy's 500–1,000 estimate once
+**Total: roughly 375–580 H100-hours of planned runs** (experiments 2–9: low 375, high 576, including Experiment 9's ~12–18h), inside the strategy's 500–1,000 estimate once
 reruns are added. Hours count the body only (non-embedding parameters). With tied embeddings the output layer is
 still computed, adding roughly 50–100% at 150M, 25–45% at 500M and 15–30% at 1B for 64k–128k
-vocabularies (width = 128 × depth); with it, each 150M run is about 9–12 H100-hours and the planned
-runs about 410–680. In rented H100s the planned runs come to about $1.4–2.2k at the typical on-demand price
+vocabularies (exact shapes in `src/rai/model_shapes.py` and total hours with the 96k LM head in the
+`h100_hours_with_lm_head_96k` column of [cost-estimates.csv](../inventory/cost-estimates.csv)); with it, each 150M run is about 9–12 H100-hours and the planned
+runs about 425–700. In rented H100s the planned runs come to about $1.5–2.3k at the typical on-demand price
 of about $4 per GPU-hour; with reruns (500–1,000 hours) about $2–4k, or $1.3–2.5k at cheaper marketplace
 rates of about $2.50.
 
@@ -134,7 +135,8 @@ the count of unique Romanian tokens from experiment 1.
   [„Vorbești Românește?”](https://doi.org/10.18653/v1/2024.findings-emnlp.681), continued pretraining
   on less data hurt the base model slightly but tuned better. The 8B decision compares base models;
   instruct scores are reported alongside. It is not in this plan's experiments, so it is trained after
-  April and before the 8B run is approved. Its cost is not yet estimated.
+  April and before the 8B run is approved. The `U3` CPT yardstick is estimated at ~3,400 H100-hours
+  (~100B tokens on an open ~8B base).
 - **Releases.** Each size ships as a base model, then an instruct version, later a reasoning version. The
   3B aims to be a Romanian assistant; the 8B adds tools and coding; computer use waits for year 2.
   Collecting Romanian post-training data starts in February, though it is not one of these experiments

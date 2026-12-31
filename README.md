@@ -23,13 +23,13 @@ New here? Read [docs/overview.md](docs/overview.md) (the plain-English story), t
 | Training | nanotron for the prototype; Megatron Core or TorchTitan at scale; AdamW, warmup-stable-decay, µP, bf16 | [ADR 0004](docs/adr/0004-training-framework.md) |
 | Model | Dense Llama-style decoder (GQA, RoPE, RMSNorm, QK-norm, SwiGLU), 4k context; 150M → 500M → 1B at ~20 tokens per parameter | [ADR 0005](docs/adr/0005-architecture-and-size-ladder.md) |
 | Mix | 20B tokens, about 40% Romanian; the rest English educational text, code and maths | [ADR 0006](docs/adr/0006-prototype-mix-and-april-gate.md) |
-| Compute | ~360–560 H100-hours of planned prototype runs (~$2–4k with reruns); EuroHPC via UTCN for 3B and 8B | [cost-estimates.csv](docs/inventory/cost-estimates.csv) |
+| Compute | ~375–580 H100-hours of planned prototype runs (incl. Exp 9 +12–18h; ~$2–4k with reruns); EuroHPC via UTCN for 3B and 8B | [cost-estimates.csv](docs/inventory/cost-estimates.csv) |
 | Releases | One Hugging Face organisation; Apache 2.0 | [ADR 0007](docs/adr/0007-hugging-face-hub.md) |
 | Process | Spec Kit per bounded change, under a constitution; Hypothesis property tests for privacy and tokenizer rules | [ADR 0008](docs/adr/0008-development-process.md) |
 
 ## How the code fits together
 
-Solid boxes exist and run today; dashed boxes are still to write.
+All components below exist and run today.
 
 ```mermaid
 flowchart LR
@@ -89,18 +89,18 @@ timeline, size ladder, consortium, capabilities by size) are in [docs/diagrams.m
 
 ## Status
 
-As of 30 December 2026. Experiment 2 (150M vocabulary ablation on 3B tokens, 5 runs across 2 seeds on H100) is complete: `bpe-96k-ro70` is provisionally frozen (`tokenizer/frozen/bpe-96k-ro70/`, [bpb.md](reports/exp2/bpb.md)). Each open item has an ID and its dependencies in the [technical roadmap](docs/roadmap.md).
+As of 31 December 2026. Experiment 2 (150M vocabulary ablation on 3B tokens, 5 runs across 2 seeds on H100) is complete — `bpe-96k-ro70` is provisionally frozen (`tokenizer/frozen/bpe-96k-ro70/`, [bpb.md](reports/exp2/bpb.md)) — and Experiment 3 (150M Romanian share ablation: 30/40/50%) is complete (`50%` Ro wins all 3 Ro decision domains at `p_holm=0.0006`, [bpb.md](reports/exp3/bpb.md)). Each open item has an ID and its dependencies in the [technical roadmap](docs/roadmap.md).
 
 | Part | State | What is left |
 |---|---|---|
-| Data pipeline | Runs end to end: prepare, dedup, filter, cap, overlap report; full run of 500k FineWeb-2 and 500k HPLT documents (741,476 kept, 2.53B characters) | HTML and PDF extraction (trafilatura, docling); FinePDFs/FinePDFs-Edu, CulturaX, FuLG and institutional sources (`S4`); quality classifier (`D4`) |
-| Tokenizer | Six candidates gated ([spec 001](specs/001-tokenizer-candidates/spec.md)); Experiment 2 chose `bpe-96k-ro70` ([bpb.md](reports/exp2/bpb.md)); provisionally frozen in `tokenizer/frozen/bpe-96k-ro70/` with pinned SHA256 test | Fix `tokenizer/train.py` per-source quotas (~65% Ro web+wiki+legal+`finepdfs-edu`, ~20% En, ~10% code, ~5% maths), confirm top-2 (`96k` vs `128k`) at 500M (`X5`), final public freeze |
-| Training mix | Provisional 3B-token stream built (`outputs/streams/exp2`); shares set in `configs/mix/prototype.yaml` | `available_tokens` from experiment 1 (`S4`); Exp 3 Ro-share ablation; licence verification (`verified: true`) |
-| Training | End-to-end nanotron + QK-norm + WSD pipeline (`train/launch.py`, `train/run_exp2_arm.sh`, `tools/convert_nanotron_model.py` with verified bf16 logit parity); 5× 150M runs completed on H100; `X9` recipe knobs & `3b`/`8b` `SCALE_CANDIDATES` wired | Exp 3 (Ro share), Exp 4 (diacritics), Exp 9 (WSD decay-to-0 / `1-sqrt` & embed WD), 500M confirmation (`X5`), 1B prototype (`X6`) |
-| Evaluation | `ro_bpb` (`eval/bpb.py`, `eval/compare_bpb.py`), serving efficiency (`eval/efficiency.py`, `E10`), and English suites run; Neurograf 560M/1.5B and Exp 2 150M BPB scored and exported to `rai-llm/rai-eval-results` | Native Romanian multiple-choice tasks (`GRILE`, `RoMath`, `WWTBM-Ro`) and grammar probe (`E3`–`E5`) |
+| Data pipeline | Runs end to end: prepare, dedup, filter, cap, overlap report; full run of 500k FineWeb-2 and 500k HPLT documents (741,476 kept, 2.53B characters); paragraph dedup (`D2`) and HTML/PDF extraction (`S1`) done | FinePDFs/FinePDFs-Edu, CulturaX, FuLG and institutional sources (`S2`–`S4`); gold-set calibration (`D1`); quality classifier (`D4`); diacritic restoration benchmark (`D5`) |
+| Tokenizer | Six candidates gated ([spec 001](specs/001-tokenizer-candidates/spec.md)); Experiment 2 chose `bpe-96k-ro70` ([bpb.md](reports/exp2/bpb.md)); provisionally frozen in `tokenizer/frozen/bpe-96k-ro70/` with pinned SHA256 test; `--quota-config` wired in `tokenizer/train.py` | Retrain with per-source quotas (~65% Ro web+wiki+legal+`finepdfs-edu`, ~20% En, ~10% code, ~5% maths), confirm top-2 (`96k` vs `128k`) at 500M (`X5`), final public freeze |
+| Training mix | Provisional 3B-token streams built (`outputs/streams/exp2`, `exp3`); Experiment 3 (`50%` Ro) complete; shares set in `configs/mix/prototype.yaml` | `available_tokens` from experiment 1 (`S4`); licence verification (`S6`, `verified: true`); 1B mix stream (`S7`) |
+| Training | End-to-end nanotron + QK-norm + WSD pipeline (`train/launch.py`, `train/run_exp2_arm.sh`, `train/run_exp3_arm.sh`, `tools/convert_nanotron_model.py` with verified bf16 logit parity); Exp 2 (5× 150M) and Exp 3 (3× 150M) completed on H100; `M5` cooldown/scaling fit, `M6` LM-head costs, `X9` recipe knobs & `3b`/`8b` `SCALE_CANDIDATES` wired | Exp 4 (diacritics), Exp 9 (WSD decay-to-0 / `1-sqrt` & embed WD), 500M confirmation (`X5`), 1B prototype (`X6`) |
+| Evaluation | `ro_bpb` (`eval/bpb.py`, `eval/compare_bpb.py`), 100 grammar minimal pairs (`E3`), diacritics probe (`E8`), April gate paired-bootstrap table (`E9`), serving efficiency (`eval/efficiency.py`, `E10`), and English suites run; Neurograf 560M/1.5B, Exp 2, and Exp 3 150M BPB scored and exported to `rai-llm/rai-eval-results` | Native Romanian multiple-choice tasks (`GRILE`, `RoMath`, `WWTBM-Ro`, `E4`), private fresh questions (`E5`), OpenLLM-Ro/GMTW-Ro (`E6`), and full decontamination enablement (`E7`) |
 | Cost model | `tools/costs.py` writes `cost-estimates.csv`, checked by tests | — |
 | Colab | Smoke-test and baseline-evaluation notebooks | — |
-| Tests | 450+ passing (`uv run pytest`), including pinned frozen-tokenizer tests and `tests/test_docs_sync.py` (roadmap ↔ diagrams ↔ blueprint ↔ costs sync) | CI (roadmap item F2) |
+| Tests | 555+ passing (`uv run pytest`), including pinned frozen-tokenizer tests, CI workflow (`F2`, `.github/workflows/ci.yml`), and `tests/test_docs_sync.py` (roadmap ↔ diagrams ↔ blueprint ↔ Space ↔ costs sync) | — |
 | Licence | Apache 2.0 (`LICENSE`, `NOTICE`, CC BY-SA 4.0 notice for `eval/tokenizer/`) | — |
 
 First numbers, from the full data run and the tokenizer gate (not April-gate results):
@@ -144,7 +144,7 @@ rai/
 ├── eval/
 │   ├── suites.yaml           # Romanian and English suites
 │   ├── run.py                # runner on lm-evaluation-harness
-│   └── tasks/                # Romanian task configs (to add)
+│   └── tasks/                # 8 Romanian lm-eval task directories
 ├── src/rai/                  # shared code: text, datatrove steps, tokenizer, mix
 ├── tools/costs.py            # H100-hours and costs → docs/inventory/cost-estimates.csv
 ├── notebooks/                # Colab front-ends to the scripts

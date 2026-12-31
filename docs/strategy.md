@@ -89,7 +89,7 @@ new architecture. Recorded in [ADR 0005](adr/0005-architecture-and-size-ladder.m
 | Positions | RoPE, extended later with YaRN | Standard, and allows longer context later |
 | Layers | RMSNorm pre-norm, QK-norm, SwiGLU | Stable training, current practice |
 | Context | 4k tokens in the prototype, 8k or more at scale | Neurograf calls its 2,048-token context too short for legal documents |
-| Embeddings | Tied input and output embeddings at 150M, 500M and 1B; 3B and 8B decided after April | Saves parameters where the vocabulary is a large share of the model |
+| Embeddings | Tied input and output embeddings at 150M, 500M, 1B and 3B; untied at 8B ([ADR 0005](adr/0005-architecture-and-size-ladder.md)) | Saves parameters where the vocabulary is a large share of the model; 8B has enough body parameters to decouple |
 
 | Step | Parameters | Training tokens | Purpose | Approx. H100-hours |
 | --- | --- | --- | --- | --- |
@@ -122,7 +122,7 @@ what makes the model ours, and getting Romanian right here is cheap. Recorded in
   and maths (`configs/mix/prototype.yaml`). Romanian needs more vocabulary than English: 1.61 times as
   many merges at the 100-occurrence level, and about 1.8 times in the low-frequency tail (same paper,
   Table 7); it matches English in characters per token only near a 570k vocabulary (Section 3.3).
-  Open item: a script and language filter on the sample, since Cyrillic, German, Hungarian and other
+  Done in `T0` ([spec 001](../specs/001-tokenizer-candidates/spec.md)): a script and language filter on the sample, since Cyrillic, German, Hungarian and other
   non-Romanian text in FineWeb's Romanian data inflates the vocabulary tail above about 200k
   (Section 3.10).
 - **Normalisation:** Unicode NFC; convert cedilla ş/ţ to comma-below ș/ț; split numbers into single
@@ -164,7 +164,7 @@ FineWeb-2:
    Institutional PDFs come first: they are the large institutional source.
 2. Identify language with GlotLID, with thresholds tuned for Romanian.
 3. Deduplicate with MinHash across all sources before any filtering, and record the overlap;
-   paragraph-level deduplication is still to add ([RoBaseLM](https://doi.org/10.3390/ai7020061)).
+   paragraph-level deduplication is implemented (`D2`, [RoBaseLM](https://doi.org/10.3390/ai7020061)).
 4. Drop debris lines (fragments, digit tables, URL lines, navigation and cookie lines), then apply
    FineWeb-2's heuristic filters with thresholds calibrated on Romanian; record diacritic rate as a
    signal rather than a hard cut.
@@ -428,9 +428,9 @@ Romanian versions of the agent and tool tasks do not exist yet and would have to
 
 **Decisions this adds now**
 
-- **Reserve special tokens in the tokenizer** for chat roles, tool calls and reasoning markers, before
+- **Reserve special tokens in the tokenizer (done in `T0`, `src/rai/tokenization.py`)** for chat roles, tool calls and reasoning markers, before
   it is frozen in March ([ADR 0002](adr/0002-tokenizer.md)).
-- **Add a standard English suite to the harness**, so our models are compared with SmolLM3, Gemma 4 and
+- **Add a standard English suite to the harness (done in `E0`, `eval/suites.yaml`)**, so our models are compared with SmolLM3, Gemma 4 and
   Ministral 3 at the same size ([ADR 0003](adr/0003-evaluation.md)).
 - **Plan Romanian post-training data from February:** synthetic data generated natively in Romanian
   by teachers whose licences allow it (Neurograf used Apache-2.0 GPT-OSS-120B for 178,502 examples,
