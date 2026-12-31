@@ -40,12 +40,21 @@ from rai.train_config import (
     DEFAULT_LR_DECAY_STYLE,
     DEFAULT_MIN_DECAY_LR_RATIO,
     DEFAULT_Z_LOSS_COEFFICIENT,
+    PROJECT_NAME,
     VALID_LR_DECAY_STYLES,
     nanotron_config,
 )
 
 PINNED_NANOTRON_COMMIT = "a1d47c7ef0f2442a25871e9d5aa4105313d1c37a"
 DEFAULT_OUT_ROOT = Path("outputs/runs/exp2")
+
+
+def default_project_name(out_root: Path) -> str:
+    """Derive W&B/nanotron project name from `out_root.name` (e.g. `outputs/runs/exp3` -> `rai-exp3`)."""
+    name = Path(out_root).name
+    if not name:
+        return PROJECT_NAME
+    return name if name.startswith("rai-") else f"rai-{name}"
 
 
 def format_lr(lr: float) -> str:
@@ -169,7 +178,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument("--shape", required=True, choices=sorted(SHAPES), help="model shape name")
     ap.add_argument("--shards", type=Path, required=True, help="shard directory containing tokens.ds and manifest.json")
     ap.add_argument("--seed", type=int, required=True, help="random seed")
-    ap.add_argument("--gpus", type=int, required=True, help="number of GPUs (DP replicas)")
+    ap.add_argument("--gpus", type=int, required=True, help="number of GPUs (DP replicas; prototype scope uses tp=1, pp=1)")
     ap.add_argument("--lr", type=float, default=DEFAULT_LR, help=f"peak learning rate (default: {DEFAULT_LR})")
     ap.add_argument(
         "--lr-decay-style",
@@ -186,7 +195,7 @@ def build_parser() -> argparse.ArgumentParser:
     ap.add_argument(
         "--exclude-embed-wd",
         action="store_true",
-        help="exclude token_embedding (and tied lm_head) from weight decay (X9 ablation)",
+        help="exclude token_embedding (and tied lm_head on tied shapes; untied 8B lm_head retains WD) from weight decay",
     )
     ap.add_argument(
         "--z-loss",
@@ -201,6 +210,12 @@ def build_parser() -> argparse.ArgumentParser:
     )
     ap.add_argument("--max-steps", type=int, default=None, help="override train_steps (smoke/dry-run)")
     ap.add_argument("--run-name", type=str, default=None, help="explicit run directory name under --out-root")
+    ap.add_argument(
+        "--project",
+        type=str,
+        default=None,
+        help="W&B / nanotron project name (default: derived from --out-root basename, e.g. rai-exp2)",
+    )
     ap.add_argument(
         "--out-root",
         type=Path,
@@ -254,6 +269,7 @@ def main(argv: list[str] | None = None) -> int:
         return 1
 
     shape = SHAPES[args.shape]
+    project = args.project if args.project is not None else default_project_name(args.out_root)
     try:
         cfg = nanotron_config(
             shape=shape,
@@ -264,6 +280,7 @@ def main(argv: list[str] | None = None) -> int:
             n_gpus=args.gpus,
             lr=args.lr,
             max_steps=args.max_steps,
+            project=project,
             lr_decay_style=args.lr_decay_style,
             min_decay_lr_ratio=args.min_decay_lr_ratio,
             exclude_embed_weight_decay=args.exclude_embed_wd,

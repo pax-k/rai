@@ -35,14 +35,18 @@ passes disagree.
 from __future__ import annotations
 
 import argparse
+import datetime as _dt
 import hashlib
 import json
 import math
+import os
 import pickletools
+import platform
 import sys
 import zipfile
 from pathlib import Path
 
+REPO_ROOT = Path(__file__).resolve().parents[1]
 DEFAULT_TOKENIZER = Path("artifacts/references/neurograf-80k/tokenizer.json")
 BOS = "<|bos|>"
 ROPE_THETA = 10000.0
@@ -70,6 +74,42 @@ def sha256(path: Path) -> str:
         for block in iter(lambda: f.read(1 << 24), b""):
             h.update(block)
     return h.hexdigest()
+
+
+def _manifest_helpers():
+    """Import `rai.manifest` helpers when available, else use self-contained atomic equivalents."""
+    src_dir = str(REPO_ROOT / "src")
+    if src_dir not in sys.path and (REPO_ROOT / "src" / "rai" / "manifest.py").is_file():
+        sys.path.insert(0, src_dir)
+    try:
+        from rai.manifest import run_record, write_manifest
+
+        return run_record, write_manifest
+    except ImportError:
+        pass
+
+    def _run_record(*, config: dict | None = None, seed: int | None = None, argv: list[str] | None = None) -> dict:
+        return {
+            "schema": 1,
+            "created_at": _dt.datetime.now(_dt.UTC).isoformat(timespec="seconds"),
+            "argv": list(sys.argv if argv is None else argv),
+            "environment": {"python": platform.python_version(), "platform": platform.platform()},
+            "config": config,
+            "seed": seed,
+        }
+
+    def _write_manifest(path: Path, manifest: dict) -> dict:
+        p = Path(path)
+        p.parent.mkdir(parents=True, exist_ok=True)
+        data = dict(manifest)
+        if p.is_file():
+            data["previous"] = sha256(p)
+        tmp = p.with_name(p.name + ".tmp")
+        tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        os.replace(tmp, p)
+        return data
+
+    return _run_record, _write_manifest
 
 
 def pickle_globals(pt: Path) -> set[tuple[str, str]]:
@@ -232,7 +272,12 @@ def bits_per_byte(model, tok, texts: list[str], bos: bool, max_len: int) -> floa
             logits = model(x).logits.float()[0, :-1]
         nll += F.cross_entropy(logits, x[0, 1:], reduction="sum").item()
         targets = ids[1:]
-        nbytes += sum(len(tok.decode([t], skip_special_tokens=False).encode("utf-8")) for t in targets)
+        # Decode the full target slice once per document so multi-byte UTF-8 sequences
+        # (e.g. Romanian diacritics split across BPE byte tokens) are not inflated into
+        # per-token U+FFFD replacement characters.
+        nbytes += len(tok.decode(targets, skip_special_tokens=False).encode("utf-8"))
+    if nbytes == 0:
+        raise ValueError("no target bytes to score")
     return nll / math.log(2) / nbytes
 
 
@@ -269,7 +314,7 @@ def read_texts(paths: list[Path], max_docs: int) -> list[str]:
     return texts
 
 
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--pt", type=Path, required=True)
     ap.add_argument("--meta", type=Path, required=True)
@@ -281,7 +326,7 @@ def main() -> None:
     ap.add_argument("--verify", type=Path, nargs="*", default=[])
     ap.add_argument("--max-docs", type=int, default=200)
     ap.add_argument("--tolerance", type=float, default=1e-3, help="max abs logit difference allowed")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
     softcap = args.softcap or None
 
     import torch
@@ -325,7 +370,9 @@ def main() -> None:
     hf_tok = PreTrainedTokenizerFast(tokenizer_object=tok, bos_token=BOS, eos_token=BOS, pad_token=BOS,
                                      model_max_length=mc["sequence_len"], clean_up_tokenization_spaces=False)
     hf_tok.save_pretrained(args.out)
+    run_record, write_manifest = _manifest_helpers()
     manifest = {
+        "run": run_record(argv=argv),
         "role": "April-gate reference (ADR 0006, condition 1); not one of our models",
         "source": {"repo": args.repo, "revision": args.revision, "file": args.pt.name, "sha256": sha256(args.pt),
                    "meta": args.meta.name, "meta_sha256": sha256(args.meta), "step": meta.get("step"),
@@ -339,7 +386,7 @@ def main() -> None:
         "verification": report,
         "converter": "tools/convert_neurograf_model.py",
     }
-    (args.out / "manifest.json").write_text(json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
+    write_manifest(args.out / "manifest.json", manifest)
     print(f"wrote {args.out}")
 
 

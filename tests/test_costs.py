@@ -40,3 +40,7 @@ def test_costs_use_rounded_hours():
 
 def test_committed_csv_is_up_to_date():
     assert CSV.read_text(encoding="utf-8") == costs.render(), "run: uv run python tools/costs.py"
+
+
+def test_model_widths_match_model_shapes():
+    costs.validate_model_widths()

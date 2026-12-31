@@ -275,7 +275,7 @@ def test_sharded_tp_pp_gt_1_and_bad_filenames_raise(tmp_path, bad_filename):
         conv.load_nanotron_state(ckpt)
 
 
-def test_parity_metrics_and_cli_check_parity(tmp_path, monkeypatch):
+def test_parity_metrics_and_cli_check_parity(tmp_path, monkeypatch, capsys):
     # Direct unit test of compute_parity_metrics
     a = torch.randn(2, 16, 97)
     ok_bf16 = conv.compute_parity_metrics(a, a + 1e-3, dtype="bfloat16")
@@ -320,18 +320,23 @@ def test_parity_metrics_and_cli_check_parity(tmp_path, monkeypatch):
     assert m_ok["parity"]["passed"] is True
     assert m_ok["parity"]["max_abs_diff"] < 1e-2
 
-    # Failing parity exits 1 AND still records parity metrics in manifest.json
+    # Failing parity exits 1, records parity metrics in manifest.json, and reports mean_abs_diff/mean_tol/all_finite
     def _divergent_nt_logits(_ckpt, _cfg, probe_ids, *, dtype_name="bfloat16"):
         with torch.no_grad():
             return orig(probe_ids).logits.detach().cpu() + 0.5
 
     monkeypatch.setattr(conv, "nanotron_forward_logits", _divergent_nt_logits)
+    capsys.readouterr()
 
     out_fail = tmp_path / "out_parity_fail"
     rc_fail = conv.main([
         "--checkpoint", str(ckpt), "--config", str(cfg_path), "--out", str(out_fail), "--check-parity",
     ])
     assert rc_fail == 1
+    err = capsys.readouterr().err
+    assert "mean_abs_diff=" in err
+    assert "mean_tol=" in err
+    assert "all_finite=" in err
     m_fail = json.loads((out_fail / "manifest.json").read_text(encoding="utf-8"))
     assert m_fail["parity"]["passed"] is False
     assert m_fail["parity"]["max_abs_diff"] >= 0.4

@@ -13,10 +13,12 @@ VENV_DIR="${REPO_ROOT}/train/.venv"
 PATCH_FILE="${REPO_ROOT}/train/nanotron-qk-norm.patch"
 REQ_FILE="${REPO_ROOT}/train/requirements.txt"
 
-if ! command -v uv >/dev/null 2>&1; then
-    echo "error: uv is required on PATH" >&2
-    exit 1
-fi
+for bin in uv make g++; do
+    if ! command -v "${bin}" >/dev/null 2>&1; then
+        echo "error: ${bin} is required on PATH" >&2
+        exit 1
+    fi
+done
 
 echo "==> Cloning / resetting nanotron at ${NANOTRON_COMMIT}"
 if [[ ! -d "${NANOTRON_DIR}/.git" ]]; then
@@ -83,11 +85,13 @@ from nanotron.config.models_config import Qwen2Config
 from nanotron.data.nemo_dataset import helpers
 from nanotron.data.tokenized_bytes import TokenizedBytesFolderDataset
 from nanotron.models.qwen import Qwen2Attention
+from transformers import Qwen3Config, Qwen3ForCausalLM
 
 cfg = Qwen2Config(qk_norm=True, log_attn_probs=False)
 assert cfg.qk_norm is True
 assert cfg.log_attn_probs is False
 assert hasattr(helpers, "build_blending_indices")
+assert Qwen3Config is not None and Qwen3ForCausalLM is not None
 print(
     f"ok: torch={torch.__version__} cuda={torch.cuda.is_available()} "
     f"flash_attn={flash_attn.__version__} transformers={transformers.__version__} "

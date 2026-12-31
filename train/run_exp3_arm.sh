@@ -20,12 +20,24 @@ ARM="$1"
 SEED="$2"
 shift 2
 
+case "${ARM}" in
+    ro30|ro50) ;;
+    *)
+        echo "error: unknown arm: ${ARM} (expected ro30 or ro50)" >&2
+        exit 2
+        ;;
+esac
+
 LR=""
 NO_SYNC=0
 FORCE=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --lr)
+            if [[ $# -lt 2 ]]; then
+                echo "error: --lr requires a value" >&2
+                exit 2
+            fi
             LR="$2"
             shift 2
             ;;

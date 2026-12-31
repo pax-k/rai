@@ -28,6 +28,10 @@ FORCE=0
 while [[ $# -gt 0 ]]; do
     case "$1" in
         --lr)
+            if [[ $# -lt 2 ]]; then
+                echo "error: --lr requires a value" >&2
+                exit 2
+            fi
             LR="$2"
             shift 2
             ;;

@@ -12,7 +12,14 @@ import argparse
 import csv
 import io
 import math
+import sys
 from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(REPO_ROOT / "src") not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT / "src"))
+
+from rai.model_shapes import SCALE_CANDIDATES, SHAPES
 
 H100_PEAK_FLOPS = 989e12  # dense BF16, FLOP/s
 MFU = 0.40  # model FLOP utilisation assumed unless a run sets its own
@@ -46,7 +53,21 @@ FIXED: list[tuple[str, int, str]] = [
     ("Whole prototype phase, high", 1000, "All runs, baselines and reruns"),
 ]
 
-# Hidden width per model for tied LM-head FLOPs (roadmap M6, ADR 0005).
+# Hidden width per model for output-layer (LM-head) FLOPs: 6 * vocab_size * width * tokens
+# (roadmap M6, ADR 0005). Output-projection FLOPs depend on (vocab_size, width) regardless of
+# whether embeddings are tied (150M-3B) or untied (8B; untying adds V * width parameters to
+# total_params without changing per-token output-projection FLOPs).
+# Note: 3B rows use `3b-deep` (width=2048); `3b-balanced` (width=3072) has 1.5x larger LM-head FLOPs.
+MODEL_SHAPE_NAMES: dict[str, str] = {
+    "150M": "150m",
+    "500M": "500m",
+    "1B": "1b",
+    "3B, minimum": "3b-deep",
+    "3B, trained longer": "3b-deep",
+    "8B, minimum": "8b",
+    "8B, mid-length": "8b",
+    "8B, modern practice": "8b",
+}
 MODEL_WIDTHS: dict[str, int] = {
     "150M": 1024,
     "500M": 1536,
@@ -58,6 +79,26 @@ MODEL_WIDTHS: dict[str, int] = {
     "8B, modern practice": 4096,
 }
 DEFAULT_VOCAB_SIZE = 96_000
+
+
+def validate_model_widths() -> None:
+    """Ensure `MODEL_WIDTHS` stays in sync with `src/rai/model_shapes.py` (`SHAPES | SCALE_CANDIDATES`)."""
+    all_shapes = {**SHAPES, **SCALE_CANDIDATES}
+    for model, width in MODEL_WIDTHS.items():
+        shape_name = MODEL_SHAPE_NAMES.get(model)
+        if shape_name not in all_shapes:
+            raise ValueError(f"MODEL_WIDTHS[{model!r}] maps to unknown shape {shape_name!r}")
+        expected = all_shapes[shape_name].width
+        if width != expected:
+            raise ValueError(
+                f"MODEL_WIDTHS[{model!r}]={width} != {shape_name!r}.width ({expected}) in src/rai/model_shapes.py"
+            )
+    missing = [row[0] for row in RUNS if row[0] not in MODEL_WIDTHS]
+    if missing:
+        raise ValueError(f"RUNS models missing from MODEL_WIDTHS: {missing}")
+
+
+validate_model_widths()
 
 COLUMNS = [
     "model",

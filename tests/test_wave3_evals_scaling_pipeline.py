@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import math
+import subprocess
 import sys
 from pathlib import Path
 
@@ -94,10 +96,18 @@ def test_e9_paired_bootstrap_gate_and_interpolation() -> None:
     assert "**PASS**" in md
 
 
-def test_m5_cooldown_plan_and_scaling_fit() -> None:
+def test_m5_cooldown_plan_and_scaling_fit(tmp_path: Path) -> None:
     spec = plan_cooldown_branch(parent_step=10_000, decay_fraction=0.15)
     assert spec.decay_steps == 1500
     assert spec.total_steps == 11_500
+
+    # Validation guards on plan_cooldown_branch
+    with pytest.raises(ValueError, match="lr_decay_style"):
+        plan_cooldown_branch(parent_step=1000, lr_decay_style="exp")
+    with pytest.raises(ValueError, match="min_decay_lr_ratio"):
+        plan_cooldown_branch(parent_step=1000, min_decay_lr_ratio=-0.1)
+    with pytest.raises(ValueError, match="min_decay_lr_ratio"):
+        plan_cooldown_branch(parent_step=1000, min_decay_lr_ratio=float("nan"))
 
     # Synthetic power-law points bpb = 2.0 * C^(-0.05), plus one non-decayed outlier ignored
     pts = [
@@ -110,6 +120,66 @@ def test_m5_cooldown_plan_and_scaling_fit() -> None:
     assert fit.n_points == 3
     assert fit.alpha == pytest.approx(0.05, rel=1e-4)
     assert fit.r_squared > 0.999
+
+    # Non-finite / non-positive guards on fit_scaling_curve and PowerLawFit.predict
+    for bad_val in (float("nan"), float("inf"), float("-inf")):
+        with pytest.raises(ValueError, match="finite"):
+            fit_scaling_curve(pts, c0=bad_val)
+        with pytest.raises(ValueError, match="finite"):
+            fit_scaling_curve([ScalingPoint(bad_val, 0.9), ScalingPoint(1e19, 0.8)])
+        with pytest.raises(ValueError, match="finite"):
+            fit_scaling_curve([ScalingPoint(1e18, bad_val), ScalingPoint(1e19, 0.8)])
+        with pytest.raises(ValueError, match="finite"):
+            fit.predict(bad_val)
+    for bad_c in (0.0, -1.0):
+        with pytest.raises(ValueError, match="positive"):
+            fit.predict(bad_c)
+
+    # CLI subprocess check: avoids train/tokenize.py shadow, writes plan manifest, supports fit --c0
+    plan_out = tmp_path / "cooldown_plan.json"
+    res_plan = subprocess.run(
+        [sys.executable, str(ROOT / "train/cooldown.py"), "plan", "--parent-step", "1000", "--out", str(plan_out)],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_plan.returncode == 0, res_plan.stderr
+    assert plan_out.is_file()
+    assert plan_out.with_suffix(".manifest.json").is_file()
+
+    c0 = 0.2
+    pts_c0 = [
+        {"compute_flop": 1e18, "bpb": c0 + 2.0 * (1e18 ** -0.05), "decayed": True},
+        {"compute_flop": 1e19, "bpb": c0 + 2.0 * (1e19 ** -0.05), "decayed": True},
+        {"compute_flop": 1e20, "bpb": c0 + 2.0 * (1e20 ** -0.05), "decayed": True},
+    ]
+    pts_path = tmp_path / "pts.json"
+    pts_path.write_text(json.dumps(pts_c0), encoding="utf-8")
+    fit_out = tmp_path / "fit.json"
+    res_fit = subprocess.run(
+        [
+            sys.executable,
+            str(ROOT / "train/cooldown.py"),
+            "fit",
+            "--points",
+            str(pts_path),
+            "--c0",
+            str(c0),
+            "--predict-flop",
+            "1e21",
+            "--out",
+            str(fit_out),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert res_fit.returncode == 0, res_fit.stderr
+    fit_data = json.loads(fit_out.read_text(encoding="utf-8"))
+    assert fit_data["fit"]["c0"] == pytest.approx(c0)
+    assert fit_data["fit"]["alpha"] == pytest.approx(0.05, rel=1e-4)
+    assert math.isfinite(fit_data["predictions"]["1.000e+21"])
+    assert fit_out.with_suffix(".manifest.json").is_file()
 
 
 def test_d1_calibration_and_d2_para_dedup_legal_stripper() -> None:

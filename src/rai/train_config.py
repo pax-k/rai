@@ -5,6 +5,14 @@ Emits a YAML-serializable dict matching `huggingface/nanotron` at commit `a1d47c
 `rope_interleaved=False`, `weight_decay_exclude_named_params=[".*norm.*"]`, `zero_stage=1`,
 `micro_batch_size=4`, WSD linear warmup + 80% stable + 20% linear decay, and `TokenizedBytes`
 data stage).
+
+Scope notes:
+- Parallelism is fixed to `tp=1, pp=1, dp=n_gpus` (prototype scope: shapes up to 1B). Multi-node
+  TP/PP configs for post-April 3B/8B scale-up runs are out of scope for this generator.
+- When `exclude_embed_weight_decay=True`, `EMBED_WD_EXCLUDE_PATTERN` (`".*token_embedding.*"`)
+  excludes `token_embedding` (and its tied `lm_head` on prototype and 3B shapes). On untied 8B
+  shapes (`tie_word_embeddings=False`), the separate `model.lm_head.pp_block.weight` tensor is
+  NOT matched by `EMBED_WD_EXCLUDE_PATTERN` and therefore retains weight decay.
 """
 
 from __future__ import annotations
@@ -35,6 +43,7 @@ def nanotron_config(
     lr: float = DEFAULT_LR,
     max_steps: int | None = None,
     *,
+    project: str = PROJECT_NAME,
     lr_decay_style: str = DEFAULT_LR_DECAY_STYLE,
     min_decay_lr_ratio: float = DEFAULT_MIN_DECAY_LR_RATIO,
     exclude_embed_weight_decay: bool = False,
@@ -47,11 +56,17 @@ def nanotron_config(
     Default recipe values match Experiment 2 (`linear` WSD decay to `0.05 * lr`, weight decay
     excluded on norms only, `z_loss_enabled=False`, `no_rope_layer=None`). Keyword arguments expose
     the Experiment 9 (`X9`) and scale-up (`U2`) recipe knobs without altering prototype defaults.
+
+    Note: emits `tp=1, pp=1` (prototype scope). On untied shapes (`tie_word_embeddings=False`),
+    `exclude_embed_weight_decay=True` excludes `token_embedding` only; the untied `lm_head` keeps
+    standard weight decay.
     """
     shard_dir = Path(shard_dir)
     tokenizer_dir = Path(tokenizer_dir)
     run_dir = Path(run_dir)
 
+    if not project or not project.strip():
+        raise ValueError(f"project must be a non-empty string, got {project!r}")
     if shape.width != shape.n_heads * shape.head_dim:
         raise ValueError(
             f"shape {shape.name!r}: width ({shape.width}) != n_heads * head_dim ({shape.n_heads} * {shape.head_dim})"
@@ -69,8 +84,13 @@ def nanotron_config(
         raise ValueError(f"min_decay_lr_ratio must be in [0.0, 1.0], got {min_decay_lr_ratio}")
     if z_loss_coefficient <= 0:
         raise ValueError(f"z_loss_coefficient must be positive, got {z_loss_coefficient}")
-    if no_rope_layer is not None and no_rope_layer < 2:
-        raise ValueError(f"no_rope_layer must be None or >= 2, got {no_rope_layer}")
+    if no_rope_layer is not None:
+        if no_rope_layer < 2:
+            raise ValueError(f"no_rope_layer must be None or >= 2, got {no_rope_layer}")
+        if shape.depth % no_rope_layer != 0:
+            raise ValueError(
+                f"no_rope_layer ({no_rope_layer}) must divide shape.depth ({shape.depth}) for shape {shape.name!r}"
+            )
 
     manifest_path = shard_dir / "manifest.json"
     if not manifest_path.is_file():
@@ -112,6 +132,7 @@ def nanotron_config(
         lr_warmup_steps = min(lr_warmup_steps, lr_decay_starting_step - 1)
     else:
         lr_warmup_steps = 0
+    lr_warmup_style = "linear" if lr_warmup_steps > 0 else None
     min_decay_lr = float(min_decay_lr_ratio) * float(lr)
     wd_exclude = [".*norm.*"]
     if exclude_embed_weight_decay:
@@ -122,7 +143,7 @@ def nanotron_config(
 
     return {
         "general": {
-            "project": PROJECT_NAME,
+            "project": project,
             "run": run_dir.name,
             "seed": int(seed),
             "step": None,
@@ -214,7 +235,7 @@ def nanotron_config(
             "learning_rate_scheduler": {
                 "learning_rate": float(lr),
                 "lr_warmup_steps": lr_warmup_steps,
-                "lr_warmup_style": "linear",
+                "lr_warmup_style": lr_warmup_style,
                 "lr_decay_style": lr_decay_style,
                 "lr_decay_starting_step": lr_decay_starting_step,
                 "lr_decay_steps": lr_decay_steps,

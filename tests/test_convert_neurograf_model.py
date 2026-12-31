@@ -1,8 +1,11 @@
 """tools/convert_neurograf_model.py: safe loading, key mapping, and agreement with nanochat v1."""
 
 import importlib.util
+import json
+import math
 import os
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 
@@ -122,3 +125,74 @@ def test_tokenizer_prepends_bos(tmp_path):
     out, bos_id = conv.tokenizer_with_bos(f)
     assert out.encode("a b").ids == [bos_id, 0, 1]
     assert out.encode("a b", add_special_tokens=False).ids == [0, 1]
+
+
+def test_bits_per_byte_handles_split_utf8_diacritics():
+    """Decoding the full target slice avoids 3x U+FFFD byte inflation on split UTF-8 characters."""
+    from tokenizers import Tokenizer, decoders, models, pre_tokenizers, trainers
+
+    # Byte-level BPE with minimal vocab (no merges): 2-byte UTF-8 'ă' (0xC4 0x83) splits into 2 byte tokens.
+    tok = Tokenizer(models.BPE())
+    tok.pre_tokenizer = pre_tokenizers.ByteLevel(add_prefix_space=False)
+    tok.decoder = decoders.ByteLevel()
+    trainer = trainers.BpeTrainer(vocab_size=260, special_tokens=[conv.BOS], initial_alphabet=pre_tokenizers.ByteLevel.alphabet())
+    tok.train_from_iterator(["a"], trainer=trainer)
+    bos_id = tok.token_to_id(conv.BOS)
+    from tokenizers import processors
+    tok.post_processor = processors.TemplateProcessing(
+        single=f"{conv.BOS} $A", pair=f"{conv.BOS} $A $B", special_tokens=[(conv.BOS, bos_id)]
+    )
+
+    text = "ă"  # 2 UTF-8 bytes, split across 2 byte-level BPE tokens
+    enc = tok.encode(text, add_special_tokens=True)
+    assert len(enc.ids) == 3  # [BOS, byte0, byte1]
+    # Confirm per-token decoding would inflate to 6 bytes (two U+FFFD replacement chars).
+    assert sum(len(tok.decode([t], skip_special_tokens=False).encode("utf-8")) for t in enc.ids[1:]) == 6
+
+    vocab_size = tok.get_vocab_size()
+
+    class UniformModel:
+        def __call__(self, x):
+            return SimpleNamespace(logits=torch.zeros((x.shape[0], x.shape[1], vocab_size), dtype=torch.float32))
+
+    # Uniform logits -> NLL per target token is log(V); 2 target tokens over 2 UTF-8 bytes -> log2(V) bits/byte.
+    bpb = conv.bits_per_byte(UniformModel(), tok, [text], bos=True, max_len=64)
+    expected = (2 * math.log(vocab_size)) / math.log(2) / 2
+    assert bpb == pytest.approx(expected, rel=1e-5)
+
+
+def test_main_writes_atomic_manifest_with_run_record(tmp_path):
+    from tokenizers import Tokenizer, models, pre_tokenizers
+
+    state = nanochat_state()
+    pt = tmp_path / "model_10.pt"
+    torch.save(state, pt)
+    meta = tmp_path / "meta_10.json"
+    meta.write_text(json.dumps({"step": 10, "val_bpb": 1.23, "model_config": MC}), encoding="utf-8")
+
+    vocab = {f"t{i}": i for i in range(MC["vocab_size"] - 1)}
+    vocab[conv.BOS] = MC["vocab_size"] - 1
+    tok = Tokenizer(models.WordLevel(vocab, unk_token="t0"))
+    tok.pre_tokenizer = pre_tokenizers.Whitespace()
+    tok.add_special_tokens([conv.BOS])
+    tok_path = tmp_path / "tokenizer.json"
+    tok.save(str(tok_path))
+
+    out_dir = tmp_path / "hf_out"
+    argv = [
+        "--pt", str(pt),
+        "--meta", str(meta),
+        "--repo", "Neurograf/test",
+        "--revision", "deadbeef",
+        "--tokenizer", str(tok_path),
+        "--out", str(out_dir),
+    ]
+    conv.main(argv)
+    m1 = json.loads((out_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert "run" in m1 and m1["run"]["schema"] == 1
+    assert "previous" not in m1
+
+    # Re-running records previous manifest sha256 atomically
+    conv.main(argv)
+    m2 = json.loads((out_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert isinstance(m2.get("previous"), str) and len(m2["previous"]) == 64

@@ -5,6 +5,8 @@ from __future__ import annotations
 import math
 from dataclasses import dataclass
 
+from rai.train_config import VALID_LR_DECAY_STYLES
+
 
 @dataclass(frozen=True)
 class CooldownSpec:
@@ -30,6 +32,10 @@ def plan_cooldown_branch(
         raise ValueError(f"parent_step must be >= 1, got {parent_step}")
     if not (0.05 <= decay_fraction <= 0.30):
         raise ValueError(f"decay_fraction should be in [0.05, 0.30], got {decay_fraction}")
+    if lr_decay_style not in VALID_LR_DECAY_STYLES:
+        raise ValueError(f"lr_decay_style must be one of {VALID_LR_DECAY_STYLES}, got {lr_decay_style!r}")
+    if not math.isfinite(min_decay_lr_ratio) or not (0.0 <= min_decay_lr_ratio <= 1.0):
+        raise ValueError(f"min_decay_lr_ratio must be finite and in [0.0, 1.0], got {min_decay_lr_ratio}")
     decay_steps = max(1, round(parent_step * decay_fraction))
     return CooldownSpec(
         parent_step=parent_step,
@@ -59,17 +65,23 @@ class PowerLawFit:
     n_points: int
 
     def predict(self, compute_flop: float) -> float:
+        if not math.isfinite(compute_flop) or compute_flop <= 0:
+            raise ValueError(f"compute_flop must be finite and positive, got {compute_flop}")
         return self.c0 + self.a * (compute_flop ** (-self.alpha))
 
 
 def fit_scaling_curve(points: list[ScalingPoint], *, c0: float = 0.0) -> PowerLawFit:
     """Fit bpb(C) = c0 + a * C^(-alpha) via OLS in log-log space strictly over decayed checkpoints."""
+    if not math.isfinite(c0):
+        raise ValueError(f"c0 must be finite, got {c0}")
     decayed = [p for p in points if p.decayed]
     if len(decayed) < 2:
         raise ValueError(f"need at least 2 decayed checkpoints to fit scaling curve, got {len(decayed)}")
     xs: list[float] = []
     ys: list[float] = []
     for p in decayed:
+        if not (math.isfinite(p.compute_flop) and math.isfinite(p.bpb)):
+            raise ValueError(f"scaling point must be finite: compute_flop={p.compute_flop}, bpb={p.bpb}")
         if p.compute_flop <= 0 or p.bpb <= c0:
             raise ValueError(f"invalid scaling point: compute_flop={p.compute_flop}, bpb={p.bpb}, c0={c0}")
         xs.append(math.log(p.compute_flop))

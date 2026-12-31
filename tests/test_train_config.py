@@ -168,6 +168,10 @@ def test_train_config_guards_and_small_max_steps(tmp_path):
             assert lrs["lr_warmup_steps"] < lrs["lr_decay_starting_step"]
         else:
             assert lrs["lr_warmup_steps"] == 0
+        if lrs["lr_warmup_steps"] == 0:
+            assert lrs["lr_warmup_style"] is None
+        else:
+            assert lrs["lr_warmup_style"] == "linear"
         assert cfg["checkpoints"]["checkpoint_interval"] >= 1
 
     # Explicitly check max_steps=10 schedule numbers
@@ -265,7 +269,7 @@ def test_launch_dry_run_naming_refusals_and_provenance(tmp_path, monkeypatch):
     assert manifest["tokenizer_sha256"] == file_sha256(tok_dir / "tokenizer.json")
     assert manifest["config"]["sha256"] == file_sha256(run_dir / "config.yaml")
     assert manifest["tracker"] == {
-        "wandb_project": "rai-exp2",
+        "wandb_project": "rai-runs",
         "wandb_run": "150m-bpe-64k-ro70-s0",
         "mode": "offline",
     }
@@ -299,14 +303,28 @@ def test_launch_dry_run_naming_refusals_and_provenance(tmp_path, monkeypatch):
     lr_manifest = json.loads((lr_dir / "manifest.json").read_text(encoding="utf-8"))
     assert lr_manifest["tracker"]["mode"] == "online"
 
-    # Explicit --run-name overrides default directory naming
+    # Explicit --run-name and --project override default naming
     rc_named = launch.main([
         "--shape", "tiny", "--shards", str(shards), "--seed", "0", "--gpus", "8",
-        "--max-steps", "10", "--run-name", "custom-smoke", "--out-root", str(out_root),
-        "--allow-dirty", "--dry-run",
+        "--max-steps", "10", "--run-name", "custom-smoke", "--project", "custom-proj",
+        "--out-root", str(out_root), "--allow-dirty", "--dry-run",
     ])
     assert rc_named == 0
     assert (out_root / "custom-smoke" / "config.yaml").is_file()
+    named_cfg = yaml.safe_load((out_root / "custom-smoke" / "config.yaml").read_text(encoding="utf-8"))
+    assert named_cfg["general"]["project"] == "custom-proj"
+    named_manifest = json.loads((out_root / "custom-smoke" / "manifest.json").read_text(encoding="utf-8"))
+    assert named_manifest["tracker"]["wandb_project"] == "custom-proj"
+
+    # --out-root basename derives rai-<name> project name (e.g. exp3 -> rai-exp3)
+    exp3_root = tmp_path / "exp3"
+    rc_exp3 = launch.main([
+        "--shape", "tiny", "--shards", str(shards), "--seed", "0", "--gpus", "8",
+        "--max-steps", "10", "--out-root", str(exp3_root), "--allow-dirty", "--dry-run",
+    ])
+    assert rc_exp3 == 0
+    exp3_cfg = yaml.safe_load((exp3_root / "tiny-bpe-64k-ro70-s0" / "config.yaml").read_text(encoding="utf-8"))
+    assert exp3_cfg["general"]["project"] == "rai-exp3"
 
 
 def test_launch_subprocess_avoids_tokenize_shadow_and_propagates_exit_code(tmp_path, monkeypatch):
@@ -399,6 +417,10 @@ def test_x9_recipe_knobs_and_scale_candidate_tying(tmp_path, monkeypatch):
         nanotron_config(SHAPES["150m"], s, tok, tmp_path / "bad3", seed=0, n_gpus=8, z_loss_coefficient=0.0)
     with pytest.raises(ValueError, match="no_rope_layer"):
         nanotron_config(SHAPES["150m"], s, tok, tmp_path / "bad4", seed=0, n_gpus=8, no_rope_layer=1)
+    with pytest.raises(ValueError, match="must divide shape.depth"):
+        nanotron_config(SHAPES["150m"], s, tok, tmp_path / "bad5", seed=0, n_gpus=8, no_rope_layer=5)
+    with pytest.raises(ValueError, match="project"):
+        nanotron_config(SHAPES["150m"], s, tok, tmp_path / "bad6", seed=0, n_gpus=8, project="  ")
 
     # CLI wiring via train/launch.py --dry-run produces distinct non-colliding run dir
     launch = _load_launch()
