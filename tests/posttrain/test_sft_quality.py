@@ -549,3 +549,78 @@ def test_audit_and_build_decontam_index_clis(tmp_path: Path):
     # Refuses overwriting input file -> exit 2
     rc_overwrite = audit_cli_main([str(eval_path), "--out", str(eval_path)])
     assert rc_overwrite == 2
+
+
+def test_audit_scans_tool_calls_and_counts_reasoning_cedillas_and_supports_cli_flags(tmp_path: Path):
+    train_path = tmp_path / "tools_audit.jsonl"
+    write_jsonl(
+        train_path,
+        [
+            {
+                "id": "t1",
+                "messages": [
+                    {"role": "user", "content": "Verifica datele pentru client."},
+                    {
+                        "role": "assistant",
+                        "content": "",
+                        "reasoning_content": "Caut şcoala.",
+                        "tool_calls": [
+                            {
+                                "name": "lookup",
+                                "arguments": {"email": "test@exemplu.ro", "note": "ţăran"},
+                            }
+                        ],
+                    },
+                    {"role": "tool", "content": "OK"},
+                    {"role": "assistant", "content": "Rezultatul este gata."},
+                ],
+            }
+        ],
+    )
+    report = audit_sft_jsonl(train_path, min_diacritic_rate=None)
+    assert report["splits"]["train"]["pii_counts"]["email"] == 1
+    assert report["splits"]["train"]["romanian_cedilla_chars"] == 2
+    assert "PII_EMAIL_DETECTED" in report["summary"]["by_code"]
+    assert "ROMANIAN_CEDILLA_VARIANT" in report["summary"]["by_code"]
+
+    # BlindDecontamIndex flattens list fields (choices) and indexes components independently
+    mc_eval = tmp_path / "mc_eval.jsonl"
+    write_jsonl(
+        mc_eval,
+        [
+            {
+                "question": "Care este capitala istorică a principatului medieval?",
+                "choices": [
+                    "Orașul istoric Târgoviște din județul Dâmbovița",
+                    "Cluj",
+                ],
+            }
+        ],
+    )
+    idx = BlindDecontamIndex(n=10, min_words=5, salt="salt-123")
+    idx.add_jsonl(mc_eval, text_keys=["question", "choices"])
+    assert idx.check_text("Orașul istoric Târgoviște din județul Dâmbovița")
+    assert idx.check_text("Care este capitala istorică a principatului medieval?")
+    b_path = tmp_path / "salted.blind_index.json"
+    idx.save(b_path)
+
+    # CLI --blind-salt and --min-diacritic-rate / --min-diacritic-letters
+    out_rep = tmp_path / "cli_rep.json"
+    rc = audit_cli_main(
+        [
+            str(train_path),
+            "--blind-index",
+            str(b_path),
+            "--blind-salt",
+            "salt-123",
+            "--min-diacritic-rate",
+            "-1",
+            "--min-diacritic-letters",
+            "50",
+            "--out",
+            str(out_rep),
+        ]
+    )
+    assert rc == 0
+    cli_report = json.loads(out_rep.read_text(encoding="utf-8"))
+    assert "LOW_DIACRITIC_RATE" not in cli_report["summary"]["by_code"]

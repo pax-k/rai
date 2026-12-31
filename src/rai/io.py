@@ -29,12 +29,58 @@ def _join(value) -> str:
     return "" if value is None else str(value)
 
 
-def iter_items(patterns: list[str], text_keys: list[str] | None = None) -> Iterator[str]:
-    """Yield one string per evaluation item, for decontamination.
+def _component_texts(value) -> list[str]:
+    """Flatten a field value into individual non-empty component strings."""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [value.strip()] if value.strip() else []
+    if isinstance(value, (list, tuple)):
+        out: list[str] = []
+        for item in value:
+            out.extend(_component_texts(item))
+        return out
+    if isinstance(value, dict):
+        out = []
+        for v in value.values():
+            out.extend(_component_texts(v))
+        return out
+    s = str(value).strip()
+    return [s] if s else []
 
-    With `text_keys` (e.g. question, choices, answer), each .jsonl record or
-    .parquet row gives those fields joined by spaces (lists are flattened);
-    without, this is iter_texts. A .txt file gives one item per blank-line block.
+
+def _yield_record_items(rec: dict, text_keys: list[str], *, independent: bool) -> Iterator[str]:
+    if not independent:
+        if t := " ".join(_join(rec.get(k)) for k in text_keys).strip():
+            yield t
+        return
+    components: list[str] = []
+    for k in text_keys:
+        parts = _component_texts(rec.get(k))
+        for p in parts:
+            yield p
+            components.append(p)
+    if len(components) > 1:
+        combined = " ".join(components).strip()
+        if combined:
+            yield combined
+
+
+def iter_items(
+    patterns: list[str],
+    text_keys: list[str] | None = None,
+    *,
+    independent: bool = False,
+) -> Iterator[str]:
+    """Yield strings for evaluation items, for decontamination.
+
+    With `text_keys` (e.g. question, choices, answer):
+    - When `independent=False` (default), each .jsonl record or .parquet row gives
+      those fields joined by spaces (lists are flattened).
+    - When `independent=True`, each non-empty component (and flattened list element)
+      is yielded independently followed by the joined text when >1 component exists,
+      so short questions/choices/answers are indexed without cross-field dilution.
+    Without `text_keys`, this is `iter_texts`. A .txt file gives one item per blank-line block.
     """
     if not text_keys:
         yield from iter_texts(patterns)
@@ -44,16 +90,14 @@ def iter_items(patterns: list[str], text_keys: list[str] | None = None) -> Itera
             import pyarrow.parquet as pq
 
             for row in pq.read_table(path, columns=text_keys).to_pylist():
-                if t := " ".join(_join(row.get(k)) for k in text_keys).strip():
-                    yield t
+                yield from _yield_record_items(row, text_keys, independent=independent)
         elif path.endswith((".jsonl", ".jsonl.gz", ".json.gz")):
             opener = gzip.open if path.endswith(".gz") else open
             with opener(path, "rt", encoding="utf-8") as f:
                 for line in f:
                     if line.strip():
                         rec = json.loads(line)
-                        if t := " ".join(_join(rec.get(k)) for k in text_keys).strip():
-                            yield t
+                        yield from _yield_record_items(rec, text_keys, independent=independent)
         else:
             yield from iter_texts([path])
 

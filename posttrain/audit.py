@@ -88,6 +88,23 @@ def main(argv: list[str] | None = None) -> int:
     )
     ap.add_argument("--no-pii", action="store_true", help="Disable read-only Romanian PII screening")
     ap.add_argument("--pii-as-error", action="store_true", help="Report Romanian PII hits as errors instead of warnings")
+    ap.add_argument(
+        "--min-diacritic-rate",
+        type=float,
+        default=0.01,
+        help="Minimum Romanian diacritic rate before warning (set < 0 to disable; default: 0.01)",
+    )
+    ap.add_argument(
+        "--min-diacritic-letters",
+        type=int,
+        default=80,
+        help="Minimum alphabetic characters required before checking diacritic rate (default: 80)",
+    )
+    ap.add_argument(
+        "--blind-salt",
+        default="",
+        help="Optional secret salt matching salted .blind_index.json files",
+    )
     ap.add_argument("--pilot-rubric", action="store_true", help="Enforce Karina Issue #2 pilot metadata & review rubric")
     ap.add_argument("--allow-fixtures", action="store_true", help="Allow synthetic_software_fixture under --pilot-rubric")
     ap.add_argument("--min-reviewers", type=int, default=1, help="Minimum reviewers for accepted status under --pilot-rubric")
@@ -124,15 +141,20 @@ def main(argv: list[str] | None = None) -> int:
             else None
         )
 
+        min_diacritic_rate = None if args.min_diacritic_rate < 0 else args.min_diacritic_rate
+
         result = audit_sft_jsonl(
             args.train,
             args.evaluation,
             blind_indexes=args.blind_index,
+            blind_salt=args.blind_salt,
             messages_key=args.messages_key,
             required_fields=args.require_field,
             strict_three_role=args.strict_three_role,
             check_pii=not args.no_pii,
             pii_as_error=args.pii_as_error,
+            min_diacritic_rate=min_diacritic_rate,
+            min_diacritic_letters=args.min_diacritic_letters,
             near_dedup=args.near_dedup,
             near_dedup_threshold=args.near_dedup_threshold,
             decontam_n=args.decontam_n,

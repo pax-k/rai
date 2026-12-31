@@ -6,6 +6,7 @@ No model IDs, endpoints, or dataset paths are hardcoded here; everything is decl
 
 from __future__ import annotations
 
+import warnings
 from pathlib import Path
 from typing import Any
 
@@ -76,14 +77,18 @@ def validate_source_entry(entry: Any, idx: int) -> dict[str, Any]:
     max_rows = entry.get("max_rows")
     if max_rows is not None and int(max_rows) < 1:
         raise ConfigError(f"{ctx}.max_rows must be >= 1 when set")
-    weight = float(entry.get("weight", 1.0))
-    if weight <= 0:
-        raise ConfigError(f"{ctx}.weight must be > 0")
+    if "weight" in entry and entry["weight"] is not None:
+        warnings.warn(
+            f"{ctx}.weight is unused and ignored; use `{ctx}.repeat` for integer upsampling",
+            UserWarning,
+            stacklevel=2,
+        )
     column_map = entry.get("column_map") or {}
     if not isinstance(column_map, dict):
         raise ConfigError(f"{ctx}.column_map must be a mapping when set")
+    cleaned = {k: v for k, v in entry.items() if k != "weight"}
     return {
-        **entry,
+        **cleaned,
         "name": name,
         "path": path,
         "licence": licence,
@@ -91,7 +96,6 @@ def validate_source_entry(entry: Any, idx: int) -> dict[str, Any]:
         "verified": verified,
         "repeat": repeat,
         "max_rows": int(max_rows) if max_rows is not None else None,
-        "weight": weight,
         "column_map": column_map,
     }
 
@@ -179,6 +183,7 @@ def validate_recipe(cfg: dict[str, Any]) -> dict[str, Any]:
             "decontam_ngram": decontam_ngram,
             "decontam_min_words": decontam_min_words,
             "blind_decontam_paths": list(prepare_cfg.get("blind_decontam_paths") or []),
+            "blind_decontam_salt": str(prepare_cfg.get("blind_decontam_salt") or ""),
             "dedup_prompts": bool(prepare_cfg.get("dedup_prompts", True)),
             "near_dedup": {
                 "enabled": bool(raw_near.get("enabled", False)),

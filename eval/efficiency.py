@@ -208,7 +208,7 @@ def benchmark_hf_model(
     if device == "cpu" and torch_dtype == torch.float16:
         torch_dtype = torch.float32
 
-    model = AutoModelForCausalLM.from_pretrained(model_id, torch_dtype=torch_dtype)
+    model = AutoModelForCausalLM.from_pretrained(model_id, dtype=torch_dtype)
     model.to(device)
     model.eval()
 

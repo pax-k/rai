@@ -578,3 +578,24 @@ def test_compare_bpb_cli_end_to_end(tmp_path):
     assert "bpe-96k-ro70" in md
     assert "Kish N_eff" in md
     assert "legal_ws_collapsed" in md
+
+
+def test_compare_bpb_equal_vocab_neutral_reason_and_title():
+    # Equal vocabularies: ro40 and ro50 both within margin, ro50 has lower pooled decision BPB -> ro50 wins
+    arms = {
+        "ro30-bpe-96k-ro70": [_arm_entry("s0", 96000, _full_domains(0.98, 1.11, 0.75))],
+        "ro40-bpe-96k-ro70": [_arm_entry("s0", 96000, _full_domains(0.957, 1.091, 0.727))],
+        "ro50-bpe-96k-ro70": [_arm_entry("s0", 96000, _full_domains(0.955, 1.089, 0.725))],
+    }
+    res = compare_bpb.compare_arms(
+        arms,
+        title="Experiment 3: Romanian share ablation (BPB comparison)",
+        resamples=1000,
+        seed=0,
+    )
+    assert res["choice"]["candidate"] == "ro50-bpe-96k-ro70"
+    assert "smallest vocabulary" not in res["choice"]["reason"]
+    assert "equal vocabularies" in res["choice"]["reason"]
+    assert res["choice"]["tie_break_order"] == ["vocab_size", "pooled_decision_bpb", "candidate"]
+    md = compare_bpb.render_markdown(res)
+    assert md.startswith("# Experiment 3: Romanian share ablation (BPB comparison)")

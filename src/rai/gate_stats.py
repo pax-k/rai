@@ -37,6 +37,17 @@ def interpolate_log_linear(
     return score_small + w * (score_large - score_small)
 
 
+def _quantile(sorted_vals: list[float], q: float) -> float:
+    """Linear-interpolated quantile over a non-empty sorted list."""
+    if len(sorted_vals) == 1:
+        return sorted_vals[0]
+    pos = q * (len(sorted_vals) - 1)
+    lo = math.floor(pos)
+    hi = math.ceil(pos)
+    frac = pos - lo
+    return sorted_vals[lo] * (1.0 - frac) + sorted_vals[hi] * frac
+
+
 def paired_bootstrap_gate(
     ours_scores: list[float],
     ref_small_scores: list[float],
@@ -48,35 +59,65 @@ def paired_bootstrap_gate(
     n_resamples: int = 10_000,
     seed: int = 1234,
     margin_pts: float = APRIL_GATE_MARGIN_PTS,
+    scale: str = "pct",
 ) -> GateResult:
-    """Paired bootstrap over items (in percentage points 0–100) with log-linear interpolation inside each resample."""
+    """Paired bootstrap over items with log-linear interpolation inside each resample.
+
+    `scale` must be `"pct"` (0–100 percentage points, default) or `"unit"` (0–1 fractions,
+    automatically multiplied by 100 before comparing against `margin_pts`). When `scale="pct"`,
+    unit-scale `[0, 1]` score arrays are rejected to prevent silently passing a `-3.0` pct-point gate.
+    """
     n = len(ours_scores)
     if n == 0 or len(ref_small_scores) != n or len(ref_large_scores) != n:
         raise ValueError("all score arrays must be non-empty and of equal length")
+    if n_resamples < 1:
+        raise ValueError(f"n_resamples must be >= 1, got {n_resamples}")
+    if scale not in {"pct", "unit"}:
+        raise ValueError(f"scale must be 'pct' or 'unit', got {scale!r}")
+
+    all_vals = [*ours_scores, *ref_small_scores, *ref_large_scores]
+    if any(not math.isfinite(v) for v in all_vals):
+        raise ValueError("all scores must be finite numbers")
+
+    if scale == "unit":
+        if any(v < 0.0 or v > 1.0 for v in all_vals):
+            raise ValueError("scale='unit' requires all scores in [0, 1]")
+        ours_pct = [v * 100.0 for v in ours_scores]
+        small_pct = [v * 100.0 for v in ref_small_scores]
+        large_pct = [v * 100.0 for v in ref_large_scores]
+    else:
+        if any(v < 0.0 or v > 100.0 for v in all_vals):
+            raise ValueError("scale='pct' requires all scores in [0, 100]")
+        if all(0.0 <= v <= 1.0 for v in all_vals) and any(v > 0.0 for v in all_vals) and abs(margin_pts) > 1.0:
+            raise ValueError(
+                "scores appear to be in [0, 1] unit scale while scale='pct' (0–100) and margin_pts is in "
+                "percentage points; pass scale='unit' or multiply scores by 100"
+            )
+        ours_pct = list(ours_scores)
+        small_pct = list(ref_small_scores)
+        large_pct = list(ref_large_scores)
 
     rng = random.Random(seed)
     diffs: list[float] = []
     for _ in range(n_resamples):
         idxs = [rng.randrange(n) for _ in range(n)]
-        m_ours = sum(ours_scores[i] for i in idxs) / n
-        m_small = sum(ref_small_scores[i] for i in idxs) / n
-        m_large = sum(ref_large_scores[i] for i in idxs) / n
+        m_ours = sum(ours_pct[i] for i in idxs) / n
+        m_small = sum(small_pct[i] for i in idxs) / n
+        m_large = sum(large_pct[i] for i in idxs) / n
         m_ref = interpolate_log_linear(m_small, m_large, target_params, small_params, large_params)
         diffs.append(m_ours - m_ref)
 
     diffs.sort()
-    lo_idx = int(0.025 * (n_resamples - 1))
-    hi_idx = int(0.975 * (n_resamples - 1))
-    ours_mean = sum(ours_scores) / n
+    ours_mean = sum(ours_pct) / n
     ref_mean = interpolate_log_linear(
-        sum(ref_small_scores) / n,
-        sum(ref_large_scores) / n,
+        sum(small_pct) / n,
+        sum(large_pct) / n,
         target_params,
         small_params,
         large_params,
     )
-    ci_low = diffs[lo_idx]
-    ci_high = diffs[hi_idx]
+    ci_low = _quantile(diffs, 0.025)
+    ci_high = _quantile(diffs, 0.975)
     return GateResult(
         ours_mean=ours_mean,
         ref_interpolated_mean=ref_mean,

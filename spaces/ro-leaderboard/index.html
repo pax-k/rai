@@ -40,7 +40,7 @@
       <div class="controls">
         <select id="suite">
           <option value="ro_bpb">ro_bpb (lower is better)</option>
-          <option value="romanian_native">romanian_native (higher is better)</option>
+          <option value="romanian">romanian (higher is better)</option>
           <option value="english_base">english_base (higher is better)</option>
           <option value="All">All suites</option>
         </select>
@@ -61,7 +61,11 @@
     const REPO = "rai-llm/rai-eval-results";
     let allRows = [];
     const esc = (s) => String(s ?? "—").replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
-    const fmt = (v, digits = 4) => (typeof v === "number" ? v.toFixed(digits) : "—");
+    const fmt = (v, digits = 4) => (typeof v === "number" && Number.isFinite(v) ? v.toFixed(digits) : "—");
+    const numOr = (v, fallback) => (typeof v === "number" && Number.isFinite(v) ? v : fallback);
+    const fmtWinStride = (r) => (
+      Number.isFinite(r.window) && Number.isFinite(r.stride) ? `${r.window} / ${r.stride}` : "—"
+    );
 
     async function loadResults() {
       const status = document.getElementById("status");
@@ -98,7 +102,10 @@
         .filter((r) => !q || String(r.model || "").toLowerCase().includes(q));
 
       if (suite === "ro_bpb") {
-        rows.sort((a, b) => (Number(a.score) || 999) - (Number(b.score) || 999));
+        rows.sort((a, b) => {
+          const d = numOr(a.score, Infinity) - numOr(b.score, Infinity);
+          return d !== 0 ? d : String(a.model || "").localeCompare(String(b.model || ""));
+        });
         thead.innerHTML = `<tr>
           <th>Model</th>
           <th class="num">Params</th>
@@ -110,10 +117,11 @@
           <th class="num">en ↓</th>
           <th class="num">code ↓</th>
           <th class="num">maths ↓</th>
+          <th class="num">Window / Stride</th>
           <th>Commit</th>
         </tr>`;
         if (!rows.length) {
-          tbody.innerHTML = `<tr><td colspan="11" class="empty">No ro_bpb results published yet.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="12" class="empty">No ro_bpb results published yet.</td></tr>`;
           return;
         }
         tbody.innerHTML = rows.map((r) => {
@@ -129,6 +137,7 @@
             <td class="num">${fmt(d.en)}</td>
             <td class="num">${fmt(d.code)}</td>
             <td class="num">${fmt(d.maths)}</td>
+            <td class="num">${esc(fmtWinStride(r))}</td>
             <td><code>${esc(r.commit)}</code></td>
           </tr>`;
         }).join("");
@@ -136,10 +145,14 @@
       }
 
       rows.sort((a, b) => {
+        const suiteCmp = String(a.suite || "").localeCompare(String(b.suite || ""));
+        if (suiteCmp !== 0) return suiteCmp;
         const lower = Boolean(a.lower_is_better);
-        const sa = Number(a.score);
-        const sb = Number(b.score);
-        return lower ? sa - sb : sb - sa;
+        const sa = numOr(a.score, lower ? Infinity : -Infinity);
+        const sb = numOr(b.score, lower ? Infinity : -Infinity);
+        const scoreCmp = lower ? sa - sb : sb - sa;
+        if (scoreCmp !== 0) return scoreCmp;
+        return String(a.model || "").localeCompare(String(b.model || ""));
       });
       thead.innerHTML = `<tr>
         <th>Model</th>

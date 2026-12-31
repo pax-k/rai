@@ -24,10 +24,10 @@ def extract_decontam_records(src: Path, task_name: str) -> list[dict]:
         question = normalize(str(row.get("question") or row.get("good") or row.get("prompt_diacritics") or ""))
         solution = normalize(str(row.get("solution") or row.get("bad") or ""))
         answer = normalize(str(row.get("answer") or row.get("reference_continuation") or ""))
-        choices = row.get("choices")
-        if isinstance(choices, list) and choices:
-            answer = normalize(" ".join(str(c) for c in choices))
-        combined = " ".join(part for part in (question, solution, answer) if part).strip()
+        raw_choices = row.get("choices")
+        choices = [normalize(str(c)) for c in raw_choices if str(c).strip()] if isinstance(raw_choices, list) else []
+        choices_text = " ".join(choices)
+        combined = " ".join(part for part in (question, solution, answer, choices_text) if part).strip()
         if not combined:
             continue
         records.append(
@@ -37,6 +37,7 @@ def extract_decontam_records(src: Path, task_name: str) -> list[dict]:
                 "question": question,
                 "solution": solution,
                 "answer": answer,
+                "choices": choices,
                 "text": combined,
             }
         )

@@ -89,3 +89,65 @@ def test_paired_ascii_probe_and_cli(tmp_path: Path) -> None:
     assert scores["diacritics_prompt"]["der"] == 0.0
     assert scores["ascii_prompt"]["der"] > 0.2
     assert (out_dir / "manifest.json").is_file()
+
+
+def test_cli_rejects_identity_restorer_without_reference_and_restores_independently(tmp_path: Path, monkeypatch) -> None:
+    import pytest
+
+    p_file = tmp_path / "prompts.jsonl"
+    p_file.write_text(
+        json.dumps(
+            {
+                "id": "p1",
+                "domain": "general",
+                "prompt_diacritics": "România este o țară",
+            },
+            ensure_ascii=False,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    preds_file = tmp_path / "preds.jsonl"
+    preds_file.write_text(
+        json.dumps(
+            {
+                "id": "p1",
+                "output_diacritics": "frumoasă cu munți.",
+                "output_ascii": "mare fara munti.",
+            },
+            ensure_ascii=False,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+
+    with pytest.raises(SystemExit, match="identity"):
+        diacritics_main(["--predictions", str(preds_file), "--prompts", str(p_file), "--out", str(tmp_path / "bad")])
+
+    # Non-identity restorer restores dia_out and asc_out independently
+    import eval.diacritics as ed
+
+    class FakeRestorer:
+        def restore_raw(self, text: str) -> str:
+            return text.replace("fara", "fără").replace("munti", "munți")
+
+    monkeypatch.setattr(ed, "build_restorer", lambda _name: FakeRestorer())
+    out_dir = tmp_path / "ok"
+    diacritics_main(
+        [
+            "--predictions",
+            str(preds_file),
+            "--prompts",
+            str(p_file),
+            "--restorer",
+            "fake_d5",
+            "--out",
+            str(out_dir),
+        ]
+    )
+    sample = json.loads((out_dir / "samples.jsonl").read_text(encoding="utf-8").splitlines()[0])
+    assert sample["reference"] == "frumoasă cu munți."
+    assert sample["reference_ascii"] == "mare fără munți."
+    scores = json.loads((out_dir / "scores.json").read_text(encoding="utf-8"))
+    assert scores["diacritics_prompt"]["der"] == 0.0
+    assert scores["ascii_prompt"]["der"] > 0.0

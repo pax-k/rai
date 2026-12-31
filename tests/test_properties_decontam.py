@@ -219,3 +219,30 @@ def test_run_without_eval_texts_forwards_everything(data, docs_words):
     for texts in ([], ["", " \n", "?!"]):
         out = list(Decontaminator(texts).run(iter(docs)))
         assert [(d.id, d.text) for d in out] == [(d.id, d.text) for d in docs]
+
+
+def test_iter_items_independent_indexes_short_components(tmp_path):
+    import json
+
+    from rai.io import iter_items
+
+    f = tmp_path / "eval.jsonl"
+    f.write_text(
+        json.dumps(
+            {
+                "question": "Care este capitala istorică a României?",
+                "choices": ["Iași", "Târgoviște veche capitală domnească"],
+                "answer": "București",
+            },
+            ensure_ascii=False,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    items = list(iter_items([str(f)], ["question", "choices", "answer"], independent=True))
+    assert "Care este capitala istorică a României?" in items
+    assert "Târgoviște veche capitală domnească" in items
+    assert "București" in items
+    # Default mode preserves joined single-string behavior
+    joined_items = list(iter_items([str(f)], ["question", "choices", "answer"]))
+    assert len(joined_items) == 1

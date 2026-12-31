@@ -137,9 +137,13 @@ def _average_seed_docs(arm: str, domain: str, seed_docs_list: list[list[dict]]) 
     ]
 
 
+DEFAULT_TITLE = "Experiment 2: Vocabulary choice (BPB comparison)"
+
+
 def compare_arms(
     arm_seeds: dict[str, list[dict]],
     *,
+    title: str = DEFAULT_TITLE,
     margin_abs: float = 0.005,
     margin_rel: float = 0.005,
     alpha: float = 0.05,
@@ -277,34 +281,57 @@ def compare_arms(
 
     legal_dom = "legal_ws_collapsed"
     pooled_wl: dict[str, float] = {}
+    pooled_decision: dict[str, float] = {}
     for cand in ordered_arms:
         bits_wl = sum(x["bits"] for x in avg_docs[cand]["wiki"]) + sum(x["bits"] for x in avg_docs[cand][legal_dom])
         bytes_wl = sum(x["bytes"] for x in avg_docs[cand]["wiki"]) + sum(x["bytes"] for x in avg_docs[cand][legal_dom])
         pooled_wl[cand] = bits_wl / bytes_wl
+        bits_dec = sum(sum(x["bits"] for x in avg_docs[cand][d]) for d in DECISION_DOMAINS)
+        bytes_dec = sum(sum(x["bytes"] for x in avg_docs[cand][d]) for d in DECISION_DOMAINS)
+        pooled_decision[cand] = bits_dec / bytes_dec
 
-    # Decision rule (smallest vocabulary first)
-    all_three = [c for c in ordered_arms if all(within_noise_by_arm[c][d] for d in DECISION_DOMAINS)]
-    wiki_legal = [c for c in ordered_arms if within_noise_by_arm[c]["wiki"] and within_noise_by_arm[c][legal_dom]]
+    # Decision rule with explicit tie-break order: (vocab_size, pooled BPB, candidate).
+    same_vocab = len(set(vocab_sizes.values())) == 1
+    all_three = sorted(
+        [c for c in ordered_arms if all(within_noise_by_arm[c][d] for d in DECISION_DOMAINS)],
+        key=lambda c: (vocab_sizes[c], pooled_decision[c], c),
+    )
+    wiki_legal = sorted(
+        [c for c in ordered_arms if within_noise_by_arm[c]["wiki"] and within_noise_by_arm[c][legal_dom]],
+        key=lambda c: (vocab_sizes[c], pooled_wl[c], c),
+    )
 
     if all_three:
         chosen = all_three[0]
+        reason = (
+            "lowest pooled decision BPB among arms within noise/practical equivalence on web, wiki, and legal_ws_collapsed (equal vocabularies)"
+            if same_vocab
+            else "smallest vocabulary within noise/practical equivalence on web, wiki, and legal_ws_collapsed"
+        )
         choice = {
             "candidate": chosen,
             "vocab_size": vocab_sizes[chosen],
             "rule_branch": "all_three",
             "split": False,
             "needs_team_ratification": False,
-            "reason": "smallest vocabulary within noise/practical equivalence on web, wiki, and legal_ws_collapsed",
+            "tie_break_order": ["vocab_size", "pooled_decision_bpb", "candidate"],
+            "reason": reason,
         }
     elif wiki_legal:
         chosen = wiki_legal[0]
+        reason = (
+            "domains split; lowest pooled wiki+legal_ws_collapsed BPB among arms within noise/practical equivalence on wiki and legal_ws_collapsed (equal vocabularies)"
+            if same_vocab
+            else "domains split; smallest vocabulary within noise/practical equivalence on wiki and legal_ws_collapsed"
+        )
         choice = {
             "candidate": chosen,
             "vocab_size": vocab_sizes[chosen],
             "rule_branch": "split_wiki_legal",
             "split": True,
             "needs_team_ratification": True,
-            "reason": "domains split; smallest vocabulary within noise/practical equivalence on wiki and legal_ws_collapsed",
+            "tie_break_order": ["vocab_size", "pooled_wiki_legal_bpb", "candidate"],
+            "reason": reason,
         }
     else:
         chosen = min(ordered_arms, key=lambda c: (pooled_wl[c], vocab_sizes[c], c))
@@ -314,6 +341,7 @@ def compare_arms(
             "rule_branch": "split_pooled_wiki_legal",
             "split": True,
             "needs_team_ratification": True,
+            "tie_break_order": ["pooled_wiki_legal_bpb", "vocab_size", "candidate"],
             "reason": "domains split with no arm within noise on both wiki and legal_ws_collapsed; lowest pooled wiki+legal_ws_collapsed BPB",
         }
 
@@ -350,7 +378,23 @@ def compare_arms(
             "pooled_wiki_legal_bpb": pooled_wl[cand],
         }
 
+    windows = {
+        int(e["scores"]["window"])
+        for entries in arm_seeds.values()
+        for e in entries
+        if isinstance(e["scores"].get("window"), int)
+    }
+    strides = {
+        int(e["scores"]["stride"])
+        for entries in arm_seeds.values()
+        for e in entries
+        if isinstance(e["scores"].get("stride"), int)
+    }
+
     return {
+        "title": title,
+        "window": next(iter(windows)) if len(windows) == 1 else None,
+        "stride": next(iter(strides)) if len(strides) == 1 else None,
         "choice": choice,
         "settings": {
             "margin_abs": margin_abs,
@@ -377,7 +421,8 @@ def render_markdown(report: dict) -> str:
     arms = report["arms"]
     domains = report["domains"]
 
-    lines = ["# Experiment 2: Vocabulary choice (BPB comparison)\n"]
+    title = report.get("title") or DEFAULT_TITLE
+    lines = [f"# {title}\n"]
     if not report.get("for_report", True):
         lines.append("**Not for report:** one or more input score files were truncated with `--limit`.\n")
 
@@ -475,6 +520,7 @@ def main(argv: list[str] | None = None) -> None:
         help="repeatable `<candidate>[:<seed_label>]=<score_dir_or_json>`; repeat `<candidate>` for multiple seeds",
     )
     ap.add_argument("--out", type=Path, required=True, help="output prefix (writes <prefix>.json and <prefix>.md)")
+    ap.add_argument("--title", default=DEFAULT_TITLE, help="report heading title")
     ap.add_argument("--margin-abs", type=float, default=0.005)
     ap.add_argument("--margin-rel", type=float, default=0.005)
     ap.add_argument("--alpha", type=float, default=0.05)
@@ -506,6 +552,7 @@ def main(argv: list[str] | None = None) -> None:
             )
         report = compare_arms(
             arm_seeds,
+            title=args.title,
             margin_abs=args.margin_abs,
             margin_rel=args.margin_rel,
             alpha=args.alpha,

@@ -23,7 +23,7 @@
 </tool_response><|im_end|>
 {% elif m.role == "assistant" -%}
 <|im_start|>assistant
-{% if m.reasoning_content %}<think>
+{% generation %}{% if m.reasoning_content %}<think>
 {{ m.reasoning_content }}
 </think>
 {% endif %}{% if m.content %}{{ m.content }}{% endif %}
@@ -31,7 +31,7 @@
 <tool_call>
 {{ {"name": (call.function or call).name, "arguments": (call.function or call).arguments} | tojson }}
 </tool_call>
-{%- endfor %}<|im_end|>
+{%- endfor %}<|im_end|>{% endgeneration %}
 {% else -%}
 <|im_start|>{{ m.role }}
 {{ m.content }}<|im_end|>

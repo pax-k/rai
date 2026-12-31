@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import os
+import subprocess
 import unicodedata
 from dataclasses import dataclass
 from pathlib import Path
@@ -27,6 +28,21 @@ class FreshQuestion:
     answer_idx: int
 
 
+def _is_git_tracked(path: Path) -> bool:
+    """Return True if `path` is tracked by git in its containing repository."""
+    try:
+        resolved = path.resolve()
+        res = subprocess.run(
+            ["git", "-C", str(resolved.parent), "ls-files", "--error-unmatch", resolved.name],
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            check=False,
+        )
+        return res.returncode == 0
+    except OSError:
+        return False
+
+
 def resolve_private_path(path: str | Path | None = None) -> Path:
     raw = str(path) if path is not None else os.getenv("RAI_FRESH_EVAL_PATH", str(DEFAULT_PRIVATE_PATH))
     # Refuse Hub repo IDs or URLs
@@ -37,9 +53,14 @@ def resolve_private_path(path: str | Path | None = None) -> Path:
         raise FileNotFoundError(
             f"private fresh question file not found at {p}; set RAI_FRESH_EVAL_PATH to a local private JSONL"
         )
-    parts = {part.lower() for part in p.parts}
-    if "public" in parts:
+    parts_lower = [part.lower() for part in p.resolve().parts]
+    if "public" in parts_lower:
         raise ValueError(f"refusing to load private fresh questions from a public path: {p}")
+    for i in range(len(parts_lower) - 1):
+        if parts_lower[i] == "eval" and parts_lower[i + 1] == "tasks":
+            raise ValueError(f"refusing to load private fresh questions from tracked eval/tasks directory: {p}")
+    if _is_git_tracked(p):
+        raise ValueError(f"refusing to load private fresh questions from a git-tracked file: {p}")
     return p
 
 

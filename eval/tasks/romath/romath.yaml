@@ -12,8 +12,12 @@ generation_kwargs:
     - "\n\n"
   do_sample: false
   max_gen_toks: 256
+process_results: !function utils.process_results
 metric_list:
-  - metric: exact_match
+  - metric: exact_match_strict
+    aggregation: mean
+    higher_is_better: true
+  - metric: exact_match_normalized
     aggregation: mean
     higher_is_better: true
 metadata:

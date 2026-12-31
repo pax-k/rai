@@ -144,3 +144,128 @@ def test_dry_run_local_model_records_files(tmp_path):
 @pytest.mark.parametrize("limit,expected", [(5.0, "5"), (50.0, "50"), (0.25, "0.25"), (1000000.0, "1000000")])
 def test_format_limit(limit, expected):
     assert run._format_limit(limit) == expected
+
+
+def test_gate_stats_scale_guard_and_resamples_validation(tmp_path):
+    from rai.gate_stats import paired_bootstrap_gate
+
+    # Auto-reject [0, 1] scores when scale='pct' (default)
+    with pytest.raises(ValueError, match="unit scale"):
+        paired_bootstrap_gate([0.6] * 10, [0.5] * 10, [0.7] * 10, target_params=1_000_000_000, n_resamples=100)
+
+    # Explicit scale='unit' converts to percentage points
+    res = paired_bootstrap_gate(
+        [0.62] * 20, [0.50] * 20, [0.60] * 20, target_params=1_200_000_000, n_resamples=200, scale="unit"
+    )
+    assert res.ours_mean == pytest.approx(62.0)
+    assert res.passed is True
+
+    # n_resamples < 1 rejected
+    with pytest.raises(ValueError, match="n_resamples"):
+        paired_bootstrap_gate([60.0] * 5, [50.0] * 5, [60.0] * 5, target_params=1_000_000_000, n_resamples=0)
+
+    # eval/gate_report.py records rel_path + file_sha256
+    spec_gr = importlib.util.spec_from_file_location("gate_report", Path("eval/gate_report.py"))
+    gr = importlib.util.module_from_spec(spec_gr)
+    spec_gr.loader.exec_module(gr)
+    in_file = tmp_path / "scores.json"
+    in_file.write_text(
+        json.dumps(
+            {
+                "target_params": 1_200_000_000,
+                "tasks": {"t1": {"ours": [62.0] * 10, "ref_small": [50.0] * 10, "ref_large": [60.0] * 10}},
+            }
+        ),
+        encoding="utf-8",
+    )
+    out_dir = tmp_path / "gate_out"
+    gr.main(["--input", str(in_file), "--out", str(out_dir), "--resamples", "50"])
+    mf = json.loads((out_dir / "manifest.json").read_text(encoding="utf-8"))
+    assert mf["input"]["sha256"] == file_sha256(in_file)
+    assert "path" in mf["input"]
+
+
+def test_eval_native_percent_fallback_and_mc_byte_norm():
+    from rai.eval_native import (
+        compare_numeric_answer,
+        normalize_ro_number,
+        process_mc_results,
+        process_numeric_results,
+        score_mc_dataset,
+    )
+
+    assert normalize_ro_number("50%") == "50"
+    assert normalize_ro_number("12,5 %") == "12.5"
+    # _NUMBER_RE fallback extraction from prose
+    cmp = compare_numeric_answer("Deci rezultatul final este 1.234,50 lei în total", "#### 1234.5")
+    assert cmp["format_normalized"] is True
+    assert cmp["strict"] is False
+
+    pr = process_numeric_results({"answer": "#### 50%"}, ["Răspuns final: 50%"])
+    assert pr == {"exact_match_strict": 1.0, "exact_match_normalized": 1.0}
+
+    # MC byte-normalised scoring + preference flip rate
+    doc = {"choices": ["O propoziție mult mai lungă cu diacritice.", "Scurt."], "answer_idx": 0}
+    mc = process_mc_results(doc, [(-12.0, False), (-10.0, False)])
+    assert mc == {"acc": 0.0, "acc_norm_bytes": 1.0, "preference_flip_rate": 1.0}
+
+    agg = score_mc_dataset([doc], [[-12.0, -10.0]])
+    assert agg["acc_norm_bytes"] == 1.0
+    assert agg["preference_flip_rate"] == 1.0
+
+
+def test_eval_fresh_blocks_tracked_eval_tasks_dir():
+    from rai.eval_fresh import resolve_private_path
+
+    with pytest.raises(ValueError, match="eval/tasks"):
+        resolve_private_path("eval/tasks/ro_grammar_pairs/data.jsonl")
+
+
+def test_export_decontam_preserves_answer_and_choices(tmp_path):
+    spec_ed = importlib.util.spec_from_file_location("export_decontam", Path("eval/export_decontam.py"))
+    ed = importlib.util.module_from_spec(spec_ed)
+    spec_ed.loader.exec_module(ed)
+
+    src = tmp_path / "mc.jsonl"
+    src.write_text(
+        json.dumps({"id": "1", "question": "Care?", "answer": "București", "choices": ["Iași", "București"]}) + "\n",
+        encoding="utf-8",
+    )
+    recs = ed.extract_decontam_records(src, "mc")
+    assert recs[0]["answer"] == "București"
+    assert recs[0]["choices"] == ["Iași", "București"]
+
+
+def test_export_leaderboard_gates_for_report_window_stride_and_ro40_dedup(tmp_path):
+    spec_lb = importlib.util.spec_from_file_location("export_leaderboard", Path("eval/export_leaderboard.py"))
+    lb = importlib.util.module_from_spec(spec_lb)
+    spec_lb.loader.exec_module(lb)
+
+    bad_report = {"for_report": False, "arms": {}, "models": {}}
+    with pytest.raises(ValueError, match="for_report=false"):
+        lb.rows_from_exp2(bad_report)
+
+    exp3 = {
+        "for_report": True,
+        "window": 2048,
+        "stride": 1024,
+        "decision_domains": ["web", "wiki", "legal_ws_collapsed"],
+        "choice": {"candidate": "ro50-bpe-96k-ro70"},
+        "arms": {
+            "ro40-bpe-96k-ro70": {"vocab_size": 96000, "num_seeds": 1, "bpb": {"web": 0.96, "wiki": 1.09, "legal_ws_collapsed": 0.73}},
+            "ro50-bpe-96k-ro70": {"vocab_size": 96000, "num_seeds": 1, "bpb": {"web": 0.95, "wiki": 1.08, "legal_ws_collapsed": 0.72}},
+        },
+    }
+    # Without --exp2 (dedup_exp2=False), ro40 is preserved and window/stride come from report
+    rows_no_exp2 = lb.rows_from_exp3(exp3, dedup_exp2=False)
+    assert len(rows_no_exp2) == 2
+    assert all(r["window"] == 2048 and r["stride"] == 1024 for r in rows_no_exp2)
+    # With --exp2 (dedup_exp2=True), ro40 is deduplicated
+    rows_with_exp2 = lb.rows_from_exp3(exp3, dedup_exp2=True)
+    assert len(rows_with_exp2) == 1
+    assert "ro50" in rows_with_exp2[0]["model"]
+
+    html = Path("spaces/ro-leaderboard/index.html").read_text(encoding="utf-8")
+    assert 'value="romanian"' in html
+    assert "Number.isFinite" in html
+    assert "Window / Stride" in html

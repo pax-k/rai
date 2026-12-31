@@ -11,6 +11,11 @@ import json
 import sys
 from pathlib import Path
 
+# Allow running directly under `train/.venv/bin/python`, where `rai` is not installed.
+_SRC_DIR = str(Path(__file__).resolve().parents[1] / "src")
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
+
 from rai.eval_diacritics import load_diacritic_prompts, score_paired_ascii_probe
 from rai.manifest import file_sha256, rel_path, run_record, write_manifest
 from rai.restore import build_restorer, restore_safe
@@ -24,7 +29,7 @@ def _generate_hf(model_id: str, prompts: list[str], max_new_tokens: int) -> list
 
     tok = AutoTokenizer.from_pretrained(model_id)
     dtype = torch.bfloat16 if torch.cuda.is_available() else torch.float32
-    model = AutoModelForCausalLM.from_pretrained(model_id, torch_dtype=dtype)
+    model = AutoModelForCausalLM.from_pretrained(model_id, dtype=dtype)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     model.to(device).eval()
 
@@ -57,6 +62,13 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit("error: specify exactly one of --model or --predictions")
 
     prompts = load_diacritic_prompts(args.prompts)
+    missing_ref = any(p.reference_continuation is None for p in prompts)
+    if missing_ref and args.restorer == "identity":
+        sys.exit(
+            "error: --restorer identity cannot be used when any prompt lacks reference_continuation "
+            "(would produce trivially 0.0 DER); pass a real D5 restorer or provide reference_continuation"
+        )
+
     if args.predictions:
         pred_map = {
             row["id"]: row
@@ -71,19 +83,30 @@ def main(argv: list[str] | None = None) -> None:
         asc_out = _generate_hf(args.model, [p.prompt_ascii for p in prompts], args.max_new_tokens)
 
     restorer = build_restorer(args.restorer)
-    refs = [
+    refs_dia = [
         p.reference_continuation if p.reference_continuation is not None else restore_safe(restorer, out)[0].text
         for p, out in zip(prompts, dia_out, strict=True)
     ]
-    report = score_paired_ascii_probe(dia_out, asc_out, refs)
+    refs_asc = [
+        p.reference_continuation if p.reference_continuation is not None else restore_safe(restorer, out)[0].text
+        for p, out in zip(prompts, asc_out, strict=True)
+    ]
+    report = score_paired_ascii_probe(dia_out, asc_out, refs_dia, ascii_references=refs_asc)
 
     args.out.mkdir(parents=True, exist_ok=True)
     (args.out / "scores.json").write_text(json.dumps(report, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     with (args.out / "samples.jsonl").open("w", encoding="utf-8") as f:
-        for p, d, a, r in zip(prompts, dia_out, asc_out, refs, strict=True):
+        for p, d, a, r_dia, r_asc in zip(prompts, dia_out, asc_out, refs_dia, refs_asc, strict=True):
             f.write(
                 json.dumps(
-                    {"id": p.id, "domain": p.domain, "output_diacritics": d, "output_ascii": a, "reference": r},
+                    {
+                        "id": p.id,
+                        "domain": p.domain,
+                        "output_diacritics": d,
+                        "output_ascii": a,
+                        "reference": r_dia,
+                        "reference_ascii": r_asc,
+                    },
                     ensure_ascii=False,
                 )
                 + "\n"

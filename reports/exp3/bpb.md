@@ -1,10 +1,10 @@
-# Experiment 2: Vocabulary choice (BPB comparison)
+# Experiment 3: Romanian share ablation (BPB comparison)
 
 ## Decision
 
 - **Choice:** `ro50-bpe-96k-ro70` (vocab `96,000`)
 - **Rule branch:** `all_three` (`split=false`, `needs_team_ratification=false`)
-- **Reason:** smallest vocabulary within noise/practical equivalence on web, wiki, and legal_ws_collapsed
+- **Reason:** lowest pooled decision BPB among arms within noise/practical equivalence on web, wiki, and legal_ws_collapsed (equal vocabularies)
 
 ## Seed-averaged BPB
 

@@ -450,7 +450,7 @@ def test_end_to_end_smoke_pipeline(tmp_path: Path, monkeypatch):
 
     train_plan = result["outputs"]["train"]
     assert train_plan["dry_run"] is True
-    assert train_plan["assistant_only_loss_mode"] == "collator_mask"
+    assert train_plan["assistant_only_loss_mode"] == "trl_generation_tag"
     assert train_plan["train_examples"] == prep["train_count"]
     assert (tmp_path / "smoke_out" / "pipeline_manifest.json").is_file()
     assert (tmp_path / "smoke_out" / "prepared" / "manifest.json").is_file()
@@ -588,3 +588,328 @@ def test_interop_sft_quality_toolkit_pilot_schema(tmp_path: Path):
     assert kept["meta"]["review_status"] == "accepted"
     assert cnp not in kept["messages"][0]["content"]
     assert "școală" in kept["messages"][1]["content"]
+
+
+def test_prepare_repeat_splits_before_upsampling_no_train_val_leakage(tmp_path: Path):
+    src_file = tmp_path / "sft.jsonl"
+    rows = [
+        {
+            "id": f"rec-{i}",
+            "messages": [
+                {"role": "user", "content": f"Întrebare unică numărul {i} despre știință."},
+                {"role": "assistant", "content": f"Răspuns unic numărul {i} cu diacritice corecte."},
+            ],
+            "source": "s1",
+            "licence": "apache-2.0",
+        }
+        for i in range(10)
+    ]
+    write_jsonl(src_file, rows)
+    recipe = validate_recipe(
+        {
+            "name": "repeat-split-test",
+            "method": "sft",
+            "output_dir": str(tmp_path / "out"),
+            "model": {"base": "placeholder", "max_seq_len": 512},
+            "sources": [{"name": "s1", "path": str(src_file), "licence": "apache-2.0", "verified": True, "repeat": 3}],
+            "prepare": {"val_ratio": 0.2, "dedup_prompts": True},
+        }
+    )
+    summary = prepare_dataset(recipe, strict_release=True)
+    train_recs = list(iter_jsonl(Path(summary["outputs"]["train"])))
+    val_recs = list(iter_jsonl(Path(summary["outputs"]["val"])))
+
+    assert len(val_recs) == 2
+    assert len(train_recs) == 8 * 3  # repeat applied ONLY to train_records
+    train_prompts = {r["messages"][0]["content"] for r in train_recs}
+    val_prompts = {r["messages"][0]["content"] for r in val_recs}
+    assert train_prompts.isdisjoint(val_prompts)
+    # Val records must never have -rN repeat suffixes
+    assert all("-r" not in r["id"] for r in val_recs)
+
+
+def test_strict_release_guards_specialist_pii_off_and_unknown_licence(tmp_path: Path):
+    src_file = tmp_path / "sft.jsonl"
+    write_jsonl(
+        src_file,
+        [
+            # requires_specialist=True with specialist_approved omitted (None) -> must be dropped
+            {
+                "id": "spec-missing",
+                "source": "pilot",
+                "licence": "CC-BY-4.0",
+                "messages": [
+                    {"role": "user", "content": "Întrebare medicală?"},
+                    {"role": "assistant", "content": "Răspuns medical."},
+                ],
+                "meta": {"requires_specialist": True, "review_status": "accepted"},
+            },
+            # Valid approved record
+            {
+                "id": "spec-ok",
+                "source": "pilot",
+                "licence": "CC-BY-4.0",
+                "messages": [
+                    {"role": "user", "content": "Întrebare medicală aprobată?"},
+                    {"role": "assistant", "content": "Răspuns medical aprobat."},
+                ],
+                "meta": {"requires_specialist": True, "specialist_approved": True, "review_status": "accepted"},
+            },
+        ],
+    )
+
+    # mask_pii_mode='off' rejected under strict_release
+    bad_pii = validate_recipe(
+        {
+            "name": "bad-pii",
+            "method": "sft",
+            "output_dir": str(tmp_path / "out_pii"),
+            "model": {"base": "placeholder", "max_seq_len": 512},
+            "sources": [{"name": "pilot", "path": str(src_file), "licence": "CC-BY-4.0", "verified": True}],
+            "prepare": {"mask_pii_mode": "off", "val_ratio": 0.0},
+        }
+    )
+    with pytest.raises(ValueError, match="mask_pii_mode='off'"):
+        prepare_dataset(bad_pii, strict_release=True)
+
+    # specialist_approved=None dropped under strict_release
+    ok_recipe = validate_recipe(
+        {
+            "name": "spec-gate",
+            "method": "sft",
+            "output_dir": str(tmp_path / "out_spec"),
+            "model": {"base": "placeholder", "max_seq_len": 512},
+            "sources": [{"name": "pilot", "path": str(src_file), "licence": "CC-BY-4.0", "verified": True}],
+            "prepare": {"val_ratio": 0.0},
+        }
+    )
+    summary = prepare_dataset(ok_recipe, strict_release=True)
+    assert summary["train_count"] == 1
+    assert summary["counters"]["dropped_review_status"] == 1
+
+    # Record-level "unknown" licence rejected under strict_release
+    unk_file = tmp_path / "unk.jsonl"
+    write_jsonl(
+        unk_file,
+        [
+            {
+                "id": "unk-1",
+                "source": "pilot",
+                "licence": "unknown",
+                "messages": [
+                    {"role": "user", "content": "Salut"},
+                    {"role": "assistant", "content": "Bună ziua!"},
+                ],
+            }
+        ],
+    )
+    unk_recipe = validate_recipe(
+        {
+            "name": "unk-lic",
+            "method": "sft",
+            "output_dir": str(tmp_path / "out_unk"),
+            "model": {"base": "placeholder", "max_seq_len": 512},
+            "sources": [{"name": "pilot", "path": str(unk_file), "licence": "CC-BY-4.0", "verified": True}],
+            "prepare": {"val_ratio": 0.0},
+        }
+    )
+    with pytest.raises(LicenceGateError, match="disallowed licence"):
+        prepare_dataset(unk_recipe, strict_release=True)
+
+
+def test_prepare_masks_pii_and_decontams_reasoning_and_tool_calls(tmp_path: Path):
+    cnp = _make_valid_cnp(1, 90, 1, 1, 40, 1)
+    eval_file = tmp_path / "eval.jsonl"
+    write_jsonl(
+        eval_file,
+        [{"question": "fraza secreta din evaluare care nu trebuie sa apara in tool call"}],
+    )
+    src_file = tmp_path / "tools.jsonl"
+    write_jsonl(
+        src_file,
+        [
+            # Clean except PII + cedilla inside tool_calls and reasoning_content
+            {
+                "id": "tool-pii",
+                "source": "s1",
+                "licence": "apache-2.0",
+                "messages": [
+                    {"role": "user", "content": "Caută persoana."},
+                    {
+                        "role": "assistant",
+                        "content": "",
+                        "reasoning_content": f"Verific şcoala pentru {cnp}",
+                        "tool_calls": [{"name": "lookup", "arguments": {"cnp": cnp, "note": "ţăran"}}],
+                    },
+                    {"role": "tool", "content": "Găsit."},
+                    {"role": "assistant", "content": "Am finalizat verificarea."},
+                ],
+            },
+            # Decontam leak hidden inside tool_calls
+            {
+                "id": "tool-leak",
+                "source": "s1",
+                "licence": "apache-2.0",
+                "messages": [
+                    {"role": "user", "content": "Apelează un instrument."},
+                    {
+                        "role": "assistant",
+                        "content": "",
+                        "tool_calls": [
+                            {
+                                "name": "search",
+                                "arguments": {"q": "fraza secreta din evaluare care nu trebuie sa apara in tool call"},
+                            }
+                        ],
+                    },
+                    {"role": "tool", "content": "ok"},
+                    {"role": "assistant", "content": "Gata."},
+                ],
+            },
+        ],
+    )
+    recipe = validate_recipe(
+        {
+            "name": "tool-pii-decontam",
+            "method": "sft",
+            "output_dir": str(tmp_path / "out"),
+            "model": {"base": "placeholder", "max_seq_len": 1024},
+            "sources": [{"name": "s1", "path": str(src_file), "licence": "apache-2.0", "verified": True}],
+            "prepare": {
+                "decontam_paths": [str(eval_file)],
+                "decontam_text_keys": ["question"],
+                "decontam_ngram": 6,
+                "val_ratio": 0.0,
+            },
+        }
+    )
+    summary = prepare_dataset(recipe, strict_release=True)
+    assert summary["train_count"] == 1
+    assert summary["counters"]["dropped_decontam_exact"] == 1
+    assert summary["counters"]["cnps_masked"] == 2
+    assert summary["counters"]["cedillas_normalized"] >= 2
+
+    kept = next(iter_jsonl(Path(summary["outputs"]["train"])))
+    asst = kept["messages"][1]
+    assert cnp not in asst["reasoning_content"]
+    assert cnp not in json.dumps(asst["tool_calls"])
+    assert "școala" in asst["reasoning_content"]
+    assert asst["tool_calls"][0]["arguments"]["note"] == "țăran"
+
+
+def test_prepare_dpo_blind_decontam_checks_messages_and_salt(tmp_path: Path):
+    from rai.posttrain.quality import BlindDecontamIndex
+
+    salt = "secret-g4-salt"
+    idx = BlindDecontamIndex(n=10, min_words=6, salt=salt)
+    idx.add_conversation(
+        [
+            {"role": "user", "content": "Întrebare scurtă?"},
+            {"role": "assistant", "content": "Răspuns privat."},
+        ]
+    )
+    blind_path = tmp_path / "dpo.blind_index.json"
+    idx.save(blind_path)
+
+    dpo_file = tmp_path / "dpo.jsonl"
+    write_jsonl(
+        dpo_file,
+        [
+            # Short prompt+chosen matches Tier 2 normalized_prompt (would be missed by check_text alone!)
+            {
+                "id": "dpo-leaked",
+                "prompt": [{"role": "user", "content": "  întrebare   scurtă? "}],
+                "chosen": [{"role": "assistant", "content": "Alt răspuns."}],
+                "rejected": [{"role": "assistant", "content": "Răspuns slab."}],
+                "source": "s1",
+                "licence": "apache-2.0",
+            },
+            {
+                "id": "dpo-clean",
+                "prompt": [{"role": "user", "content": "Altă întrebare complet diferită?"}],
+                "chosen": [{"role": "assistant", "content": "Răspuns bun și clar."}],
+                "rejected": [{"role": "assistant", "content": "Răspuns greșit."}],
+                "source": "s1",
+                "licence": "apache-2.0",
+            },
+        ],
+    )
+    recipe = validate_recipe(
+        {
+            "name": "dpo-blind",
+            "method": "dpo",
+            "output_dir": str(tmp_path / "out"),
+            "model": {"base": "placeholder", "max_seq_len": 512},
+            "sources": [{"name": "s1", "path": str(dpo_file), "licence": "apache-2.0", "verified": True}],
+            "prepare": {
+                "blind_decontam_paths": [str(blind_path)],
+                "blind_decontam_salt": salt,
+                "val_ratio": 0.0,
+            },
+        }
+    )
+    summary = prepare_dataset(recipe, strict_release=True)
+    assert summary["counters"]["dropped_decontam_blind"] == 1
+    assert summary["train_count"] == 1
+
+
+def test_collator_mask_fails_closed_and_projects_columns(tmp_path: Path):
+    from rai.posttrain.train import build_assistant_mask_collator, project_training_columns
+
+    class BadTok:
+        unk_token_id = 0
+
+        def encode(self, _text, add_special_tokens=False):
+            return [3, 20, 11]
+
+        def convert_tokens_to_ids(self, _tok):
+            return 0  # unk_token_id -> must raise ValueError!
+
+    with pytest.raises(ValueError, match="missing"):
+        build_assistant_mask_collator(BadTok(), lambda x: x)
+
+    class GoodTok:
+        unk_token_id = 0
+
+        def encode(self, _text, add_special_tokens=False):
+            return [3, 20, 11]
+
+        def convert_tokens_to_ids(self, _tok):
+            return 4
+
+    collator = build_assistant_mask_collator(GoodTok(), lambda x: x)
+    # Example with no assistant turn -> 0 unmasked tokens -> must raise ValueError
+    with pytest.raises(ValueError, match="0 unmasked label tokens"):
+        collator([{"input_ids": [3, 10, 11, 12, 4]}])
+
+    # Valid example passes and masks non-assistant tokens
+    out = collator([{"input_ids": [3, 10, 11, 12, 4, 3, 20, 11, 30, 4]}])
+    assert out[0]["labels"][-2:] == [30, 4]
+
+    # Column projection strips heterogeneous meta
+    raw_sft = tmp_path / "raw_sft.jsonl"
+    write_jsonl(
+        raw_sft,
+        [
+            {"id": "1", "messages": [{"role": "user", "content": "a"}, {"role": "assistant", "content": "b"}], "meta": {"x": 1}},
+            {"id": "2", "messages": [{"role": "user", "content": "c"}, {"role": "assistant", "content": "d"}], "meta": {"x": "str"}},
+        ],
+    )
+    proj = project_training_columns(raw_sft, tmp_path / "proj.jsonl", "sft")
+    proj_rows = list(iter_jsonl(proj))
+    assert all(list(r.keys()) == ["messages"] for r in proj_rows)
+
+
+def test_p2_dangling_im_end_and_unused_source_weight():
+    assert "dangling_special_token" in deterministic_issues("Bună ziua <|im_end|> extra")
+
+    with pytest.warns(UserWarning, match="weight is unused"):
+        recipe = validate_recipe(
+            {
+                "name": "warn-weight",
+                "method": "sft",
+                "output_dir": "out",
+                "sources": [{"name": "s1", "path": "a.jsonl", "licence": "mit", "weight": 2.5}],
+            }
+        )
+    assert "weight" not in recipe["sources"][0]

@@ -26,7 +26,7 @@ from rai.posttrain.schema import (
 )
 from rai.text import diacritic_rate, is_degenerate_vocab, normalize, word_counts
 
-_DANGLING_TOKENS = ("<|im_start|>", "<|end_of_text|>", "<|begin_of_text|>")
+_DANGLING_TOKENS = ("<|im_start|>", "<|im_end|>", "<|end_of_text|>", "<|begin_of_text|>")
 
 
 def _has_repeated_ngram_loop(text: str, *, n: int = 6, max_repeats: int = 4) -> bool:

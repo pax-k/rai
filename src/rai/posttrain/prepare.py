@@ -38,7 +38,18 @@ from rai.tokenization import CHAT_TEMPLATE_PATH
 
 
 class LicenceGateError(ValueError):
-    """Raised when `--strict-release` encounters a source without a verified licence."""
+    """Raised when `--strict-release` encounters a source or record without a verified/allowed licence."""
+
+
+_DISALLOWED_STRICT_LICENCES = frozenset(
+    {"", "unknown", "proprietary", "all-rights-reserved", "unspecified", "none", "null"}
+)
+
+
+def _is_disallowed_strict_licence(licence: Any) -> bool:
+    if not isinstance(licence, str):
+        return True
+    return licence.strip().lower() in _DISALLOWED_STRICT_LICENCES
 
 
 def _build_decontam_index(
@@ -54,7 +65,7 @@ def _build_decontam_index(
     exact_grams: dict[int, set[tuple[str, ...]]] = defaultdict(set)
     folded_grams: dict[int, set[tuple[str, ...]]] = defaultdict(set)
     item_count = 0
-    for text in iter_items(paths, text_keys=text_keys or None):
+    for text in iter_items(paths, text_keys=text_keys or None, independent=True):
         item_count += 1
         words = ngram_words(text)
         if len(words) >= n:
@@ -82,7 +93,7 @@ def _has_ngram_match(text: str, grams_by_k: dict[int, set[tuple[str, ...]]]) -> 
     return False
 
 
-def _load_blind_decontam_index(paths: list[str]) -> BlindDecontamIndex | None:
+def _load_blind_decontam_index(paths: list[str], *, salt: str = "") -> BlindDecontamIndex | None:
     """Load and merge one or more `.blind_index.json` files (supports glob patterns)."""
     if not paths:
         return None
@@ -96,7 +107,7 @@ def _load_blind_decontam_index(paths: list[str]) -> BlindDecontamIndex | None:
             raise FileNotFoundError(f"blind_decontam_paths pattern matched no files: {pat}")
         matched.extend(hits)
     for file_path in matched:
-        idx = BlindDecontamIndex.load(file_path)
+        idx = BlindDecontamIndex.load(file_path, salt=salt)
         if merged is None:
             merged = idx
         else:
@@ -128,12 +139,28 @@ def _build_pilot_rubric_config(raw: dict[str, Any]) -> PilotRubricConfig:
     return PilotRubricConfig(**kwargs)
 
 
+def _message_text_parts(msg: dict[str, Any]) -> list[str]:
+    parts: list[str] = []
+    content = msg.get("content")
+    if isinstance(content, str) and content:
+        parts.append(content)
+    rc = msg.get("reasoning_content")
+    if isinstance(rc, str) and rc:
+        parts.append(rc)
+    tc = msg.get("tool_calls")
+    if tc:
+        parts.append(json.dumps(tc, ensure_ascii=False, sort_keys=True))
+    return parts
+
+
 def _record_all_text(record: dict[str, Any], method: str) -> str:
     if method == "sft":
-        return "\n".join(m.get("content", "") for m in record["messages"])
-    parts = [m.get("content", "") for m in record["prompt"]]
-    parts.extend(m.get("content", "") for m in record["chosen"])
-    parts.extend(m.get("content", "") for m in record["rejected"])
+        parts = [p for m in record["messages"] for p in _message_text_parts(m)]
+        return "\n".join(parts)
+    parts: list[str] = []
+    for key in ("prompt", "chosen", "rejected"):
+        for m in record[key]:
+            parts.extend(_message_text_parts(m))
     return "\n".join(parts)
 
 
@@ -158,12 +185,45 @@ def _mask_text(text: str, mode: str) -> tuple[str, dict[str, int]]:
     return mask_pii(text)
 
 
+def _clean_nested_value(
+    value: Any,
+    mask_pii_mode: str,
+) -> tuple[Any, int, dict[str, int]]:
+    """Recursively normalize and mask PII in strings nested inside tool_calls structures."""
+    pii_totals = {"cnp": 0, "iban": 0, "email": 0, "phone_ro": 0}
+    if isinstance(value, str):
+        ced = cedilla_count(value)
+        masked, counts = _mask_text(normalize(value), mask_pii_mode)
+        return masked, ced, counts
+    if isinstance(value, list):
+        out_list = []
+        total_ced = 0
+        for item in value:
+            cleaned_item, c, counts = _clean_nested_value(item, mask_pii_mode)
+            out_list.append(cleaned_item)
+            total_ced += c
+            for k, v in counts.items():
+                pii_totals[k] += v
+        return out_list, total_ced, pii_totals
+    if isinstance(value, dict):
+        out_dict = {}
+        total_ced = 0
+        for dk, dv in value.items():
+            cleaned_val, c, counts = _clean_nested_value(dv, mask_pii_mode)
+            out_dict[dk] = cleaned_val
+            total_ced += c
+            for k, v in counts.items():
+                pii_totals[k] += v
+        return out_dict, total_ced, pii_totals
+    return value, 0, pii_totals
+
+
 def _clean_messages(
     messages: list[dict[str, Any]],
     *,
     mask_pii_mode: str = "all",
 ) -> tuple[list[dict[str, Any]], int, dict[str, int]]:
-    """Normalize NFC/comma-below and mask Romanian PII across all turns; return (cleaned, cedillas, pii_counts)."""
+    """Normalize NFC/comma-below and mask Romanian PII across all turns (content, reasoning_content, tool_calls)."""
     cleaned: list[dict[str, Any]] = []
     total_cedillas = 0
     pii_totals = {"cnp": 0, "iban": 0, "email": 0, "phone_ro": 0}
@@ -182,21 +242,35 @@ def _clean_messages(
             for k, v in rc_counts.items():
                 pii_totals[k] += v
             new_msg["reasoning_content"] = rc_masked
+        if msg.get("tool_calls"):
+            tc_cleaned, tc_ced, tc_counts = _clean_nested_value(msg["tool_calls"], mask_pii_mode)
+            total_cedillas += tc_ced
+            for k, v in tc_counts.items():
+                pii_totals[k] += v
+            new_msg["tool_calls"] = tc_cleaned
         cleaned.append(new_msg)
     return cleaned, total_cedillas, pii_totals
+
+
+def _strip_trl_generation_tags(template_text: str) -> str:
+    """Strip TRL `{% generation %}` / `{% endgeneration %}` tags for plain Jinja2 offline rendering."""
+    return template_text.replace("{% generation %}", "").replace("{% endgeneration %}", "")
 
 
 def _load_template_and_tokenizer(model_cfg: dict[str, Any]):
     """Load HF tokenizer if configured, else a lightweight Jinja2 renderer for chat_template checks."""
     tok_path = model_cfg.get("tokenizer") or model_cfg.get("base")
-    template_path = Path(model_cfg.get("chat_template") or CHAT_TEMPLATE_PATH)
+    explicit_tpl = model_cfg.get("chat_template")
+    template_path = Path(explicit_tpl) if explicit_tpl else CHAT_TEMPLATE_PATH
+    if explicit_tpl and not template_path.is_file():
+        raise FileNotFoundError(f"configured chat_template not found: {template_path}")
     template_text = template_path.read_text(encoding="utf-8") if template_path.is_file() else None
 
     if tok_path and Path(str(tok_path)).exists():
         from transformers import AutoTokenizer
 
         hf_tok = AutoTokenizer.from_pretrained(str(tok_path))
-        if template_text and not hf_tok.chat_template:
+        if template_text:
             hf_tok.chat_template = template_text
         return hf_tok, None
 
@@ -205,7 +279,8 @@ def _load_template_and_tokenizer(model_cfg: dict[str, Any]):
 
     env = jinja2.Environment(autoescape=False)
     env.filters["tojson"] = lambda v: json.dumps(v, ensure_ascii=False)
-    compiled = env.from_string(template_text or CHAT_TEMPLATE_PATH.read_text(encoding="utf-8"))
+    raw_tpl = template_text or CHAT_TEMPLATE_PATH.read_text(encoding="utf-8")
+    compiled = env.from_string(_strip_trl_generation_tags(raw_tpl))
     return None, compiled
 
 
@@ -291,11 +366,19 @@ def prepare_dataset(
     if not sources:
         raise ValueError("recipe.sources is empty; provide at least one source to prepare")
 
+    mask_pii_mode = str(prep_cfg.get("mask_pii_mode", "all"))
     if enforce_strict:
+        if mask_pii_mode == "off":
+            raise ValueError("strict_release enabled, refusing mask_pii_mode='off'")
         unverified = [s["name"] for s in sources if not s.get("verified", False)]
         if unverified:
             raise LicenceGateError(
                 f"strict_release enabled, refusing unverified source(s): {', '.join(unverified)}"
+            )
+        bad_src_lics = [s["name"] for s in sources if _is_disallowed_strict_licence(s.get("licence"))]
+        if bad_src_lics:
+            raise LicenceGateError(
+                f"strict_release enabled, refusing unknown/disallowed source licence(s): {', '.join(bad_src_lics)}"
             )
 
     decontam_n = int(prep_cfg["decontam_ngram"])
@@ -306,8 +389,10 @@ def prepare_dataset(
         n=decontam_n,
         min_words=decontam_min_words,
     )
-    blind_index = _load_blind_decontam_index(prep_cfg.get("blind_decontam_paths") or [])
-    mask_pii_mode = str(prep_cfg.get("mask_pii_mode", "all"))
+    blind_index = _load_blind_decontam_index(
+        prep_cfg.get("blind_decontam_paths") or [],
+        salt=str(prep_cfg.get("blind_decontam_salt") or ""),
+    )
     strict_json = bool(prep_cfg.get("strict_json", False))
     validate_rubric = bool(prep_cfg.get("validate_pilot_rubric", False))
     rubric_cfg = _build_pilot_rubric_config(prep_cfg.get("pilot_rubric") or {}) if validate_rubric else None
@@ -330,6 +415,7 @@ def prepare_dataset(
 
     seen_prompts: set[str] = set()
     kept_records: list[dict[str, Any]] = []
+    rec_repeats: dict[int, int] = {}
     per_source_stats: dict[str, dict[str, Any]] = {}
     counters = {
         "total_ingested": 0,
@@ -389,6 +475,10 @@ def prepare_dataset(
                 continue
 
             if enforce_strict:
+                if _is_disallowed_strict_licence(rec.get("licence")):
+                    raise LicenceGateError(
+                        f"strict_release enabled, refusing record {rec['id']!r} with disallowed licence {rec.get('licence')!r}"
+                    )
                 meta = rec.get("meta") or {}
                 if (
                     meta.get("creation_method") == "synthetic_software_fixture"
@@ -399,7 +489,7 @@ def prepare_dataset(
                 if "review_status" in meta and meta["review_status"] != "accepted":
                     counters["dropped_review_status"] += 1
                     continue
-                if meta.get("requires_specialist") is True and meta.get("specialist_approved") is False:
+                if meta.get("requires_specialist") is True and meta.get("specialist_approved") is not True:
                     counters["dropped_review_status"] += 1
                     continue
 
@@ -442,7 +532,13 @@ def prepare_dataset(
                     continue
 
             if blind_index is not None:
-                b_hits = blind_index.check_messages(rec["messages"]) if method == "sft" else blind_index.check_text(full_text)
+                if method == "sft":
+                    b_hits = blind_index.check_messages(rec["messages"])
+                else:
+                    b_hits = (
+                        blind_index.check_messages(rec["prompt"] + rec["chosen"])
+                        + blind_index.check_messages(rec["prompt"] + rec["rejected"])
+                    )
                 if b_hits:
                     counters["dropped_decontam_blind"] += 1
                     continue
@@ -458,12 +554,9 @@ def prepare_dataset(
                 continue
 
             rec["meta"] = {**rec["meta"], "seq_len": tok_len}
-            for rep_idx in range(repeat):
-                if rep_idx == 0:
-                    kept_records.append(rec)
-                else:
-                    kept_records.append({**rec, "id": f"{rec['id']}-r{rep_idx}"})
-                src_kept += 1
+            kept_records.append(rec)
+            rec_repeats[id(rec)] = repeat
+            src_kept += 1
 
         per_source_stats[src_cfg["name"]] = {
             "licence": src_cfg["licence"],
@@ -473,11 +566,25 @@ def prepare_dataset(
             "kept_after_gates": src_kept,
         }
 
-    train_records, val_records = _stratified_split(
+    # Split unique kept records FIRST so repeated copies never leak across train/val.
+    raw_train, val_records = _stratified_split(
         kept_records,
         val_ratio=float(prep_cfg["val_ratio"]),
         seed=seed,
     )
+    train_records: list[dict[str, Any]] = []
+    any_repeated = False
+    for rec in raw_train:
+        rep = rec_repeats.get(id(rec), 1)
+        if rep > 1:
+            any_repeated = True
+        for rep_idx in range(rep):
+            if rep_idx == 0:
+                train_records.append(rec)
+            else:
+                train_records.append({**rec, "id": f"{rec['id']}-r{rep_idx}"})
+    if any_repeated:
+        random.Random(seed).shuffle(train_records)
 
     out_dir = Path(recipe["output_dir"]) / "prepared"
     out_dir.mkdir(parents=True, exist_ok=True)

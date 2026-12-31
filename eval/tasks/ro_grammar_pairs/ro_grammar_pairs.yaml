@@ -8,13 +8,17 @@ output_type: multiple_choice
 doc_to_text: ""
 doc_to_target: 0
 doc_to_choice: "{{[good, bad]}}"
+process_results: !function utils.process_results
 metric_list:
   - metric: acc
     aggregation: mean
     higher_is_better: true
-  - metric: acc_norm
+  - metric: acc_norm_bytes
     aggregation: mean
     higher_is_better: true
+  - metric: preference_flip_rate
+    aggregation: mean
+    higher_is_better: false
 metadata:
   version: 1.0
   description: "100 counterbalanced Romanian grammar minimal pairs (roadmap E3, ADR 0003)"

@@ -1,11 +1,17 @@
 {
+  "title": "Experiment 3: Romanian share ablation (BPB comparison)",
   "choice": {
     "candidate": "ro50-bpe-96k-ro70",
     "vocab_size": 96000,
     "rule_branch": "all_three",
     "split": false,
     "needs_team_ratification": false,
-    "reason": "smallest vocabulary within noise/practical equivalence on web, wiki, and legal_ws_collapsed"
+    "tie_break_order": [
+      "vocab_size",
+      "pooled_decision_bpb",
+      "candidate"
+    ],
+    "reason": "lowest pooled decision BPB among arms within noise/practical equivalence on web, wiki, and legal_ws_collapsed (equal vocabularies)"
   },
   "settings": {
     "margin_abs": 0.005,

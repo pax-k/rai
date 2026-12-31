@@ -80,10 +80,11 @@ def score_paired_ascii_probe(
     diacritics_outputs: list[str],
     ascii_outputs: list[str],
     references: list[str],
+    ascii_references: list[str] | None = None,
 ) -> dict:
     """Compare diacritic fidelity when prompted with diacritics vs. stripped plain-ASCII."""
     m_dia = score_generations(diacritics_outputs, references)
-    m_asc = score_generations(ascii_outputs, references)
+    m_asc = score_generations(ascii_outputs, references if ascii_references is None else ascii_references)
     return {
         "diacritics_prompt": m_dia,
         "ascii_prompt": m_asc,

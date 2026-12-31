@@ -336,6 +336,39 @@ def normalized_prompt_fingerprint(messages: Sequence[dict[str, Any]], *, salt: s
     return _digest128(encoded, salt=salt)
 
 
+def _iter_string_leaves(value: Any) -> Iterator[str]:
+    """Yield every non-empty string nested inside lists/dicts (used for tool_calls scanning)."""
+    if isinstance(value, str):
+        if value:
+            yield value
+    elif isinstance(value, (list, tuple)):
+        for item in value:
+            yield from _iter_string_leaves(item)
+    elif isinstance(value, dict):
+        for v in value.values():
+            yield from _iter_string_leaves(v)
+
+
+def _flatten_text_values(value: Any) -> list[str]:
+    """Flatten string/list/dict JSON values into non-empty component strings (never Python reprs)."""
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [value] if value.strip() else []
+    if isinstance(value, (list, tuple)):
+        out: list[str] = []
+        for item in value:
+            out.extend(_flatten_text_values(item))
+        return out
+    if isinstance(value, dict):
+        out = []
+        for v in value.values():
+            out.extend(_flatten_text_values(v))
+        return out
+    text = str(value)
+    return [text] if text.strip() else []
+
+
 def _messages_full_text(messages: Sequence[dict[str, Any]]) -> str:
     parts: list[str] = []
     for m in messages:
@@ -345,6 +378,9 @@ def _messages_full_text(messages: Sequence[dict[str, Any]]) -> str:
         rc = m.get("reasoning_content")
         if isinstance(rc, str) and rc:
             parts.append(rc)
+        tc = m.get("tool_calls")
+        if tc:
+            parts.append(json.dumps(tc, ensure_ascii=False, sort_keys=True))
     return "\n".join(parts)
 
 
@@ -456,11 +492,21 @@ class BlindDecontamIndex:
                 if isinstance(msgs, list) and msgs and all(isinstance(m, dict) for m in msgs):
                     checked = self.add_conversation(msgs)
                 else:
+                    parts: list[str] = []
                     if text_keys:
-                        parts = [str(obj[k]) for k in text_keys if obj.get(k) is not None and str(obj[k]).strip()]
+                        for k in text_keys:
+                            if obj.get(k) is not None:
+                                parts.extend(_flatten_text_values(obj[k]))
                     else:
-                        parts = [str(v) for v in obj.values() if isinstance(v, str) and v.strip()]
-                    checked = self.add_text("\n".join(parts)) if parts else False
+                        for v in obj.values():
+                            if isinstance(v, (str, list)):
+                                parts.extend(_flatten_text_values(v))
+                    checked = False
+                    for part in parts:
+                        if self.add_text(part):
+                            checked = True
+                    if len(parts) > 1 and self.add_text("\n".join(parts)):
+                        checked = True
                 if not checked:
                     unchecked_short += 1
 
@@ -1036,6 +1082,7 @@ def audit_sft_jsonl(
     evaluation: str | Path | None = None,
     *,
     blind_indexes: Sequence[str | Path] = (),
+    blind_salt: str = "",
     messages_key: str = "messages",
     required_fields: Sequence[str] = (),
     strict_three_role: bool = False,
@@ -1075,7 +1122,7 @@ def audit_sft_jsonl(
     blind_index: BlindDecontamIndex | None = None
     if blind_indexes:
         for bpath in blind_indexes:
-            loaded = BlindDecontamIndex.load(bpath)
+            loaded = BlindDecontamIndex.load(bpath, salt=blind_salt)
             if blind_index is None:
                 blind_index = loaded
             else:
@@ -1297,7 +1344,12 @@ def audit_sft_jsonl(
                     valid_msgs.append(clean_msg)
 
                     # Unicode NFC & Romanian cedilla (catches precomposed, decomposed, and stacked stray cedillas).
-                    for text_piece in (content_str, reasoning or ""):
+                    text_pieces = [content_str]
+                    if isinstance(reasoning, str) and reasoning:
+                        text_pieces.append(reasoning)
+                    if isinstance(tool_calls, list) and tool_calls:
+                        text_pieces.extend(_iter_string_leaves(tool_calls))
+                    for text_piece in text_pieces:
                         if not text_piece:
                             continue
                         if unicodedata.normalize("NFC", text_piece) != text_piece:
@@ -1349,10 +1401,15 @@ def audit_sft_jsonl(
                 for m in valid_msgs:
                     roles[m["role"]] += 1
                     counts["messages"] += 1
-                    c_text = m["content"]
-                    counts["characters"] += len(c_text)
-                    counts["romanian_diacritic_chars"] += sum(ch in RO_DIACRITICS for ch in c_text)
-                    counts["romanian_cedilla_chars"] += cedilla_count(c_text)
+                    m_pieces = [m["content"]]
+                    if isinstance(m.get("reasoning_content"), str) and m["reasoning_content"]:
+                        m_pieces.append(m["reasoning_content"])
+                    if m.get("tool_calls"):
+                        m_pieces.extend(_iter_string_leaves(m["tool_calls"]))
+                    for piece in m_pieces:
+                        counts["characters"] += len(piece)
+                        counts["romanian_diacritic_chars"] += sum(ch in RO_DIACRITICS for ch in piece)
+                        counts["romanian_cedilla_chars"] += cedilla_count(piece)
 
                 conv_key = conversation_fingerprint(valid_msgs)
                 is_exact_dup = conv_key in seen_conv

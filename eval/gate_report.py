@@ -8,7 +8,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from rai.gate_stats import paired_bootstrap_gate, render_gate_table
-from rai.manifest import run_record, write_manifest
+from rai.manifest import file_sha256, rel_path, run_record, write_manifest
 
 
 def main(argv: list[str] | None = None) -> None:
@@ -20,8 +20,9 @@ def main(argv: list[str] | None = None) -> None:
 
     payload = json.loads(args.input.read_text(encoding="utf-8"))
     target_params = float(payload["target_params"])
+    scale = str(payload.get("scale", "pct"))
     results = []
-    json_out = {"target_params": target_params, "tasks": {}}
+    json_out = {"target_params": target_params, "scale": scale, "tasks": {}}
     for task_name, scores in sorted(payload["tasks"].items()):
         res = paired_bootstrap_gate(
             scores["ours"],
@@ -29,6 +30,7 @@ def main(argv: list[str] | None = None) -> None:
             scores["ref_large"],
             target_params=target_params,
             n_resamples=args.resamples,
+            scale=scale,
         )
         results.append((task_name, res))
         json_out["tasks"][task_name] = asdict(res)
@@ -37,7 +39,15 @@ def main(argv: list[str] | None = None) -> None:
     md = render_gate_table(results)
     (args.out / "gate_table.md").write_text(md, encoding="utf-8")
     (args.out / "gate_table.json").write_text(json.dumps(json_out, indent=2) + "\n", encoding="utf-8")
-    write_manifest(args.out / "manifest.json", {"input": str(args.input), "resamples": args.resamples, "run": run_record()})
+    write_manifest(
+        args.out / "manifest.json",
+        {
+            "input": {"path": rel_path(args.input), "sha256": file_sha256(args.input)},
+            "scale": scale,
+            "resamples": args.resamples,
+            "run": run_record(),
+        },
+    )
     print(md)
 
 

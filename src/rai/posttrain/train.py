@@ -19,7 +19,7 @@ from pathlib import Path
 from typing import Any
 
 from rai.manifest import config_record, run_record, upstream_record, write_manifest
-from rai.posttrain.schema import iter_jsonl
+from rai.posttrain.schema import iter_jsonl, write_jsonl
 from rai.tokenization import (
     CHAT_TEMPLATE_PATH,
     IM_END,
@@ -70,6 +70,55 @@ def build_assistant_loss_mask(
         else:
             i += 1
     return labels
+
+
+def build_assistant_mask_collator(tokenizer: Any, base_collator: Any):
+    """Build a collator that masks non-assistant tokens, failing closed if IM_END is absent or any row is all-masked."""
+    resp_prefix_ids = tokenizer.encode(f"{IM_START}assistant\n", add_special_tokens=False)
+    end_turn_id = tokenizer.convert_tokens_to_ids(IM_END)
+    unk_id = getattr(tokenizer, "unk_token_id", None)
+    if not resp_prefix_ids or end_turn_id is None or (unk_id is not None and end_turn_id == unk_id):
+        raise ValueError(
+            f"cannot enable assistant-only collator_mask: tokenizer is missing {IM_START!r}/{IM_END!r} "
+            f"(resp_prefix_ids={resp_prefix_ids!r}, end_turn_id={end_turn_id!r})"
+        )
+
+    def _assistant_mask_collator(features: list[dict[str, Any]]) -> dict[str, Any]:
+        masked = []
+        for idx, feat in enumerate(features):
+            ids = list(feat["input_ids"])
+            labels = build_assistant_loss_mask(
+                ids,
+                response_prefix_ids=resp_prefix_ids,
+                end_turn_id=int(end_turn_id),
+            )
+            if not any(lbl != IGNORE_INDEX for lbl in labels):
+                raise ValueError(
+                    f"assistant-only loss mask produced 0 unmasked label tokens for batch item {idx}; "
+                    "check chat_template and max_seq_len"
+                )
+            masked.append({**feat, "labels": labels})
+        return base_collator(masked)
+
+    return _assistant_mask_collator
+
+
+def project_training_columns(in_path: Path, out_path: Path, method: str) -> Path:
+    """Project only TRL-required columns to avoid heterogeneous `meta` Arrow schema errors in `load_dataset`."""
+    rows = list(iter_jsonl(in_path))
+    if method == "sft":
+        has_tools = any(r.get("tools") is not None for r in rows)
+        projected = [
+            ({"messages": r["messages"], "tools": r.get("tools")} if has_tools else {"messages": r["messages"]})
+            for r in rows
+        ]
+    else:
+        projected = [
+            {"prompt": r["prompt"], "chosen": r["chosen"], "rejected": r["rejected"]}
+            for r in rows
+        ]
+    write_jsonl(out_path, projected)
+    return out_path
 
 
 def _resolve_prepared_paths(recipe: dict[str, Any]) -> tuple[Path, Path, Path]:
@@ -139,8 +188,13 @@ def run_training(
 
     batch_size = int(train_cfg["batch_size"])
     micro_batch = int(train_cfg["micro_batch_size"])
-    grad_accum = max(1, batch_size // max(1, micro_batch))
-    chat_template_path = Path(model_cfg.get("chat_template") or CHAT_TEMPLATE_PATH)
+    if batch_size < 1 or micro_batch < 1:
+        raise ValueError(f"batch_size ({batch_size}) and micro_batch_size ({micro_batch}) must be >= 1")
+    grad_accum = max(1, batch_size // micro_batch)
+    explicit_tpl = model_cfg.get("chat_template")
+    chat_template_path = Path(explicit_tpl) if explicit_tpl else CHAT_TEMPLATE_PATH
+    if explicit_tpl and not chat_template_path.is_file():
+        raise FileNotFoundError(f"configured chat_template not found: {chat_template_path}")
     chat_template_text = chat_template_path.read_text(encoding="utf-8") if chat_template_path.is_file() else None
     want_assistant_only = bool(train_cfg.get("assistant_only_loss", True)) if method == "sft" else False
     if not want_assistant_only:
@@ -149,6 +203,14 @@ def run_training(
         loss_mask_mode = "trl_generation_tag"
     else:
         loss_mask_mode = "collator_mask"
+
+    if dry_run and loss_mask_mode == "collator_mask":
+        tok_source_check = model_cfg.get("tokenizer") or base_model
+        if tok_source_check and Path(str(tok_source_check)).exists():
+            from transformers import AutoTokenizer
+
+            dry_tok = AutoTokenizer.from_pretrained(str(tok_source_check))
+            build_assistant_mask_collator(dry_tok, lambda x: x)
 
     plan = {
         "stage": "posttrain_train",
@@ -204,9 +266,15 @@ def run_training(
     dtype = torch.bfloat16 if (cuda_bf16 or mps_available) else torch.float32
     model = AutoModelForCausalLM.from_pretrained(str(base_model), dtype=dtype)
 
-    data_files: dict[str, str] = {"train": str(train_path)}
+    work_dir = Path(recipe["output_dir"]) / "checkpoints"
+    work_dir.mkdir(parents=True, exist_ok=True)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    proj_train = project_training_columns(train_path, work_dir / "train_projected.jsonl", method)
+    data_files: dict[str, str] = {"train": str(proj_train)}
     if val_count > 0:
-        data_files["eval"] = str(val_path)
+        proj_val = project_training_columns(val_path, work_dir / "val_projected.jsonl", method)
+        data_files["eval"] = str(proj_val)
     ds = load_dataset("json", data_files=data_files)
 
     peft_config = None
@@ -223,10 +291,6 @@ def run_training(
                 ["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
             ),
         )
-
-    work_dir = Path(recipe["output_dir"]) / "checkpoints"
-    work_dir.mkdir(parents=True, exist_ok=True)
-    out_dir.mkdir(parents=True, exist_ok=True)
 
     eval_strategy = "epoch" if val_count > 0 else "no"
 
@@ -250,30 +314,10 @@ def run_training(
         )
         trainer_kwargs: dict[str, Any] = {}
         if loss_mask_mode == "collator_mask":
-            resp_prefix_ids = tokenizer.encode(f"{IM_START}assistant\n", add_special_tokens=False)
-            end_turn_id = tokenizer.convert_tokens_to_ids(IM_END)
-            if resp_prefix_ids and end_turn_id is not None and end_turn_id != tokenizer.unk_token_id:
-                from transformers import DataCollatorForSeq2Seq
+            from transformers import DataCollatorForSeq2Seq
 
-                base_collator = DataCollatorForSeq2Seq(tokenizer=tokenizer, padding=True, label_pad_token_id=IGNORE_INDEX)
-
-                def _assistant_mask_collator(features: list[dict[str, Any]]) -> dict[str, Any]:
-                    masked = []
-                    for feat in features:
-                        ids = list(feat["input_ids"])
-                        masked.append(
-                            {
-                                **feat,
-                                "labels": build_assistant_loss_mask(
-                                    ids,
-                                    response_prefix_ids=resp_prefix_ids,
-                                    end_turn_id=int(end_turn_id),
-                                ),
-                            }
-                        )
-                    return base_collator(masked)
-
-                trainer_kwargs["data_collator"] = _assistant_mask_collator
+            base_collator = DataCollatorForSeq2Seq(tokenizer=tokenizer, padding=True, label_pad_token_id=IGNORE_INDEX)
+            trainer_kwargs["data_collator"] = build_assistant_mask_collator(tokenizer, base_collator)
 
         trainer = SFTTrainer(
             model=model,

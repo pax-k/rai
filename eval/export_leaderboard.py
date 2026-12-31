@@ -26,8 +26,33 @@ EXP2_PARAMS = {
 }
 
 
+def _require_for_report(report: dict, label: str) -> None:
+    """Refuse to publish truncated / `--limit` evaluation reports."""
+    if report.get("for_report") is False:
+        raise ValueError(f"{label} has for_report=false; refusing to export to leaderboard")
+    for model_id, info in (report.get("models") or {}).items():
+        if isinstance(info, dict) and info.get("for_report") is False:
+            raise ValueError(f"{label} model {model_id!r} has for_report=false; refusing to export")
+    for arm_id, info in (report.get("arms") or {}).items():
+        if isinstance(info, dict) and info.get("for_report") is False:
+            raise ValueError(f"{label} arm {arm_id!r} has for_report=false; refusing to export")
+
+
+def _extract_window_stride(report: dict, arm_info: dict | None = None) -> tuple[int | None, int | None]:
+    """Read window/stride from arm or report metadata without fabricating defaults."""
+    for src in (arm_info or {}, report, report.get("settings") or {}):
+        w = src.get("window")
+        s = src.get("stride")
+        if isinstance(w, int) and isinstance(s, int):
+            return w, s
+    w = report.get("window")
+    s = report.get("stride")
+    return (w if isinstance(w, int) else None), (s if isinstance(s, int) else None)
+
+
 def rows_from_neurograf_baseline(report: dict) -> list[dict]:
     """Convert `reports/baselines/neurograf_bpb.json` into normalized leaderboard rows."""
+    _require_for_report(report, "baselines")
     domains = report.get("domains") or {}
     decision = list(report.get("decision_domains") or ["web", "wiki", "legal_ws_collapsed"])
     commit = str(((report.get("run") or {}).get("git") or {}).get("commit") or "unknown")[:10]
@@ -66,6 +91,7 @@ def rows_from_neurograf_baseline(report: dict) -> list[dict]:
 
 def rows_from_exp2(report: dict) -> list[dict]:
     """Convert `reports/exp2/bpb.json` into normalized leaderboard rows (one per vocabulary arm)."""
+    _require_for_report(report, "exp2")
     arms = report.get("arms") or {}
     decision = list(report.get("decision_domains") or ["web", "wiki", "legal_ws_collapsed"])
     commit = str(((report.get("run") or {}).get("git") or {}).get("commit") or "unknown")[:10]
@@ -79,6 +105,7 @@ def rows_from_exp2(report: dict) -> list[dict]:
         }
         dec_vals = [domain_scores[d] for d in decision if d in domain_scores]
         dec_mean = round(sum(dec_vals) / len(dec_vals), 4) if dec_vals else None
+        window, stride = _extract_window_stride(report, info)
         rows.append(
             {
                 "model": f"Rai-150M-{cand}" + (" (provisional choice)" if cand == chosen else ""),
@@ -91,16 +118,17 @@ def rows_from_exp2(report: dict) -> list[dict]:
                 "score": dec_mean,
                 "domains": domain_scores,
                 "decision_domains": decision,
-                "window": 4096,
-                "stride": 2048,
+                "window": window,
+                "stride": stride,
                 "commit": commit,
             }
         )
     return rows
 
 
-def rows_from_exp3(report: dict) -> list[dict]:
+def rows_from_exp3(report: dict, *, dedup_exp2: bool = False) -> list[dict]:
     """Convert `reports/exp3/bpb.json` (Romanian share ablation) into normalized leaderboard rows."""
+    _require_for_report(report, "exp3")
     arms = report.get("arms") or {}
     decision = list(report.get("decision_domains") or ["web", "wiki", "legal_ws_collapsed"])
     commit = str(((report.get("run") or {}).get("git") or {}).get("commit") or "unknown")[:10]
@@ -108,14 +136,15 @@ def rows_from_exp3(report: dict) -> list[dict]:
 
     rows: list[dict] = []
     for cand, info in arms.items():
-        if cand.startswith("ro40"):
-            continue  # ro40 is already represented by Rai-150M-bpe-96k-ro70 from Exp 2
+        if dedup_exp2 and cand.startswith("ro40"):
+            continue  # ro40 is already represented by Rai-150M-bpe-96k-ro70 when --exp2 is included
         bpb_map = info.get("bpb") or {}
         domain_scores = {
             dom: round(float(val), 4) for dom, val in bpb_map.items() if isinstance(val, (int, float))
         }
         dec_vals = [domain_scores[d] for d in decision if d in domain_scores]
         dec_mean = round(sum(dec_vals) / len(dec_vals), 4) if dec_vals else None
+        window, stride = _extract_window_stride(report, info)
         rows.append(
             {
                 "model": f"Rai-150M-{cand}" + (" (Exp 3 winner)" if cand == chosen else ""),
@@ -128,8 +157,8 @@ def rows_from_exp3(report: dict) -> list[dict]:
                 "score": dec_mean,
                 "domains": domain_scores,
                 "decision_domains": decision,
-                "window": 4096,
-                "stride": 2048,
+                "window": window,
+                "stride": stride,
                 "commit": commit,
             }
         )
@@ -149,7 +178,8 @@ def export_eval_bundle(
     report = json.loads(baselines_path.read_text(encoding="utf-8"))
     rows = rows_from_neurograf_baseline(report)
 
-    if exp2_path is not None and exp2_path.is_file():
+    has_exp2 = exp2_path is not None and exp2_path.is_file()
+    if has_exp2:
         exp2_report = json.loads(exp2_path.read_text(encoding="utf-8"))
         rows.extend(rows_from_exp2(exp2_report))
         exp2_dir = out_dir / "exp2"
@@ -161,7 +191,7 @@ def export_eval_bundle(
 
     if exp3_path is not None and exp3_path.is_file():
         exp3_report = json.loads(exp3_path.read_text(encoding="utf-8"))
-        rows.extend(rows_from_exp3(exp3_report))
+        rows.extend(rows_from_exp3(exp3_report, dedup_exp2=has_exp2))
         exp3_dir = out_dir / "exp3"
         exp3_dir.mkdir(parents=True, exist_ok=True)
         shutil.copy2(exp3_path, exp3_dir / exp3_path.name)
