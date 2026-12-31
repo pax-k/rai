@@ -18,7 +18,7 @@ distillation/post-training, and Apache 2.0 public release. Canonical costs come 
 ```mermaid
 flowchart TD
     subgraph S0["STAGE 0 · DONE BASELINE (YOU ARE HERE — 31 Dec 2026)"]
-        DONE["F0–F2 scaffold, provenance & CI · D0/D2/S1 5-stage pipeline, para dedup & HTML/PDF extract<br/>T0/T1/X2/X3/X9 6 tokenizers gated + bpe-96k-ro70 prov. frozen + Exp 3 (50% Ro) + Exp 9 (keep linear→0.05× + embed WD)<br/>M1–M6 nanotron + QK-norm + Qwen3ForCausalLM parity + cooldown/scaling fit + LM-head costs<br/>E0–E3/E8–E10 ro_bpb, 100 grammar pairs, diacritics probe, gate table, serving efficiency · R1–R3 + export/ · 555+ tests"]
+        DONE["F0–F2 scaffold, provenance & CI · D0/D2/D5/S1 5-stage pipeline, para dedup, 0.82%-DER diacritic restorer & HTML/PDF extract<br/>T0/T1/X2/X3/X9 6 tokenizers gated + bpe-96k-ro70 prov. frozen + Exp 3 (50% Ro) + Exp 9 (keep linear→0.05× + embed WD)<br/>M1–M6 nanotron + QK-norm + Qwen3ForCausalLM parity + cooldown/scaling fit + LM-head costs<br/>E0–E3/E8–E10 ro_bpb, 100 grammar pairs, diacritics probe, gate table, serving efficiency · R1–R3 + export/ · 555+ tests"]
     end
 
     subgraph S1["STAGE 1 · PARALLEL FOUNDATIONS: DATA, EVAL & INFRA (Jan–Feb 2027)"]
@@ -139,7 +139,7 @@ flowchart TD
         D3["D3 Slurm cluster execution"]
         S4["S4 / X1 Exp 1 at scale (FineWeb-2, HPLT, CulturaX, FuLG, FinePDFs)"]
         D4["D4 Quality classifier & tiers (≥30B Ro)"]
-        D5["D5 Diacritic restoration (tagger vs ByT5 · DER/WDER/SentAcc · MEID synth)"]
+        D5["D5 Diacritic restoration: char-d5 0.82% DER @ 56.6k chars/s (done)"]
         D6["D6 Extended PII (IBAN/IDs)"]
         S5["S5 Non-Ro sources (150M done; 1B planned)"]
         S6["S6 Licence register (verified: true)"]
@@ -299,8 +299,8 @@ flowchart TD
     classDef ms fill:#fef3c7,stroke:#d97706,color:#78350f
     classDef scale fill:#f3e8ff,stroke:#7c3aed,color:#3b0764
     classDef opt fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:4 3,color:#374151
-    class F0,F1,F2,D0,D2,S1,T0,T1,E0,E1,E2,E3,E8,E9,E10,M1,M2,M3,M4,M5,M6,MA,X2,X3,X9,R1,R2,R3 done
-    class F3,F5,S2,S3,S4,S5,S6,S7,D1,D3,D4,D5,D6,T2,T3,E4,E5,E6,E7,X4,X5,X6,X7,R4,R5,R6,R7,R8 prog
+    class F0,F1,F2,D0,D2,D5,S1,T0,T1,E0,E1,E2,E3,E8,E9,E10,M1,M2,M3,M4,M5,M6,MA,X2,X3,X9,R1,R2,R3 done
+    class F3,F5,S2,S3,S4,S5,S6,S7,D1,D3,D4,D6,T2,T3,E4,E5,E6,E7,X4,X5,X6,X7,R4,R5,R6,R7,R8 prog
     class MB,MC,MD,ME,G1,G2 ms
     class U1,U2_3B,U3,U2_8B,U4 scale
     class F4,T4,X8 opt

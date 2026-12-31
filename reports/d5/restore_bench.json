@@ -1,0 +1,54 @@
+{
+  "stage": "diacritic_restore_benchmark",
+  "inputs": [
+    "eval/tokenizer/wiki.jsonl",
+    "eval/tokenizer/legal.jsonl"
+  ],
+  "docs": 200,
+  "drop_prob": 1.0,
+  "noise_mode": "all",
+  "seed": 42,
+  "restorers": {
+    "identity": {
+      "docs": 200,
+      "chars": 141385,
+      "diac_positions": 40318,
+      "words_with_diac_positions": 17132,
+      "sentences_with_diac_positions": 2355,
+      "der": 0.143038,
+      "wder": 0.290276,
+      "cer": 0.040789,
+      "sder": 0.616561,
+      "sentence_accuracy": 0.383439,
+      "existing_diacritic_edits": 0,
+      "non_diacritic_edits": 0,
+      "non_diacritic_edit_rate": 0.0,
+      "elapsed_s": 0.0,
+      "chars_per_sec": 3894087156.2
+    },
+    "char:outputs/restore_models/char-d5": {
+      "docs": 200,
+      "chars": 141385,
+      "diac_positions": 40318,
+      "words_with_diac_positions": 17132,
+      "sentences_with_diac_positions": 2355,
+      "der": 0.00816,
+      "wder": 0.018795,
+      "cer": 0.002327,
+      "sder": 0.104883,
+      "sentence_accuracy": 0.895117,
+      "existing_diacritic_edits": 0,
+      "non_diacritic_edits": 0,
+      "non_diacritic_edit_rate": 0.0,
+      "elapsed_s": 2.496,
+      "chars_per_sec": 56644.1
+    }
+  },
+  "paired_bootstrap_der": {
+    "char:outputs/restore_models/char-d5_vs_identity": {
+      "diff": -0.134878,
+      "ci_low": -0.142978,
+      "ci_high": -0.127228
+    }
+  }
+}

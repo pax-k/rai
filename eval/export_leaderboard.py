@@ -165,18 +165,92 @@ def rows_from_exp3(report: dict, *, dedup_exp2: bool = False) -> list[dict]:
     return rows
 
 
+def rows_from_exp9(report: dict, *, dedup_baseline: bool = True) -> list[dict]:
+    """Convert `reports/exp9/bpb.json` (recipe ablation) into normalized leaderboard rows."""
+    _require_for_report(report, "exp9")
+    arms = report.get("arms") or {}
+    decision = list(report.get("decision_domains") or ["web", "wiki", "legal_ws_collapsed"])
+    commit = str(((report.get("run") or {}).get("git") or {}).get("commit") or "unknown")[:10]
+
+    rows: list[dict] = []
+    for cand, info in arms.items():
+        if dedup_baseline and cand.startswith("baseline"):
+            continue
+        bpb_map = info.get("bpb") or {}
+        domain_scores = {
+            dom: round(float(val), 4) for dom, val in bpb_map.items() if isinstance(val, (int, float))
+        }
+        dec_vals = [domain_scores[d] for d in decision if d in domain_scores]
+        dec_mean = round(sum(dec_vals) / len(dec_vals), 4) if dec_vals else None
+        window, stride = _extract_window_stride(report, info)
+        rows.append(
+            {
+                "model": f"Rai-150M-exp9-{cand}",
+                "suite": "ro_bpb",
+                "metric": "bpb",
+                "lower_is_better": True,
+                "params": "150M (240M total)",
+                "vocab_size": info.get("vocab_size"),
+                "num_seeds": info.get("num_seeds"),
+                "score": dec_mean,
+                "domains": domain_scores,
+                "decision_domains": decision,
+                "window": window,
+                "stride": stride,
+                "commit": commit,
+            }
+        )
+    return rows
+
+
+def row_from_bpb_scores(scores_path: Path, *, display: str, params: str) -> dict:
+    """Convert a single `eval/bpb.py` `scores.json` into a normalized leaderboard row."""
+    data = json.loads(scores_path.read_text(encoding="utf-8"))
+    if data.get("for_report") is False:
+        raise ValueError(f"{scores_path} has for_report=false; refusing to export to leaderboard")
+    domains_raw = data.get("domains") or {}
+    decision = ["web", "wiki", "legal_ws_collapsed"]
+    domain_scores: dict[str, float] = {}
+    for dom_name, dom_data in domains_raw.items():
+        val = dom_data.get("bpb") if isinstance(dom_data, dict) else None
+        if isinstance(val, (int, float)):
+            domain_scores[dom_name] = round(float(val), 4)
+    dec_vals = [domain_scores[d] for d in decision if d in domain_scores]
+    dec_mean = round(sum(dec_vals) / len(dec_vals), 4) if dec_vals else None
+    commit = str(((data.get("run") or {}).get("git") or {}).get("commit") or "unknown")[:10]
+    return {
+        "model": display,
+        "suite": "ro_bpb",
+        "metric": "bpb",
+        "lower_is_better": True,
+        "params": params,
+        "score": dec_mean,
+        "domains": domain_scores,
+        "decision_domains": decision,
+        "window": data.get("window"),
+        "stride": data.get("stride"),
+        "commit": commit,
+    }
+
+
 def export_eval_bundle(
     *,
     baselines_path: Path,
     out_dir: Path,
     exp2_path: Path | None = None,
     exp3_path: Path | None = None,
+    exp9_path: Path | None = None,
+    extra_bpb: list[tuple[str, str, Path]] | None = None,
     tokenizer_reports_dir: Path | None = None,
 ) -> Path:
-    """Write normalized leaderboard JSON + copy public baseline, Exp 2/3 & tokenizer reports into `out_dir`."""
+    """Write normalized leaderboard JSON + copy public baseline, Exp 2/3/9 & tokenizer reports into `out_dir`."""
     out_dir.mkdir(parents=True, exist_ok=True)
     report = json.loads(baselines_path.read_text(encoding="utf-8"))
     rows = rows_from_neurograf_baseline(report)
+
+    for display, params, path in extra_bpb or []:
+        if path.is_file():
+            rows.append(row_from_bpb_scores(path, display=display, params=params))
 
     has_exp2 = exp2_path is not None and exp2_path.is_file()
     if has_exp2:
@@ -198,6 +272,16 @@ def export_eval_bundle(
         exp3_md = exp3_path.with_suffix(".md")
         if exp3_md.is_file():
             shutil.copy2(exp3_md, exp3_dir / exp3_md.name)
+
+    if exp9_path is not None and exp9_path.is_file():
+        exp9_report = json.loads(exp9_path.read_text(encoding="utf-8"))
+        rows.extend(rows_from_exp9(exp9_report, dedup_baseline=has_exp2))
+        exp9_dir = out_dir / "exp9"
+        exp9_dir.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(exp9_path, exp9_dir / exp9_path.name)
+        exp9_md = exp9_path.with_suffix(".md")
+        if exp9_md.is_file():
+            shutil.copy2(exp9_md, exp9_dir / exp9_md.name)
 
     lb_dir = out_dir / "leaderboard"
     lb_dir.mkdir(parents=True, exist_ok=True)
@@ -222,11 +306,28 @@ def export_eval_bundle(
     return lb_file
 
 
+def _parse_extra_bpb(specs: list[str]) -> list[tuple[str, str, Path]]:
+    parsed: list[tuple[str, str, Path]] = []
+    for spec in specs:
+        parts = spec.split("::", 2)
+        if len(parts) != 3:
+            raise ValueError(f"--extra-bpb expects DISPLAY::PARAMS::PATH, got {spec!r}")
+        parsed.append((parts[0], parts[1], Path(parts[2])))
+    return parsed
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Export normalized eval results for rai-llm/rai-eval-results.")
     ap.add_argument("--baselines", type=Path, default=Path("reports/baselines/neurograf_bpb.json"))
     ap.add_argument("--exp2", type=Path, default=None, help="optional reports/exp2/bpb.json to include")
     ap.add_argument("--exp3", type=Path, default=None, help="optional reports/exp3/bpb.json to include")
+    ap.add_argument("--exp9", type=Path, default=None, help="optional reports/exp9/bpb.json to include")
+    ap.add_argument(
+        "--extra-bpb",
+        action="append",
+        default=[],
+        help="extra eval/bpb.py scores.json as DISPLAY::PARAMS::PATH (repeatable)",
+    )
     ap.add_argument("--tokenizer-reports", type=Path, default=Path("reports/tokenizer"))
     ap.add_argument("--out", type=Path, default=Path("outputs/eval_publish"))
     args = ap.parse_args(argv)
@@ -235,6 +336,8 @@ def main(argv: list[str] | None = None) -> int:
         out_dir=args.out,
         exp2_path=args.exp2,
         exp3_path=args.exp3,
+        exp9_path=args.exp9,
+        extra_bpb=_parse_extra_bpb(args.extra_bpb),
         tokenizer_reports_dir=args.tokenizer_reports,
     )
     print(f"exported {lb_file}")

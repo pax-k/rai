@@ -28,7 +28,7 @@ Decisions live in the [ADRs](adr/README.md); this file never overrides one.
 | Phase | State (31 December 2026) |
 |---|---|
 | 0. Foundation | Scaffold (`F0`), run provenance (`F1`), and CI/hygiene (`F2`: `.github/workflows/ci.yml`, ruff, Hypothesis profiles, smoke E2E) done; `src/rai/log.py` (`F3` partial); `tests/test_docs_sync.py` guards roadmap/diagram/blueprint sync |
-| 1. Data pipeline | All five stages run end to end (full run: 741,476 documents, 2.53B characters); `D2` (paragraph dedup + legal boilerplate) done; `D1` calibration, `D5` tagger/benchmark, `D6` extended PII partial; `D3`/`D4` planned |
+| 1. Data pipeline | All five stages run end to end (full run: 741,476 documents, 2.53B characters); `D2` (paragraph dedup + legal boilerplate) and `D5` (CharCNN+BiGRU diacritic restorer: `0.82%` DER, `56.6k chars/s`) done; `D1` calibration and `D6` extended PII partial; `D3`/`D4` planned |
 | 2. Data sources | FineWeb-2 and HPLT 2.0 wired and run; `S1` (HTML/PDF extraction + diacritic survival check) done; non-Ro fetched at 150M volume (`S5`) and provisional 150M stream built (`S7`, with `X4` diacritic policies & `S3` selector); `S2`/`S3`/`S4`/`S6` scaffolds/configs done, live runs pending |
 | 3. Tokenizer | Six candidates gated ([spec 001](../specs/001-tokenizer-candidates/spec.md)); `X2` provisionally chose and froze `bpe-96k-ro70` (`T2`, `T3`); per-source quota fix (`--quota-config`) implemented in `tokenizer/train.py`, CPU retrain + 500M confirmation (`X5`) before final freeze |
 | 4. Evaluation | `E0`, `E1`, `E2` (`ro_bpb`), `E3` (100 counterbalanced grammar minimal pairs), `E8` (generation diacritics + ASCII probe), `E9` (April gate paired-bootstrap table), `E10` (serving efficiency & KV) done; `E4`–`E7` scaffolds & diacritic-folded decontam partial |
@@ -119,7 +119,7 @@ calibrated, scalable and complete. ADR 0001 governs it.
 | D2 | Paragraph dedup and legal boilerplate | Paragraph-level exact dedup before MinHash; exact-substring removal for legal boilerplate, gated by source | F1; S2 to tune the legal part | done |
 | D3 | Cluster execution | Executor chosen by config (local or Slurm); domain character counts computed per rank and merged, replacing the single-process count in the cap stage; GopherRepetition cost addressed | F1; cluster access | planned |
 | D4 | Quality classifier and tiers | Per-document quality score and topic labels; a top tier for the anneal stage and gate condition 3 (30B quality tokens); threshold chosen by volume; topic rebalancing of the Romanian share from the topic labels and a lightly filtered slice for everyday Romanian (ADR 0001 and 0006 open items). FineWeb2-Edu-Ro after a licence check, or re-annotation with an Apache 2.0 model | D1; S4 for volumes | planned |
-| D5 | Diacritic restoration | `src/rai/restore.py` and a front-end over documents flagged `nearly_diacritic_free` (~21–27% web mass); benchmark fast taggers (UPB, UTCN, RoBERT, optional two-stage detect-then-restore) vs. ByT5 upper bound on `DER`, `WDER`, **sentence-level accuracy** (`sentence_accuracy` for context-sensitive pairs like *fata*/*fața*), `CER`, `chars/sec`, and non-diacritic edit rate (using MEID-style rule synthesis on clean Rai text if needed, plus RoNACC/RoComments as noisy eval); property tests (restoration never changes an existing diacritic or non-diacritic letter) | F1 | partial (code & tests done; real-corpus benchmark run pending) |
+| D5 | Diacritic restoration | `src/rai/restore.py` and a front-end over documents flagged `nearly_diacritic_free` (~21–27% web mass); benchmark fast taggers (UPB, UTCN, RoBERT, optional two-stage detect-then-restore) vs. ByT5 upper bound on `DER`, `WDER`, **sentence-level accuracy** (`sentence_accuracy` for context-sensitive pairs like *fata*/*fața*), `CER`, `chars/sec`, and non-diacritic edit rate (using MEID-style rule synthesis on clean Rai text if needed, plus RoNACC/RoComments as noisy eval); property tests (restoration never changes an existing diacritic or non-diacritic letter) | F1 | done (31 December 2026: native 1.08M `CharCNNBiGRU` `char-d5`, `0.82%` DER / `1.88%` WDER / `0.00%` non-diacritic edits @ `56.6k chars/s`, [restore_bench.md](../reports/d5/restore_bench.md)) |
 | D6 | Extended PII | IBAN (with checksum) and ID-card series masked with the validate-then-mask pattern of CNPs; property tests | D1 (evidence of these identifiers); S2 | partial (`mask_pii` done; institutional evidence pending) |
 
 ## Phase 2: Data sources
@@ -230,10 +230,9 @@ Milestone A, foundation (`F0`–`F2`), training infrastructure (`M1`–`M6`), co
 Romanian share → `50%` Ro) are done. The next priority is locking the remaining 150M ablations and
 corpus supply before the 500M confirmation (`X5`) and final tokenizer freeze (`T3`).
 
-1. **D5 diacritic restoration benchmark** and **X4 diacritics arms at 150M**: run the fast-tagger vs.
-   ByT5 benchmark on real Romanian text (`D5`), then run the `keep`/`drop`/`restore` 150M arms (`X4`).
+1. **X4 diacritics arms at 150M** *(unblocked — `D5` done 31 Dec 2026, `char-d5` 0.82% DER @ 56.6k chars/s)*:
+   run the `keep`/`drop`/`restore` 150M arms (`X4`) to cut the `18.99%` plain-ASCII prompt DER measured in `E8`.
 2. **X9 pre-500M recipe ablations at 150M** *(done, 31 December 2026)*: `combined` (`1-sqrt` to `0.0` + `--exclude-embed-wd`) lost to the baseline (`linear` to `0.05×` + embed WD) on 8/8 domains ([bpb.md](../reports/exp9/bpb.md)); keep baseline recipe.
-   `linear` decay, and `--exclude-embed-wd` (~12–18 H100-hours) before locking `X5` and `X6`.
 3. **S4 (Experiment 1 at scale)**: process FineWeb-2, HPLT, CulturaX, FuLG, and FinePDFs-Edu through
    prepare and dedup for ≥1B unique Romanian tokens (and tune the domain cap), unblocking `X5` and `D4`.
 4. **X5 (500M confirmation)** and **T3 final freeze (milestone B)**: retrain the tokenizer with

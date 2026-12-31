@@ -247,6 +247,7 @@
             "F2",
             "D0",
             "D2",
+            "D5",
             "S1",
             "T0",
             "T1",
@@ -274,9 +275,9 @@
           "hLow": 48,
           "hHigh": 48,
           "metrics": "741k docs (2.53B chars) · Exp 2 (5x), Exp 3 (2x) & Exp 9 (1x) 150M runs done · 555+ tests passing",
-          "desc": "Scaffold, manifest provenance & CI (F0–F2), 5-stage datatrove pipeline + para dedup + HTML/PDF extract (D0/D2/S1), 6 BPE tokenizers gated & bpe-96k-ro70 provisionally frozen via Exp 2 (T0/T1/X2; T3 quota fix wired) + Exp 3 Ro share done (X3: 50% Ro wins all 3 Ro domains, p_holm=0.0006) + Exp 9 recipe screen done (X9: keep baseline linear→0.05× + embed WD, beats combined 8/8), nanotron + QK-norm + Qwen3ForCausalLM parity + cooldown/scaling fit + LM-head costs (M1–M6), ro_bpb, 100 grammar minimal pairs, diacritics probe, April gate table & serving efficiency (E0–E3, E8–E10), Hub publish/card tools + export/ (R1–R3).",
+          "desc": "Scaffold, manifest provenance & CI (F0–F2), 5-stage datatrove pipeline + para dedup + 0.82%-DER CharCNNBiGRU diacritic restorer + HTML/PDF extract (D0/D2/D5/S1), 6 BPE tokenizers gated & bpe-96k-ro70 provisionally frozen via Exp 2 (T0/T1/X2; T3 quota fix wired) + Exp 3 Ro share done (X3: 50% Ro wins all 3 Ro domains, p_holm=0.0006) + Exp 9 recipe screen done (X9: keep baseline linear→0.05× + embed WD, beats combined 8/8), nanotron + QK-norm + Qwen3ForCausalLM parity + cooldown/scaling fit + LM-head costs (M1–M6), ro_bpb (incl. Salamandra-2B & RoLlama2-7b-Base baselines), 100 grammar minimal pairs, diacritics probe, April gate table & live H100 serving efficiency (E0–E3, E8–E10), Hub publish/card tools + export/ (R1–R3).",
           "tests": "uv run pytest (555+ unit & Hypothesis property tests) + pnpm -r test (10 TS tests), bf16 logit parity verified, pinned tokenizer SHA256.",
-          "docs": "README.md, reports/exp2/bpb.md, reports/exp3/bpb.md, reports/exp9/bpb.md, reports/tokenizer/gate.md"
+          "docs": "README.md, reports/exp2/bpb.md, reports/exp3/bpb.md, reports/exp9/bpb.md, reports/d5/restore_bench.md, reports/tokenizer/gate.md"
         }
       ]
     },
@@ -725,7 +726,7 @@
       "id": "D5",
       "phase": "Phase 1 · Data Pipeline",
       "title": "Diacritic restoration (src/rai/restore.py)",
-      "status": "planned",
+      "status": "done",
       "deps": [
         "F1"
       ],
