@@ -106,6 +106,7 @@ train/.venv/bin/python eval/bpb.py \
 
 PYTHONPATH=src train/.venv/bin/python eval/diacritics.py \
     --model "artifacts/models/exp4/${RUN}" \
+    --restorer "${RESTORER:-char:outputs/restore_models/char-d5}" \
     --out "outputs/eval/exp4/${RUN}/ro_diacritics"
 
 if [[ "${NO_SYNC}" -eq 1 ]]; then

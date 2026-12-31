@@ -20,6 +20,8 @@ tokenizers==0.23.3
 safetensors==0.8.0
 huggingface-hub==2.8.0
 datasets==5.2.0
+sentencepiece>=0.2.0
+protobuf>=4.25.0
 
 # Data & numerical stack (base datatrove without [io,processing]; Python 3.11 NumPy 2.x + Numba)
 datatrove==0.11.0

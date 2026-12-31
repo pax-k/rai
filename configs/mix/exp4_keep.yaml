@@ -11,22 +11,22 @@ heldout_files:
 sources:
   ro_web:
     paths: ["outputs/full/capped/*.parquet"]
-    share: 0.40
+    share: 0.50
     diacritic_policy: keep
     licence: per source, see ADR 0001 and the licence register
     verified: false
   en_edu:
     paths: ["corpora/other_150m/en_edu/train.parquet"]
-    share: 0.32
+    share: 0.266667
     licence: ODC-By 1.0
     verified: false
   code:
     paths: ["corpora/other_150m/code/train.parquet"]
-    share: 0.18
+    share: 0.15
     licence: per file, openly licensed repositories only (Blue Oak Council list), permissive
     verified: false
   maths:
     paths: ["corpora/other_150m/maths/train.parquet"]
-    share: 0.10
+    share: 0.083333
     licence: ODC-By 1.0
     verified: false
