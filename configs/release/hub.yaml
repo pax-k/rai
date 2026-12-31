@@ -132,3 +132,4 @@ private_path_patterns:
   - "*.pem"
   - "*.key"
   - "*removed*"
+  - "*private*"

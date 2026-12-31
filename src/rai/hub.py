@@ -22,6 +22,16 @@ FORBIDDEN_CONFIG_KEYS = frozenset({"token", "hf_token", "api_key", "secret", "se
 VALID_REPO_TYPES = frozenset({"model", "dataset", "space"})
 VALID_VISIBILITIES = frozenset({"public", "private"})
 
+# Shared ignore patterns for local upload collection and HfApi.upload_folder().
+UPLOAD_IGNORE_PATTERNS: tuple[str, ...] = (
+    ".git/**",
+    "**/__pycache__/**",
+    "*.pyc",
+    ".pytest_cache/**",
+    ".ruff_cache/**",
+    ".venv/**",
+)
+
 
 class HubGuardError(ValueError):
     """Raised when a Hub config, release card, or upload violates ADR 0007 rules."""
@@ -155,6 +165,20 @@ def _norm_posix(path: str | Path, root: Path | None = None) -> str:
     return posix
 
 
+def _root_check_path(root: Path, repo_root: Path = ROOT) -> str:
+    """Return the repo-relative path of `root` if inside `repo_root`, else its relative path or basename."""
+    resolved = root.resolve()
+    try:
+        rel = resolved.relative_to(repo_root.resolve())
+        if rel.parts:
+            return rel.as_posix()
+    except ValueError:
+        pass
+    if not root.is_absolute():
+        return _norm_posix(root)
+    return root.name
+
+
 def check_paths_safe_for_public(
     paths: Iterable[str | Path],
     patterns: Iterable[str],
@@ -163,9 +187,15 @@ def check_paths_safe_for_public(
 ) -> list[str]:
     """Return sorted list of paths matching any private path pattern (case-insensitive)."""
     pat_list = [p.lower() for p in patterns]
+    candidates: list[str] = []
+    if root is not None:
+        root_norm = _root_check_path(root)
+        if root_norm:
+            candidates.append(root_norm)
+    candidates.extend(_norm_posix(raw, root=root) for raw in paths)
+
     blocked: list[str] = []
-    for raw in paths:
-        norm = _norm_posix(raw, root=root)
+    for norm in candidates:
         lower_full = norm.lower()
         parts = [part.lower() for part in Path(norm).parts]
         matched = False
@@ -202,15 +232,22 @@ def _iter_source_entries(sources: object, prefix: str = "") -> Iterable[tuple[st
             continue
         if "verified" in val or "licence" in val or "license" in val or "sha256" in val:
             yield label, val
-        else:
+        elif any(isinstance(v, dict) for v in val.values()):
             yield from _iter_source_entries(val, prefix=label)
+        elif val:
+            yield label, val
 
 
 def find_unverified_sources(
     manifest: dict | None = None,
     mix_cfg: dict | None = None,
 ) -> list[str]:
-    """Return sorted source labels whose licence is missing or `verified` is not True."""
+    """Return sorted source labels whose licence is missing or `verified` is not True.
+
+    Fails closed by returning `["<no training sources recorded>"]` when zero source
+    entries are inspected across `manifest` and `mix_cfg`.
+    """
+    inspected = 0
     unverified: list[str] = []
     for kind, doc in (("manifest", manifest), ("mix", mix_cfg)):
         if not isinstance(doc, dict):
@@ -219,9 +256,12 @@ def find_unverified_sources(
         if not isinstance(sources, dict):
             continue
         for label, entry in _iter_source_entries(sources):
+            inspected += 1
             licence = entry.get("licence") or entry.get("license")
             if entry.get("verified") is not True or not licence:
                 unverified.append(f"{kind}:{label}")
+    if inspected == 0:
+        return ["<no training sources recorded>"]
     return sorted(set(unverified))
 
 
@@ -256,17 +296,28 @@ def assert_release_allowed(
             )
 
 
+def _is_ignored_upload_path(rel_posix: str, patterns: Iterable[str] = UPLOAD_IGNORE_PATTERNS) -> bool:
+    parts = Path(rel_posix).parts
+    for pat in patterns:
+        if fnmatch.fnmatch(rel_posix, pat):
+            return True
+        if pat.endswith("/**"):
+            base = pat.removeprefix("**/").removesuffix("/**")
+            if any(fnmatch.fnmatch(part, base) for part in parts[:-1]):
+                return True
+    return False
+
+
 def collect_upload_files(path: str | Path) -> list[Path]:
-    """Collect all files under a local file or directory, excluding git/python junk."""
+    """Collect all files under a local file or directory, excluding UPLOAD_IGNORE_PATTERNS."""
     p = Path(path)
     if not p.exists():
         raise FileNotFoundError(f"upload path does not exist: {p}")
     if p.is_file():
         return [p]
-    skip_dirs = {".git", "__pycache__", ".pytest_cache", ".ruff_cache", ".venv"}
     files: list[Path] = []
     for item in sorted(p.rglob("*")):
-        if item.is_file() and not any(part in skip_dirs for part in item.parts):
+        if item.is_file() and not _is_ignored_upload_path(item.relative_to(p).as_posix()):
             files.append(item)
     return files
 

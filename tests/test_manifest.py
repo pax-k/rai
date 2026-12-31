@@ -23,7 +23,7 @@ def repo(tmp_path):
     git(tmp_path, "config", "user.name", "t")
     (tmp_path / "a.txt").write_text("a")
     git(tmp_path, "add", "a.txt")
-    git(tmp_path, "commit", "-qm", "init")
+    git(tmp_path, "-c", "commit.gpgsign=false", "commit", "-qm", "init")
     return tmp_path
 
 

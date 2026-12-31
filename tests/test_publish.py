@@ -180,7 +180,7 @@ def _make_release_env(
     *,
     status: str = "provisional",
     verified: bool = False,
-    org: str | None = None,
+    org: str | None = "rai-org",
     corrupt_hash: bool = False,
 ) -> dict[str, Path]:
     cand_name = "bpe-64k-ro70"
@@ -247,7 +247,21 @@ def _make_release_env(
     (frozen_dir / "FROZEN.json").write_text(json.dumps(frozen_meta, indent=2) + "\n", encoding="utf-8")
 
     hub_cfg_path = tmp_path / "hub.yaml"
-    hub_cfg_path.write_text(yaml.safe_dump({"org": org, "tokenizer_repo": "rai-tokenizer"}), encoding="utf-8")
+    hub_cfg_doc = {
+        "org": org,
+        "buckets": {"runs": {"id": f"{org}/rai-runs" if org else "rai-runs", "private": True}},
+        "repos": {
+            "tokenizer": {
+                "id": f"{org}/rai-tokenizer" if org else "rai-tokenizer",
+                "type": "model",
+                "visibility": "public",
+                "licence": "apache-2.0",
+                "require_verified_sources": True,
+            }
+        },
+        "private_path_patterns": ["*heldout*", "*private*", "*secret*", "*.env"],
+    }
+    hub_cfg_path.write_text(yaml.safe_dump(hub_cfg_doc), encoding="utf-8")
 
     return {
         "frozen_root": frozen_root,
@@ -274,7 +288,7 @@ def test_dry_run_stages_all_six_files_with_sha256_and_card(tmp_path, base_tok, m
     publish = _load_publish()
     _clean_git(monkeypatch, publish)
     _forbid_network(monkeypatch)
-    env = _make_release_env(tmp_path, base_tok, status="provisional", verified=False, org=None)
+    env = _make_release_env(tmp_path, base_tok, status="provisional", verified=False, org="rai-org")
 
     publish.main(
         [
@@ -317,7 +331,7 @@ def test_dry_run_stages_all_six_files_with_sha256_and_card(tmp_path, base_tok, m
     assert "meta-llama/Meta-Llama-3-8B" in card
     assert "all_three" in card
     assert "0.9120" in card
-    assert 'AutoTokenizer.from_pretrained("<org>/rai-tokenizer")' in card
+    assert 'AutoTokenizer.from_pretrained("rai-org/rai-tokenizer")' in card
 
 
 def test_public_refused_for_provisional(tmp_path, base_tok, monkeypatch):
@@ -429,7 +443,7 @@ def test_non_dry_run_refuses_null_org_before_network(tmp_path, base_tok, monkeyp
     monkeypatch.setenv("HF_TOKEN", "hf_fake_token")
     env = _make_release_env(tmp_path, base_tok, org=None)
 
-    with pytest.raises(SystemExit, match="error:.*org.*null"):
+    with pytest.raises(SystemExit, match="(?s)error:.*org"):
         publish.main(
             [
                 "tokenizer",
@@ -528,12 +542,72 @@ def test_real_upload_mocked_writes_release_manifest(tmp_path, base_tok, monkeypa
         "README.md",
     }
 
-    release_manifest = json.loads((env["out"] / "manifest.json").read_text(encoding="utf-8"))
+    release_manifest = json.loads((env["out"] / "release_manifest.json").read_text(encoding="utf-8"))
     assert release_manifest["hub_commit_oid"] == "9999abcdef0123456789"
     assert release_manifest["repo_id"] == "rai-org/rai-tokenizer"
     assert release_manifest["private"] is True
     assert release_manifest["tokenizer_json_sha256"] == tok_sha
     assert set(release_manifest["staged_files"]) == set(calls[2][1]["allow_patterns"])
+
+    # Frozen tokenizer manifest.json in out_dir must NOT be overwritten by release_manifest.json
+    preserved_manifest = json.loads((env["out"] / "manifest.json").read_text(encoding="utf-8"))
+    assert preserved_manifest["name"] == "bpe-64k-ro70"
+    assert "hub_commit_oid" not in preserved_manifest
+
+
+def test_public_tokenizer_refuses_empty_sources_and_missing_licence(tmp_path, base_tok, monkeypatch):
+    publish = _load_publish()
+    _clean_git(monkeypatch, publish)
+    _forbid_network(monkeypatch)
+    env = _make_release_env(tmp_path, base_tok, status="final", verified=True, org="rai-org")
+
+    # Empty sources must fail closed
+    manifest_path = env["frozen_dir"] / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    manifest["sources"] = {}
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+    with pytest.raises(SystemExit, match="error:.*unverified.*no training sources"):
+        publish.main(
+            [
+                "tokenizer",
+                "--dry-run",
+                "--public",
+                "--hub-config",
+                str(env["hub"]),
+                "--frozen-root",
+                str(env["frozen_root"]),
+                "--gate",
+                str(env["gate"]),
+                "--exp2",
+                str(env["exp2"]),
+                "--out",
+                str(env["out"]),
+            ]
+        )
+
+    # Verified source with missing licence must also fail closed
+    manifest["sources"] = {"ro": {"ro.parquet": {"sha256": "a" * 64, "verified": True}}}
+    manifest_path.write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf-8")
+
+    with pytest.raises(SystemExit, match="error:.*unverified.*ro.parquet"):
+        publish.main(
+            [
+                "tokenizer",
+                "--dry-run",
+                "--public",
+                "--hub-config",
+                str(env["hub"]),
+                "--frozen-root",
+                str(env["frozen_root"]),
+                "--gate",
+                str(env["gate"]),
+                "--exp2",
+                str(env["exp2"]),
+                "--out",
+                str(env["out"]),
+            ]
+        )
 
 
 def test_card_final_banner_and_org_snippet(tmp_path, base_tok):

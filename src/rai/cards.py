@@ -39,8 +39,9 @@ def _ensure_verified_if_public(
     manifest: dict | None,
     mix_cfg: dict | None,
     public: bool,
+    require_verified_sources: bool = True,
 ) -> None:
-    if not public:
+    if not public or not require_verified_sources:
         return
     unverified = find_unverified_sources(manifest=manifest, mix_cfg=mix_cfg)
     if unverified:
@@ -81,9 +82,16 @@ def render_tokenizer_card(
     licence: str = "apache-2.0",
     gate_summary: dict | None = None,
     public: bool = True,
+    require_verified_sources: bool = True,
 ) -> str:
     """Render a Hugging Face model card for a Rai tokenizer from its manifest."""
-    _ensure_verified_if_public(repo_id=repo_id, manifest=manifest, mix_cfg=None, public=public)
+    _ensure_verified_if_public(
+        repo_id=repo_id,
+        manifest=manifest,
+        mix_cfg=None,
+        public=public,
+        require_verified_sources=require_verified_sources,
+    )
     prov = _extract_provenance(manifest)
     name = manifest.get("name") or repo_id.split("/")[-1]
     vocab_size = manifest.get("vocab_size") or manifest.get("vocab_size_requested") or "unknown"
@@ -146,9 +154,16 @@ def render_model_card(
     licence: str = "apache-2.0",
     eval_summary: dict | None = None,
     public: bool = True,
+    require_verified_sources: bool = True,
 ) -> str:
     """Render a Hugging Face model card for a Rai checkpoint from its run manifest and mix config."""
-    _ensure_verified_if_public(repo_id=repo_id, manifest=manifest, mix_cfg=mix_cfg, public=public)
+    _ensure_verified_if_public(
+        repo_id=repo_id,
+        manifest=manifest,
+        mix_cfg=mix_cfg,
+        public=public,
+        require_verified_sources=require_verified_sources,
+    )
     prov = _extract_provenance(manifest)
 
     fm = _yaml_frontmatter(
@@ -212,9 +227,16 @@ def render_dataset_card(
     github_repo: str = "pax-k/rai",
     licence: str = "other",
     public: bool = True,
+    require_verified_sources: bool = True,
 ) -> str:
     """Render a Hugging Face dataset card from a pipeline or evaluation manifest."""
-    _ensure_verified_if_public(repo_id=repo_id, manifest=manifest, mix_cfg=mix_cfg, public=public)
+    _ensure_verified_if_public(
+        repo_id=repo_id,
+        manifest=manifest,
+        mix_cfg=mix_cfg,
+        public=public,
+        require_verified_sources=require_verified_sources,
+    )
     prov = _extract_provenance(manifest)
 
     fm = _yaml_frontmatter(

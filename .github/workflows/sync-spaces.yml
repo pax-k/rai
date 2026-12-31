@@ -10,9 +10,15 @@ on:
   workflow_dispatch:
     inputs:
       target:
-        description: "Space target in configs/release/hub.yaml (tokenizer_demo, ro_leaderboard, or blueprint)"
+        description: "Space target in configs/release/hub.yaml (tokenizer_demo, ro_leaderboard, chat_demo, or blueprint)"
         required: false
         default: "tokenizer_demo"
+        type: choice
+        options:
+          - tokenizer_demo
+          - ro_leaderboard
+          - chat_demo
+          - blueprint
 
 jobs:
   sync-spaces:
@@ -41,6 +47,12 @@ jobs:
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: uv run python tools/publish.py space spaces/ro-leaderboard --target ro_leaderboard
+
+      - name: Sync rai-chat Space
+        if: github.event_name == 'push' || inputs.target == 'chat_demo'
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: uv run python tools/publish.py space spaces/rai-chat --target chat_demo
 
       - name: Sync rai-blueprint Space
         if: github.event_name == 'push' || inputs.target == 'blueprint'

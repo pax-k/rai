@@ -12,8 +12,13 @@ from rai.cards import render_dataset_card, render_model_card, render_tokenizer_c
 from rai.hub import (
     DEFAULT_HUB_CONFIG,
     ROOT,
+    UPLOAD_IGNORE_PATTERNS,
     HubGuardError,
+    assert_paths_safe_for_public,
+    assert_release_allowed,
     build_bucket_uri,
+    collect_upload_files,
+    find_unverified_sources,
     load_hub_config,
     resolve_target,
     validate_hub_config,
@@ -196,3 +201,87 @@ def test_export_leaderboard_from_neurograf_baseline(tmp_path: Path):
     assert all(r["suite"] == "ro_bpb" and r["lower_is_better"] is True for r in rows)
     assert rows[1]["score"] < rows[0]["score"]
     assert (tmp_path / "baselines" / "neurograf_bpb.json").is_file()
+
+
+@pytest.mark.parametrize(
+    "bad_manifest",
+    [
+        {},
+        {"commit": "abc1234"},
+        {"commit": "abc1234", "sources": {}},
+        {"commit": "abc1234", "sources": {"ro": {}}},
+        {"commit": "abc1234", "sources": "not-a-dict"},
+    ],
+)
+def test_zero_sources_fails_closed_for_public_release_and_cards(bad_manifest: dict):
+    cfg = load_hub_config(DEFAULT_HUB_CONFIG)
+    target = resolve_target(cfg, "model_1b_base")
+
+    assert find_unverified_sources(manifest=bad_manifest) == ["<no training sources recorded>"]
+
+    with pytest.raises(HubGuardError, match="unverified sources"):
+        assert_release_allowed(
+            target,
+            files=["config.json"],
+            private_patterns=cfg["private_path_patterns"],
+            manifest=bad_manifest,
+        )
+
+    with pytest.raises(HubGuardError, match="unverified"):
+        render_tokenizer_card(bad_manifest, repo_id="rai-llm/rai-tokenizer", public=True)
+
+    with pytest.raises(HubGuardError, match="unverified"):
+        render_model_card(bad_manifest, repo_id="rai-llm/rai-1b-base", public=True)
+
+    with pytest.raises(HubGuardError, match="unverified"):
+        render_dataset_card(bad_manifest, repo_id="rai-llm/rai-corpus-ro", public=True)
+
+
+@pytest.mark.parametrize("dir_name", ["private", "eval_fresh", "heldout", "secret_dump"])
+def test_private_directory_name_blocks_public_upload_even_with_innocent_files(tmp_path: Path, dir_name: str):
+    cfg = load_hub_config(DEFAULT_HUB_CONFIG)
+    sensitive_dir = tmp_path / dir_name
+    sensitive_dir.mkdir()
+    innocent = sensitive_dir / "data.json"
+    innocent.write_text("{}", encoding="utf-8")
+
+    with pytest.raises(HubGuardError, match="protected/private paths"):
+        assert_paths_safe_for_public([innocent], cfg["private_path_patterns"], root=sensitive_dir)
+
+    with pytest.raises(HubGuardError, match="protected/private paths"):
+        publish_mod.publish(
+            kind="dataset",
+            local_dir=sensitive_dir,
+            target_name="eval_results",
+            dry_run=True,
+        )
+
+
+def test_repo_relative_private_parent_dir_blocks_public_upload():
+    cfg = load_hub_config(DEFAULT_HUB_CONFIG)
+    nested_private = ROOT / "eval" / "private" / "sub"
+    innocent = nested_private / "data.json"
+    with pytest.raises(HubGuardError, match="protected/private paths"):
+        assert_paths_safe_for_public([innocent], cfg["private_path_patterns"], root=nested_private)
+
+
+def test_shared_upload_ignore_patterns_exclude_venv_and_ruff_cache(tmp_path: Path):
+    pkg_dir = tmp_path / "pkg"
+    pkg_dir.mkdir()
+    (pkg_dir / "config.json").write_text("{}", encoding="utf-8")
+    (pkg_dir / "manifest.json").write_text(json.dumps(_verified_manifest()), encoding="utf-8")
+    (pkg_dir / "mod.pyc").write_bytes(b"")
+    for junk in (".venv/lib/x.py", ".ruff_cache/0.1/state", ".pytest_cache/v/cache", "__pycache__/a.pyc", ".git/HEAD"):
+        p = pkg_dir / junk
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("junk", encoding="utf-8")
+
+    collected = [p.relative_to(pkg_dir).as_posix() for p in collect_upload_files(pkg_dir)]
+    assert collected == ["config.json", "manifest.json"]
+    assert ".venv/**" in UPLOAD_IGNORE_PATTERNS
+    assert ".ruff_cache/**" in UPLOAD_IGNORE_PATTERNS
+
+    api = FakeHfApi()
+    publish_mod.publish(kind="model", local_dir=pkg_dir, target_name="model_1b_base", api=api)
+    upload_call = next(kwargs for name, kwargs in api.calls if name == "upload_folder")
+    assert upload_call["ignore_patterns"] == list(UPLOAD_IGNORE_PATTERNS)

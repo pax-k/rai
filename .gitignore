@@ -20,3 +20,7 @@ deploy/compute/.env
 compute/.torchtitan/
 compute/.venv/
 eval/private/
+.hypothesis/
+.DS_Store
+*.tsbuildinfo
+tokenizer/frozen/.*.tmp/

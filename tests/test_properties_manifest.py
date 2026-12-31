@@ -66,7 +66,7 @@ def test_inv004_dirty_iff_porcelain_nonempty(actions):
         run("config", "user.name", "t")
         (d / "a").write_text("a")
         run("add", "a")
-        run("commit", "-qm", "i")
+        run("-c", "commit.gpgsign=false", "commit", "-qm", "i")
         for i, act in enumerate(actions):
             if act == "mod":
                 (d / "a").write_text(f"a{i}")

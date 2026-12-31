@@ -11,7 +11,6 @@ Examples:
 from __future__ import annotations
 
 import argparse
-import fnmatch
 import json
 import os
 import shutil
@@ -31,9 +30,12 @@ from rai.cards import (
 )
 from rai.hub import (
     DEFAULT_HUB_CONFIG,
+    UPLOAD_IGNORE_PATTERNS,
     HubGuardError,
+    assert_paths_safe_for_public,
     assert_release_allowed,
     collect_upload_files,
+    find_unverified_sources,
     load_hub_config,
     load_json_if_exists,
     resolve_target,
@@ -67,18 +69,6 @@ def _load_json_file(path: Path, label: str) -> dict:
     return data
 
 
-def _load_raw_hub_yaml(path: Path) -> dict:
-    if not path.is_file():
-        raise PublishError(f"hub config not found: {path}")
-    try:
-        data = yaml.safe_load(path.read_text(encoding="utf-8"))
-    except (OSError, yaml.YAMLError) as e:
-        raise PublishError(f"could not read hub config ({path}): {e}") from e
-    if not isinstance(data, dict):
-        raise PublishError(f"hub config must be a YAML mapping: {path}")
-    return data
-
-
 def find_frozen_dir(frozen_root: Path) -> Path:
     if not frozen_root.is_dir():
         raise PublishError(f"frozen tokenizer directory not found: {frozen_root}")
@@ -91,31 +81,6 @@ def find_frozen_dir(frozen_root: Path) -> Path:
         names = ", ".join(p.name for p in candidates)
         raise PublishError(f"multiple frozen tokenizers found in {frozen_root}: {names}")
     return candidates[0]
-
-
-def unverified_sources(manifest: dict) -> list[str]:
-    """Return paths of training sources in `manifest['sources']` lacking `verified: true`."""
-    sources = manifest.get("sources")
-    if not isinstance(sources, dict) or not sources:
-        return ["<no training sources recorded>"]
-
-    total = 0
-    unverified: list[str] = []
-    for key, val in sources.items():
-        if not isinstance(val, dict):
-            continue
-        if "verified" in val:
-            total += 1
-            if val.get("verified") is not True:
-                unverified.append(str(key))
-        else:
-            for src_path, meta in val.items():
-                total += 1
-                if not isinstance(meta, dict) or meta.get("verified") is not True:
-                    unverified.append(str(src_path))
-    if total == 0:
-        return ["<no training sources recorded>"]
-    return sorted(unverified)
 
 
 def publish_tokenizer(
@@ -139,7 +104,10 @@ def publish_tokenizer(
     manifest = _load_json_file(frozen_dir / "manifest.json", "frozen manifest.json")
     gate = _load_json_file(gate_path, "gate report")
     exp2 = _load_json_file(exp2_path, "exp2 report")
-    hub_cfg = _load_raw_hub_yaml(hub_config_path)
+    try:
+        hub_cfg = load_hub_config(hub_config_path)
+    except (FileNotFoundError, OSError, yaml.YAMLError, HubGuardError) as e:
+        raise PublishError(f"invalid hub config ({hub_config_path}): {e}") from e
 
     expected_sha = frozen.get("tokenizer_json_sha256")
     actual_sha = file_sha256(frozen_dir / "tokenizer.json")
@@ -160,17 +128,21 @@ def publish_tokenizer(
     if public:
         if status != "final":
             raise PublishError(f"cannot publish publicly while tokenizer status is {status!r} (must be 'final')")
-        bad_sources = unverified_sources(manifest)
+        bad_sources = find_unverified_sources(manifest=manifest)
         if bad_sources:
             raise PublishError(
                 "cannot publish publicly with unverified training sources (ADR 0007): "
                 + ", ".join(bad_sources)
             )
-        patterns = hub_cfg.get("private_path_patterns") or []
-        for fname in STAGED_FILES:
-            for pat in patterns:
-                if fnmatch.fnmatch(fname, str(pat)):
-                    raise PublishError(f"staged file {fname!r} matches private_path_patterns ({pat!r})")
+        try:
+            assert_paths_safe_for_public(
+                [frozen_dir / fname for fname in FROZEN_FILES],
+                hub_cfg["private_path_patterns"],
+                root=frozen_dir,
+            )
+            assert_paths_safe_for_public(STAGED_FILES, hub_cfg["private_path_patterns"])
+        except HubGuardError as e:
+            raise PublishError(str(e)) from e
 
     org, repo = resolve_tokenizer_repo(hub_cfg)
     token = os.environ.get("HF_TOKEN")
@@ -230,7 +202,7 @@ def publish_tokenizer(
         "staged_files": staged_hashes,
         "run": run_record(config=config_record(hub_config_path), argv=run_argv),
     }
-    write_manifest(out_dir / "manifest.json", release_manifest)
+    write_manifest(out_dir / "release_manifest.json", release_manifest)
     print(f"published {repo_id} ({visibility}) commit={commit_oid}")
     return release_manifest
 
@@ -247,6 +219,7 @@ def _render_card_for_kind(
         return None
     doc = manifest or {}
     public = not target_cfg["private"]
+    require_verified = bool(target_cfg.get("require_verified_sources", True))
     if kind == "tokenizer":
         return render_tokenizer_card(
             doc,
@@ -254,6 +227,7 @@ def _render_card_for_kind(
             github_repo=github_repo,
             licence=target_cfg["licence"],
             public=public,
+            require_verified_sources=require_verified,
         )
     if kind == "model":
         return render_model_card(
@@ -263,6 +237,7 @@ def _render_card_for_kind(
             github_repo=github_repo,
             licence=target_cfg["licence"],
             public=public,
+            require_verified_sources=require_verified,
         )
     if kind == "dataset":
         return render_dataset_card(
@@ -272,6 +247,7 @@ def _render_card_for_kind(
             github_repo=github_repo,
             licence=target_cfg["licence"],
             public=public,
+            require_verified_sources=require_verified,
         )
     return None
 
@@ -366,7 +342,7 @@ def publish(
         folder_path=str(local_dir),
         revision=revision,
         commit_message=msg,
-        ignore_patterns=[".git*", "**/__pycache__/**", "*.pyc", ".pytest_cache/**"],
+        ignore_patterns=list(UPLOAD_IGNORE_PATTERNS),
     )
 
     if card_text is not None:

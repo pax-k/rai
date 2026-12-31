@@ -2,13 +2,15 @@ name: Build Community Compute Images
 
 on:
   workflow_dispatch:
-  push:
-    tags:
-      - "compute-v*"
+  pull_request:
+    branches: [main]
     paths:
       - "deploy/compute/**"
       - "src/rai/compute/**"
       - "compute/**"
+  push:
+    tags:
+      - "compute-v*"
 
 permissions:
   contents: read
