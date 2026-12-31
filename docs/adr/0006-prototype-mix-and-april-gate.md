@@ -16,9 +16,7 @@ code and maths, so the model is multilingual from the start. The mix is `configs
   Romanian web text. Over both stages Romanian is about 41%, about 8B tokens.
 - Sources: our pipeline's Romanian output after the per-domain cap (`capped/`, ADR 0001), FineWeb-Edu, Stack-Edu and FineMath. `verified:
   false` in the config means a licence is still to check before release.
-- **Experiment 3** tests Romanian at 30%, 40% and 50% at 150M; the shares above are proposals it settles.
-  It is judged on bits per byte per domain (web, Wikipedia, legal) and the grammar probe (ADR 0003),
-  not on knowledge benchmarks.
+- **Experiment 3** (completed 31 December 2026, [reports/exp3/bpb.md](../../reports/exp3/bpb.md)) tested 30%, 40%, and 50% Romanian at 150M with frozen `bpe-96k-ro70` (3B ref tokens): `30%` regressed Romanian by +0.013–0.019 BPB, while **`50%` Romanian beat `40%` across all three decision domains** (`web` −0.0121, `wiki` −0.0055, `legal_ws_collapsed` −0.0078; all `p_holm = 0.0006`) while still outperforming Neurograf-1.5B on `en`, `code`, and `maths`. This favours 50% Romanian (or 45–50% main / 55–60% anneal) for the Romanian-first April Gate; confirmed at 500M in Experiment 5.
 - **Data order:** training logs the per-source composition of the stream, and no source may run out
   within a stage.
 - The tokenizer sample is separate: 45–50% Romanian by characters (`tokenizer_sample`, ADR 0002).

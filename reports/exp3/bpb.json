@@ -1,0 +1,411 @@
+{
+  "choice": {
+    "candidate": "ro50-bpe-96k-ro70",
+    "vocab_size": 96000,
+    "rule_branch": "all_three",
+    "split": false,
+    "needs_team_ratification": false,
+    "reason": "smallest vocabulary within noise/practical equivalence on web, wiki, and legal_ws_collapsed"
+  },
+  "settings": {
+    "margin_abs": 0.005,
+    "margin_rel": 0.005,
+    "alpha": 0.05,
+    "resamples": 10000,
+    "seed": 0
+  },
+  "decision_domains": [
+    "web",
+    "wiki",
+    "legal_ws_collapsed"
+  ],
+  "reported_domains": [
+    "legal",
+    "books",
+    "en",
+    "code",
+    "maths"
+  ],
+  "domains": {
+    "web": {
+      "num_docs": 1526,
+      "total_bytes": 5226924,
+      "n_eff": 490.74482118244333,
+      "best_arm": "ro50-bpe-96k-ro70",
+      "best_bpb": 0.9552387008639069,
+      "margin": 0.005,
+      "is_decision": true
+    },
+    "wiki": {
+      "num_docs": 2759,
+      "total_bytes": 5254853,
+      "n_eff": 359.4125932115584,
+      "best_arm": "ro50-bpe-96k-ro70",
+      "best_bpb": 1.0894564181808657,
+      "margin": 0.005447282090904329,
+      "is_decision": true
+    },
+    "legal_ws_collapsed": {
+      "num_docs": 132,
+      "total_bytes": 3661030,
+      "n_eff": 15.517756596143599,
+      "best_arm": "ro50-bpe-96k-ro70",
+      "best_bpb": 0.7254026759334081,
+      "margin": 0.005,
+      "is_decision": true
+    },
+    "legal": {
+      "num_docs": 132,
+      "total_bytes": 4252553,
+      "n_eff": 19.33794307865116,
+      "best_arm": "ro50-bpe-96k-ro70",
+      "best_bpb": 0.642427257562545,
+      "margin": 0.005,
+      "is_decision": false
+    },
+    "books": {
+      "num_docs": 235,
+      "total_bytes": 2163009,
+      "n_eff": 14.624560573293309,
+      "best_arm": "ro50-bpe-96k-ro70",
+      "best_bpb": 1.3170144739761305,
+      "margin": 0.006585072369880652,
+      "is_decision": false
+    },
+    "en": {
+      "num_docs": 230,
+      "total_bytes": 1006754,
+      "n_eff": 100.57361922242512,
+      "best_arm": "ro30-bpe-96k-ro70",
+      "best_bpb": 0.9642722760353225,
+      "margin": 0.005,
+      "is_decision": false
+    },
+    "code": {
+      "num_docs": 299,
+      "total_bytes": 1007518,
+      "n_eff": 54.69921025809435,
+      "best_arm": "ro30-bpe-96k-ro70",
+      "best_bpb": 0.9368519055357887,
+      "margin": 0.005,
+      "is_decision": false
+    },
+    "maths": {
+      "num_docs": 195,
+      "total_bytes": 1042744,
+      "n_eff": 59.0327571296371,
+      "best_arm": "ro30-bpe-96k-ro70",
+      "best_bpb": 0.8532853248317607,
+      "margin": 0.005,
+      "is_decision": false
+    }
+  },
+  "arms": {
+    "ro30-bpe-96k-ro70": {
+      "candidate": "ro30-bpe-96k-ro70",
+      "vocab_size": 96000,
+      "num_seeds": 1,
+      "for_report": true,
+      "seeds": [
+        {
+          "label": "s0",
+          "scores_path": "outputs/eval/exp3/150m-ro30-bpe-96k-ro70-s0/ro_bpb/scores.json",
+          "scores_sha256": "9fa19da6a48e1a9cbaba10f2716f7aa1f7bcf43ce3ebd09a75571cad1f0335bf",
+          "manifest_path": "outputs/eval/exp3/150m-ro30-bpe-96k-ro70-s0/ro_bpb/manifest.json",
+          "manifest_sha256": "cd03a7a3ee65f44d0a5018fcd33c436769fdc58b3b3a3890091218082469c23d",
+          "for_report": true,
+          "bpb": {
+            "web": 0.9845527746516998,
+            "wiki": 1.1081118038637636,
+            "legal_ws_collapsed": 0.7471353304946527,
+            "legal": 0.6584884829430536,
+            "books": 1.3459283331944438,
+            "en": 0.964272276035323,
+            "code": 0.9368519055357889,
+            "maths": 0.8532853248317607
+          }
+        }
+      ],
+      "bpb": {
+        "web": 0.9845527746517002,
+        "wiki": 1.108111803863766,
+        "legal_ws_collapsed": 0.7471353304946529,
+        "legal": 0.6584884829430538,
+        "books": 1.3459283331944438,
+        "en": 0.9642722760353225,
+        "code": 0.9368519055357887,
+        "maths": 0.8532853248317607
+      },
+      "within_noise": {
+        "web": false,
+        "wiki": false,
+        "legal_ws_collapsed": false
+      },
+      "qualifies_all_three": false,
+      "qualifies_wiki_legal": false,
+      "pooled_wiki_legal_bpb": 0.9598880442766871
+    },
+    "ro40-bpe-96k-ro70": {
+      "candidate": "ro40-bpe-96k-ro70",
+      "vocab_size": 96000,
+      "num_seeds": 1,
+      "for_report": true,
+      "seeds": [
+        {
+          "label": "s0",
+          "scores_path": "outputs/eval/150m-bpe-96k-ro70-s0/ro_bpb/scores.json",
+          "scores_sha256": "64e1fdbd325adfee056a1e8d559bf158fb9158884390d8cda5f10ecfe8e3086f",
+          "manifest_path": "outputs/eval/150m-bpe-96k-ro70-s0/ro_bpb/manifest.json",
+          "manifest_sha256": "1bb5fbc24cf8d906a6f1cfee5fa27d9de33748e292cef62a005b6000d3544c65",
+          "for_report": true,
+          "bpb": {
+            "web": 0.9672541890023082,
+            "wiki": 1.094984949295651,
+            "legal_ws_collapsed": 0.733207515957467,
+            "legal": 0.6457754479143498,
+            "books": 1.3272496002972713,
+            "en": 0.9740107836691472,
+            "code": 0.953315384873338,
+            "maths": 0.8646240560561738
+          }
+        }
+      ],
+      "bpb": {
+        "web": 0.9672541890023102,
+        "wiki": 1.0949849492956498,
+        "legal_ws_collapsed": 0.7332075159574674,
+        "legal": 0.6457754479143496,
+        "books": 1.3272496002972725,
+        "en": 0.9740107836691477,
+        "code": 0.9533153848733377,
+        "maths": 0.8646240560561744
+      },
+      "within_noise": {
+        "web": false,
+        "wiki": false,
+        "legal_ws_collapsed": false
+      },
+      "qualifies_all_three": false,
+      "qualifies_wiki_legal": false,
+      "pooled_wiki_legal_bpb": 0.9464323004134151
+    },
+    "ro50-bpe-96k-ro70": {
+      "candidate": "ro50-bpe-96k-ro70",
+      "vocab_size": 96000,
+      "num_seeds": 1,
+      "for_report": true,
+      "seeds": [
+        {
+          "label": "s0",
+          "scores_path": "outputs/eval/exp3/150m-ro50-bpe-96k-ro70-s0/ro_bpb/scores.json",
+          "scores_sha256": "51a4fbb6f6bf1144c54688488553b5146cf1c912933be8ac842db62d5d2fb82b",
+          "manifest_path": "outputs/eval/exp3/150m-ro50-bpe-96k-ro70-s0/ro_bpb/manifest.json",
+          "manifest_sha256": "dc931759b700417476925160a1dadddd735241125464c23c06c3e61f072bd47d",
+          "for_report": true,
+          "bpb": {
+            "web": 0.9552387008639054,
+            "wiki": 1.089456418180865,
+            "legal_ws_collapsed": 0.7254026759334081,
+            "legal": 0.642427257562545,
+            "books": 1.3170144739761298,
+            "en": 0.9853789703659275,
+            "code": 0.9708474833764716,
+            "maths": 0.8837459331179328
+          }
+        }
+      ],
+      "bpb": {
+        "web": 0.9552387008639069,
+        "wiki": 1.0894564181808657,
+        "legal_ws_collapsed": 0.7254026759334081,
+        "legal": 0.642427257562545,
+        "books": 1.3170144739761305,
+        "en": 0.9853789703659275,
+        "code": 0.9708474833764712,
+        "maths": 0.8837459331179326
+      },
+      "within_noise": {
+        "web": true,
+        "wiki": true,
+        "legal_ws_collapsed": true
+      },
+      "qualifies_all_three": true,
+      "qualifies_wiki_legal": true,
+      "pooled_wiki_legal_bpb": 0.939969073856113
+    }
+  },
+  "pairwise": {
+    "web": {
+      "ro30-bpe-96k-ro70": {
+        "vs": "ro50-bpe-96k-ro70",
+        "diff": 0.02931407378779305,
+        "lo": 0.028463241031031476,
+        "hi": 0.030155323291723053,
+        "holm_lo": 0.028343736800977196,
+        "holm_hi": 0.030293174799115263,
+        "p_value": 0.00019998000199980003,
+        "p_holm": 0.0005999400059994001,
+        "margin": 0.005,
+        "within_margin": false,
+        "holm_significant": true,
+        "within_noise": false
+      },
+      "ro40-bpe-96k-ro70": {
+        "vs": "ro50-bpe-96k-ro70",
+        "diff": 0.01201548813840303,
+        "lo": 0.011419400276512748,
+        "hi": 0.01259359643767522,
+        "holm_lo": 0.011329144910211635,
+        "holm_hi": 0.012671164922566114,
+        "p_value": 0.00019998000199980003,
+        "p_holm": 0.0005999400059994001,
+        "margin": 0.005,
+        "within_margin": false,
+        "holm_significant": true,
+        "within_noise": false
+      },
+      "ro50-bpe-96k-ro70": {
+        "vs": "ro50-bpe-96k-ro70",
+        "diff": 0.0,
+        "lo": 0.0,
+        "hi": 0.0,
+        "holm_lo": 0.0,
+        "holm_hi": 0.0,
+        "p_value": 1.0,
+        "p_holm": 1.0,
+        "margin": 0.005,
+        "within_margin": true,
+        "holm_significant": false,
+        "within_noise": true
+      }
+    },
+    "wiki": {
+      "ro30-bpe-96k-ro70": {
+        "vs": "ro50-bpe-96k-ro70",
+        "diff": 0.01865538568290015,
+        "lo": 0.016547624677686418,
+        "hi": 0.021832880978503593,
+        "holm_lo": 0.016547624677686418,
+        "holm_hi": 0.021832880978503593,
+        "p_value": 0.00019998000199980003,
+        "p_holm": 0.0005999400059994001,
+        "margin": 0.005447282090904329,
+        "within_margin": false,
+        "holm_significant": true,
+        "within_noise": false
+      },
+      "ro40-bpe-96k-ro70": {
+        "vs": "ro50-bpe-96k-ro70",
+        "diff": 0.00552853111478413,
+        "lo": 0.004137027635148655,
+        "hi": 0.006660072693773133,
+        "holm_lo": 0.004137027635148655,
+        "holm_hi": 0.006660072693773133,
+        "p_value": 0.00019998000199980003,
+        "p_holm": 0.0005999400059994001,
+        "margin": 0.005447282090904329,
+        "within_margin": false,
+        "holm_significant": true,
+        "within_noise": false
+      },
+      "ro50-bpe-96k-ro70": {
+        "vs": "ro50-bpe-96k-ro70",
+        "diff": 0.0,
+        "lo": 0.0,
+        "hi": 0.0,
+        "holm_lo": 0.0,
+        "holm_hi": 0.0,
+        "p_value": 1.0,
+        "p_holm": 1.0,
+        "margin": 0.005447282090904329,
+        "within_margin": true,
+        "holm_significant": false,
+        "within_noise": true
+      }
+    },
+    "legal_ws_collapsed": {
+      "ro30-bpe-96k-ro70": {
+        "vs": "ro50-bpe-96k-ro70",
+        "diff": 0.021732654561244735,
+        "lo": 0.017300618097084768,
+        "hi": 0.02878949583858416,
+        "holm_lo": 0.016470536850807252,
+        "holm_hi": 0.03034041233610022,
+        "p_value": 0.00019998000199980003,
+        "p_holm": 0.0005999400059994001,
+        "margin": 0.005,
+        "within_margin": false,
+        "holm_significant": true,
+        "within_noise": false
+      },
+      "ro40-bpe-96k-ro70": {
+        "vs": "ro50-bpe-96k-ro70",
+        "diff": 0.007804840024059123,
+        "lo": 0.005293864134543499,
+        "hi": 0.011948979375782879,
+        "holm_lo": 0.004763275211127541,
+        "holm_hi": 0.012887650979360331,
+        "p_value": 0.00019998000199980003,
+        "p_holm": 0.0005999400059994001,
+        "margin": 0.005,
+        "within_margin": false,
+        "holm_significant": true,
+        "within_noise": false
+      },
+      "ro50-bpe-96k-ro70": {
+        "vs": "ro50-bpe-96k-ro70",
+        "diff": 0.0,
+        "lo": 0.0,
+        "hi": 0.0,
+        "holm_lo": 0.0,
+        "holm_hi": 0.0,
+        "p_value": 1.0,
+        "p_holm": 1.0,
+        "margin": 0.005,
+        "within_margin": true,
+        "holm_significant": false,
+        "within_noise": true
+      }
+    }
+  },
+  "for_report": true,
+  "run": {
+    "schema": 1,
+    "created_at": "2026-12-31T06:48:17+00:00",
+    "argv": [
+      "eval/compare_bpb.py",
+      "--arm",
+      "ro30-bpe-96k-ro70=outputs/eval/exp3/150m-ro30-bpe-96k-ro70-s0/ro_bpb",
+      "--arm",
+      "ro40-bpe-96k-ro70=outputs/eval/150m-bpe-96k-ro70-s0/ro_bpb",
+      "--arm",
+      "ro50-bpe-96k-ro70=outputs/eval/exp3/150m-ro50-bpe-96k-ro70-s0/ro_bpb",
+      "--out",
+      "reports/exp3/bpb"
+    ],
+    "git": {
+      "commit": "2b0f42403463f066e72b849b703c68a6c5b953ef",
+      "dirty": false,
+      "changed": []
+    },
+    "environment": {
+      "python": "3.12.14",
+      "platform": "macOS-26.7.4-arm64-arm-64bit",
+      "uv_lock_sha256": "43437280012ea5d689c1e033e362fd6c57228ace481de0da8ab36d6eee8f8372",
+      "packages": {
+        "datatrove": "0.11.0",
+        "tokenizers": "0.23.3",
+        "transformers": "5.27.1",
+        "huggingface-hub": "2.8.0",
+        "pyarrow": "27.0.0",
+        "numpy": "2.5.5",
+        "fasttext-numpy2-wheel": "0.9.2",
+        "lm-eval": "0.4.13",
+        "torch": "2.16.0",
+        "nanotron": null
+      }
+    },
+    "config": null,
+    "seed": 0
+  }
+}
