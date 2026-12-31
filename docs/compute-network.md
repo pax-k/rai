@@ -89,6 +89,17 @@ export RAI_COORDINATOR_URL="https://coord.yourdomain.ro"
 export RAI_ADMIN_TOKEN="<copied-token>"
 ```
 
+### Step 2.5: Enable Pre-configured Grafana & Prometheus Dashboard (Optional)
+
+Start the bundled `observability` profile on the VPS to scrape `127.0.0.1:8788/metrics` and serve the
+pre-provisioned **Rai Community Compute Overview** dashboard strictly over Tailscale
+(`http://<RAI_TAILSCALE_IP>:3000`, never exposed publicly):
+
+```bash
+cd /opt/rai/deploy/compute
+docker compose -f docker-compose.coordinator.yml --env-file .env --profile observability up -d
+```
+
 ---
 
 ## 3. Sole-Operator Workflow (`compute/ctl.py`)

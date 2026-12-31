@@ -24,7 +24,21 @@ def test_compose_cloud_init_and_workflow_are_valid_yaml():
     compose = yaml.safe_load((DEPLOY_COMPUTE / "docker-compose.coordinator.yml").read_text(encoding="utf-8"))
     assert "coordinator" in compose["services"]
     assert "caddy" in compose["services"]
+    assert "prometheus" in compose["services"]
+    assert "grafana" in compose["services"]
     assert compose["services"]["coordinator"]["network_mode"] == "host"
+
+    prom = yaml.safe_load((DEPLOY_COMPUTE / "observability" / "prometheus.yml").read_text(encoding="utf-8"))
+    assert prom["scrape_configs"][0]["job_name"] == "rai-compute-coordinator"
+
+    dash = json.loads(
+        (DEPLOY_COMPUTE / "observability" / "grafana" / "dashboards" / "rai-compute.json").read_text(encoding="utf-8")
+    )
+    assert dash["uid"] == "rai-compute-overview"
+    assert len(dash["panels"]) >= 8
+    exprs = " ".join(t["expr"] for p in dash["panels"] for t in p.get("targets", []))
+    for metric in ("rai_compute_workers", "rai_compute_gpus", "rai_compute_vram_gb", "rai_compute_jobs", "rai_compute_swarms"):
+        assert metric in exprs
 
     cloud_init = yaml.safe_load((DEPLOY_COMPUTE / "cloud-init.yaml").read_text(encoding="utf-8"))
     assert "runcmd" in cloud_init
