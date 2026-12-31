@@ -18,7 +18,7 @@ distillation/post-training, and Apache 2.0 public release. Canonical costs come 
 ```mermaid
 flowchart TD
     subgraph S0["STAGE 0 · DONE BASELINE (YOU ARE HERE — 31 Dec 2026)"]
-        DONE["F0–F2 scaffold, provenance & CI · D0/D2/S1 5-stage pipeline, para dedup & HTML/PDF extract<br/>T0/T1/X2/X3 6 tokenizers gated + bpe-96k-ro70 provisionally frozen (5x 150M H100 runs) + Exp 3 Ro share done (50% Ro wins)<br/>M1–M6 nanotron + QK-norm + Qwen3ForCausalLM parity + cooldown/scaling fit + LM-head costs<br/>E0–E3/E8–E10 ro_bpb, 100 grammar pairs, diacritics probe, gate table, serving efficiency · R1–R3 + export/ · 555+ tests"]
+        DONE["F0–F2 scaffold, provenance & CI · D0/D2/S1 5-stage pipeline, para dedup & HTML/PDF extract<br/>T0/T1/X2/X3/X9 6 tokenizers gated + bpe-96k-ro70 prov. frozen + Exp 3 (50% Ro) + Exp 9 (keep linear→0.05× + embed WD)<br/>M1–M6 nanotron + QK-norm + Qwen3ForCausalLM parity + cooldown/scaling fit + LM-head costs<br/>E0–E3/E8–E10 ro_bpb, 100 grammar pairs, diacritics probe, gate table, serving efficiency · R1–R3 + export/ · 555+ tests"]
     end
 
     subgraph S1["STAGE 1 · PARALLEL FOUNDATIONS: DATA, EVAL & INFRA (Jan–Feb 2027)"]
@@ -30,7 +30,7 @@ flowchart TD
 
     subgraph S2["STAGE 2 · PROTOTYPE EXPERIMENTS & 1B LADDER (Feb–Apr 2027 · Total 500–1,000 H100h / $1.25k–$4k typ.)"]
         direction TB
-        EXP150["150M Ablations (12Lx1024d · 142M body / 240M tied · 3B tok · ~6h body / ~9–12h total per arm)<br/>X4 Diacritics keep/drop/restore 100% vs 85–90% natural (~18h)<br/>X9 Recipe: WSD decay→0 / 1-sqrt + --exclude-embed-wd (~12–18h) · X8 opt. Muon (~35h)"]
+        EXP150["150M Ablations (12Lx1024d · 142M body / 240M tied · 3B tok · ~6h body / ~9–12h total per arm)<br/>X4 Diacritics keep/drop/restore 100% vs 85–90% natural (~18h) · X8 opt. Muon (~35h)"]
         TOK500["Milestone B · Final Tokenizer Freeze (T3 → R4) & 500M Confirmation (X5)<br/>Fix tokenizer/train.py quotas (~65% Ro w/ wiki+legal+FinePDFs-Edu, 20% En, 10% code, 5% math)<br/>X5 500M (20Lx1536d · 503M body / 651M tied · 10B tok · ~21h/run · 40–85h total · ≥1B unique Ro)<br/>Public tokenizer release R4"]
         RUN1B["Milestone C & D · 1B Prototype Run (X6 → E9 → R5–R7)<br/>22Lx2048d · 1.00B body / 1.20B tied · 20B tokens (~8B Ro; 90% main / 10% anneal)<br/>~84 H100h ($210–$336) + M5 cooldown branches · E9 paired-bootstrap table · 1B base + smoke chat"]
         EXP150 --> TOK500 --> RUN1B
@@ -217,7 +217,7 @@ flowchart TD
         X2["X2 Vocab at 150M → bpe-96k-ro70 (done)"]
         X3["X3 Ro share 30/40/50% at 150M → 50% Ro (done)"]
         X4["X4 Diacritics keep/drop/restore 100% vs 85–90% (~18h)"]
-        X9["X9 Recipe: WSD→0 / 1-sqrt + no-emb-WD (~12–18h)"]
+        X9["X9 Recipe: linear→0.05× + embed WD wins 8/8 (done)"]
         X8["X8 Muon vs AdamW (~35h, opt)"]
         X5["X5 500M confirmation (40–85h)"]
         X6["X6 1B prototype run, 20B tok (~84h)"]
@@ -299,8 +299,8 @@ flowchart TD
     classDef ms fill:#fef3c7,stroke:#d97706,color:#78350f
     classDef scale fill:#f3e8ff,stroke:#7c3aed,color:#3b0764
     classDef opt fill:#f3f4f6,stroke:#9ca3af,stroke-dasharray:4 3,color:#374151
-    class F0,F1,F2,D0,D2,S1,T0,T1,E0,E1,E2,E3,E8,E9,E10,M1,M2,M3,M4,M5,M6,MA,X2,X3,R1,R2,R3 done
-    class F3,F5,S2,S3,S4,S5,S6,S7,D1,D3,D4,D5,D6,T2,T3,E4,E5,E6,E7,X4,X5,X6,X7,X9,R4,R5,R6,R7,R8 prog
+    class F0,F1,F2,D0,D2,S1,T0,T1,E0,E1,E2,E3,E8,E9,E10,M1,M2,M3,M4,M5,M6,MA,X2,X3,X9,R1,R2,R3 done
+    class F3,F5,S2,S3,S4,S5,S6,S7,D1,D3,D4,D5,D6,T2,T3,E4,E5,E6,E7,X4,X5,X6,X7,R4,R5,R6,R7,R8 prog
     class MB,MC,MD,ME,G1,G2 ms
     class U1,U2_3B,U3,U2_8B,U4 scale
     class F4,T4,X8 opt

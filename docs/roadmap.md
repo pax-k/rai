@@ -33,7 +33,7 @@ Decisions live in the [ADRs](adr/README.md); this file never overrides one.
 | 3. Tokenizer | Six candidates gated ([spec 001](../specs/001-tokenizer-candidates/spec.md)); `X2` provisionally chose and froze `bpe-96k-ro70` (`T2`, `T3`); per-source quota fix (`--quota-config`) implemented in `tokenizer/train.py`, CPU retrain + 500M confirmation (`X5`) before final freeze |
 | 4. Evaluation | `E0`, `E1`, `E2` (`ro_bpb`), `E3` (100 counterbalanced grammar minimal pairs), `E8` (generation diacritics + ASCII probe), `E9` (April gate paired-bootstrap table), `E10` (serving efficiency & KV) done; `E4`–`E7` scaffolds & diacritic-folded decontam partial |
 | 5. Training | `M1`–`M6` all done (`train/launch.py`, nanotron + QK-norm, `Qwen3ForCausalLM` parity converter, `M5` cooldown/scaling fit, `M6` tied LM-head FLOPs in `costs.py`, `X9`/`U2` knobs & `SCALE_CANDIDATES`) |
-| 6. Experiments | `X2` (vocab at 150M, 5 runs → `bpe-96k-ro70`) and `X3` (Ro share `30/40/50%` → `50%` Ro wins all 3 Ro domains, `p_holm=0.0006`) done; `X4` & `X9` configs/runners ready; `X1` partial; `X5`, `X6`, `X7` planned; `X8` optional |
+| 6. Experiments | `X2` (vocab at 150M, 5 runs → `bpe-96k-ro70`), `X3` (Ro share `30/40/50%` → `50%` Ro wins all 3 Ro domains, `p_holm=0.0006`), and `X9` (recipe screen → baseline `linear→0.05×` + embed WD wins 8/8) done; `X4` configs/runners ready; `X1` partial; `X5`, `X6`, `X7` planned; `X8` optional |
 | 7. Release | Hub layout (`R1`), card generator (`R2`), publish & sync tools (`R3`), private provisional tokenizer (`R4`), and `export/` (Phase 3) done; public releases wait on `S6` verification, `X5`, `X6` |
 | 8. Scale-up | Conditional on the April gate; `3b`/`8b` candidate shapes recorded in `src/rai/model_shapes.py` and [architecture-benchmark.md](architecture-benchmark.md) |
 
@@ -196,7 +196,7 @@ Each is an experiment spec with hypothesis, metric, pass/fail rule, H100-hour bu
 | X6 | 6: 1B run, 20B tokens | The April result | X5, milestone C, M5 | planned |
 | X7 | 7: baselines in our harness | Where the prototype stands (Neurograf 560M and 1.5B, RoBaseLM-S/M 125M/260M once weights are public on Hub, LLMic-3B, an open multilingual model) | E1 and E2 to start (English suites, `ro_bpb`); E4 and E5 for the native suite; E9 for the comparison | planned |
 | X8 | 8: Muon against AdamW | Optimizer for the next stage; also checks whether Megatron Core has layer-wise distributed Muon (ADR 0004 open item) | M3 | optional |
-| X9 | 9: Recipe ablations at 150M | WSD decay floor (`min_decay_lr_ratio=0.0` vs `0.05`) & shape (`1-sqrt` vs `linear`), plus excluding token embeddings from weight decay (`--exclude-embed-wd`), evaluated by `ro_bpb` with paired bootstrap before locking `X5` (500M) and `X6` (1B). Keeps `X2`–`X4` defaults untouched. ~12–18 H100-hours ([architecture-benchmark.md](architecture-benchmark.md)) | X2; M3 | planned (before X5) |
+| X9 | 9: Recipe ablations at 150M | WSD decay floor (`min_decay_lr_ratio=0.0` vs `0.05`) & shape (`1-sqrt` vs `linear`), plus excluding token embeddings from weight decay (`--exclude-embed-wd`), evaluated by `ro_bpb` with paired bootstrap before locking `X5` (500M) and `X6` (1B). Keeps `X2`–`X4` defaults untouched. ~12–18 H100-hours ([architecture-benchmark.md](architecture-benchmark.md)) | X2; M3 | done (31 December 2026: baseline `linear→0.05×` + embed WD beat `combined` `1-sqrt`/`lr→0`/`--exclude-embed-wd` on 8/8 domains; remaining arms skipped, keep baseline recipe, [bpb.md](../reports/exp9/bpb.md)) |
 
 ## Phase 7: Release
 
@@ -232,7 +232,7 @@ corpus supply before the 500M confirmation (`X5`) and final tokenizer freeze (`T
 
 1. **D5 diacritic restoration benchmark** and **X4 diacritics arms at 150M**: run the fast-tagger vs.
    ByT5 benchmark on real Romanian text (`D5`), then run the `keep`/`drop`/`restore` 150M arms (`X4`).
-2. **X9 pre-500M recipe ablations at 150M**: test WSD decay floor (`0.0` vs `0.05×`), `1-sqrt` vs
+2. **X9 pre-500M recipe ablations at 150M** *(done, 31 December 2026)*: `combined` (`1-sqrt` to `0.0` + `--exclude-embed-wd`) lost to the baseline (`linear` to `0.05×` + embed WD) on 8/8 domains ([bpb.md](../reports/exp9/bpb.md)); keep baseline recipe.
    `linear` decay, and `--exclude-embed-wd` (~12–18 H100-hours) before locking `X5` and `X6`.
 3. **S4 (Experiment 1 at scale)**: process FineWeb-2, HPLT, CulturaX, FuLG, and FinePDFs-Edu through
    prepare and dedup for ≥1B unique Romanian tokens (and tune the domain cap), unblocking `X5` and `D4`.
