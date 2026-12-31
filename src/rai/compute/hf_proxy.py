@@ -24,6 +24,10 @@ from rai.hub import (
     load_hub_config,
 )
 
+# Dedicated non-private bucket/repo for community worker stream pulls (ADR 0010).
+# Workers NEVER receive read credentials for the private `rai-llm/rai-runs` bucket.
+DEFAULT_STREAMS_BUCKET_ID = "rai-llm/rai-streams"
+
 # Extra defense-in-depth patterns never allowed in community worker streams or uploads.
 EXTRA_FORBIDDEN_PATTERNS: tuple[str, ...] = (
     "*.key",
@@ -81,10 +85,44 @@ def validate_safe_relpath(rel_path: str, forbidden_patterns: Iterable[str] | Non
     return norm
 
 
-def validate_stream_prefix_for_workers(prefix: str, hub_cfg: dict | None = None) -> str:
-    """Ensure a bucket stream prefix distributed to community workers is safe and non-private."""
+def validate_stream_prefix_for_workers(
+    prefix: str,
+    hub_cfg: dict | None = None,
+    *,
+    streams_bucket_id: str | None = None,
+) -> str:
+    """Ensure a stream prefix distributed to community workers is scoped to the non-private streams bucket.
+
+    Accepts either:
+    - a relative prefix under `streams/...` (scoped inside `streams_bucket_id`), or
+    - a full `hf://buckets/<streams_bucket_id>/streams/...` URI pointing exclusively at `streams_bucket_id`.
+
+    Rejects any URI pointing at a different bucket/repo (such as the private `rai-llm/rai-runs` bucket),
+    any relative path outside `streams/`, and any path matching ADR 0007 `private_path_patterns`.
+    """
+    if not isinstance(prefix, str) or not prefix.strip():
+        raise ComputePrivacyError("stream prefix must be a non-empty string")
+
+    target_bucket = (streams_bucket_id or os.environ.get("RAI_STREAMS_BUCKET") or DEFAULT_STREAMS_BUCKET_ID).strip("/")
+    raw = prefix.strip()
+    expected_uri_prefix = f"hf://buckets/{target_bucket}/"
+    if raw.startswith("hf://"):
+        if not raw.startswith(expected_uri_prefix):
+            raise ComputePrivacyError(
+                f"stream URI {raw!r} is outside dedicated worker streams bucket {expected_uri_prefix!r}"
+            )
+        raw = raw[len(expected_uri_prefix) :]
+
     patterns = all_forbidden_patterns(hub_cfg)
-    return validate_safe_relpath(prefix, patterns)
+    norm = validate_safe_relpath(raw, patterns)
+    parts = norm.split("/")
+    if "rai-runs" in parts:
+        raise ComputePrivacyError(f"stream prefix cannot reference private runs bucket: {norm!r}")
+    if parts[0] != "streams" or len(parts) < 2:
+        raise ComputePrivacyError(
+            f"stream prefix must be scoped under 'streams/<name>' in {target_bucket!r}, got {norm!r}"
+        )
+    return norm
 
 
 def sha256_bytes(data: bytes) -> str:
@@ -108,16 +146,31 @@ class HfUploadProxy:
         hub_config_path: Path = DEFAULT_HUB_CONFIG,
         write_token: str | None = None,
         read_token: str | None = None,
+        streams_bucket_id: str | None = None,
         dry_run: bool = False,
     ) -> None:
         self.hub_cfg = load_hub_config(hub_config_path)
         self.write_token = write_token or os.environ.get("HF_WRITE_TOKEN", "")
         self.read_token = read_token or os.environ.get("HF_READ_TOKEN", "")
+        self.streams_bucket_id = (
+            streams_bucket_id or os.environ.get("RAI_STREAMS_BUCKET") or DEFAULT_STREAMS_BUCKET_ID
+        ).strip("/")
+        private_runs_id = str((self.hub_cfg.get("buckets") or {}).get("runs", {}).get("id", "")).strip("/")
+        if not self.streams_bucket_id or self.streams_bucket_id == private_runs_id:
+            raise ComputePrivacyError(
+                f"worker streams bucket ({self.streams_bucket_id!r}) must be separate from private runs bucket "
+                f"({private_runs_id!r})"
+            )
         self.dry_run = dry_run
         self.forbidden_patterns = all_forbidden_patterns(self.hub_cfg)
 
     def bucket_uri(self, remote_prefix: str = "") -> str:
         return build_bucket_uri(self.hub_cfg, bucket_name="runs", remote_prefix=remote_prefix)
+
+    def streams_bucket_uri(self, remote_prefix: str = "") -> str:
+        base = f"hf://buckets/{self.streams_bucket_id}"
+        clean = remote_prefix.strip("/")
+        return f"{base}/{clean}" if clean else base
 
     def build_push_command(self, local_dir: Path, remote_prefix: str) -> list[str]:
         safe_prefix = validate_safe_relpath(remote_prefix, self.forbidden_patterns)

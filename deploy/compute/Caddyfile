@@ -12,11 +12,11 @@
     }
 
     # Never expose internal Prometheus metrics on the public internet (matches ADR 0009).
-    @metrics path /metrics
+    @metrics path /metrics /metrics/*
     respond @metrics 403
 
     request_body {
-        max_size 512MB
+        max_size 540MB
     }
 
     reverse_proxy 127.0.0.1:8788 {

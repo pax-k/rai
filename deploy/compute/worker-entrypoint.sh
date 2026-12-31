@@ -25,7 +25,8 @@ trap cleanup EXIT
 if [[ -n "${TS_AUTHKEY:-}" ]]; then
   TUN_ARGS=()
   if [[ ! -c /dev/net/tun ]]; then
-    echo "note: /dev/net/tun not present; starting tailscaled in userspace-networking mode"
+    echo "warning: /dev/net/tun not present; starting tailscaled in userspace-networking mode." >&2
+    echo "warning: TorchFT DiLoCo / Gloo over tailscale0 requires a real TUN device (--cap-add=NET_ADMIN --device=/dev/net/tun) and will NOT work in userspace-networking mode." >&2
     TUN_ARGS+=(--tun=userspace-networking)
   else
     TUN_ARGS+=(--tun=tailscale0)
@@ -50,6 +51,7 @@ if [[ -n "${TS_AUTHKEY:-}" ]]; then
     --hostname="${TS_HOSTNAME}" \
     --accept-routes=false \
     --ssh=false
+  unset TS_AUTHKEY
 
   TS_IP="$(tailscale --socket=/var/run/tailscale/tailscaled.sock ip -4 | head -n 1 || true)"
   if [[ -n "${TS_IP}" ]]; then
@@ -57,12 +59,13 @@ if [[ -n "${TS_AUTHKEY:-}" ]]; then
     echo "Tailscale connected: ${TS_HOSTNAME} (${RAI_TAILSCALE_IP})"
   fi
 else
+  unset TS_AUTHKEY
   echo "note: TS_AUTHKEY not set; starting worker in standalone-only mode (no Tailscale mesh)"
 fi
 
 export PYTHONPATH="/app:${PYTHONPATH:-}"
+# Pass RAI_WORKER_TOKEN strictly via environment (popped immediately by compute/worker.py), never via argv.
 exec python /app/compute/worker.py \
   --coordinator "${RAI_COORDINATOR}" \
-  --token "${RAI_WORKER_TOKEN}" \
   --cache-dir "${RAI_CACHE_DIR:-/cache}" \
   "$@"

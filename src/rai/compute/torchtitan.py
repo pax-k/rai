@@ -103,6 +103,7 @@ def build_torchtitan_config(
     warmup_steps: int = 200,
     decay_type: str = "linear",
     local_batch_size: int = 4,
+    grad_accum: int = 1,
     seq_len: int = 4096,
     seed: int = 0,
     vocab_size: int = 96_000,
@@ -141,6 +142,10 @@ def build_torchtitan_config(
         raise ValueError(f"decay_type must be one of {sorted(VALID_DECAY_TYPES)}, got {decay_type!r}")
     if local_batch_size < 1:
         raise ValueError(f"local_batch_size must be >= 1, got {local_batch_size}")
+    if grad_accum < 1:
+        raise ValueError(f"grad_accum must be >= 1, got {grad_accum}")
+    if vocab_size < 1:
+        raise ValueError(f"vocab_size must be positive, got {vocab_size}")
     if seq_len < 128 or seq_len > shape.context:
         raise ValueError(f"seq_len ({seq_len}) must be within [128, {shape.context}] for shape {shape.name!r}")
     if tensor_parallel_degree < 1 or shape.n_kv_heads % tensor_parallel_degree != 0:
@@ -161,7 +166,6 @@ def build_torchtitan_config(
             "name": "qwen3",
             "flavor": flavor_name(shape.name),
             "tokenizer_path": str(tokenizer_path),
-            "vocab_size": int(vocab_size),
         },
         "optimizer": {
             "name": "AdamW",
@@ -198,7 +202,7 @@ def build_torchtitan_config(
             "mode": "full" if activation_checkpointing else "none",
         },
         "checkpoint": {
-            "enable_checkpoint": bool(enable_checkpoint),
+            "enable": bool(enable_checkpoint),
             "folder": "checkpoint",
             "interval": int(max(1, min(checkpoint_interval, steps))),
             "export_dtype": "bfloat16",
@@ -209,6 +213,9 @@ def build_torchtitan_config(
             "enable_tensorboard": False,
         },
     }
+
+    if grad_accum > 1:
+        cfg["training"]["gradient_accumulation_steps"] = int(grad_accum)
 
     if diloco:
         if group_size < 1:
@@ -274,6 +281,7 @@ def build_torchrun_command(
     diloco: bool = False,
     lighthouse_url: str | None = None,
     replica_id: int | None = None,
+    vocab_size: int | None = None,
     gloo_ifname: str = "tailscale0",
     nccl_ifname: str = "lo",
     python_bin: str = "torchrun",
@@ -297,6 +305,10 @@ def build_torchrun_command(
         "PYTORCH_CUDA_ALLOC_CONF": "expandable_segments:True",
         "NCCL_SOCKET_IFNAME": nccl_ifname,
     }
+    if vocab_size is not None:
+        if vocab_size < 1:
+            raise ValueError(f"vocab_size must be positive, got {vocab_size}")
+        env["RAI_VOCAB_SIZE"] = str(int(vocab_size))
 
     if diloco:
         if not lighthouse_url:

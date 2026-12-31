@@ -193,24 +193,31 @@ class ComputeStore:
     def revoke_volunteer(self, volunteer_id: str) -> VolunteerInfo | None:
         now = utc_now_iso()
         with self._lock:
-            cur = self._conn.execute(
-                "UPDATE volunteers SET status = 'revoked', revoked_at = ? WHERE id = ?",
-                (now, volunteer_id),
-            )
-            if cur.rowcount == 0:
-                return None
-            # Mark any workers belonging to this volunteer offline and release their jobs.
-            worker_rows = self._conn.execute(
-                "SELECT id FROM workers WHERE volunteer_id = ?",
-                (volunteer_id,),
-            ).fetchall()
-            for wr in worker_rows:
-                self._release_worker_jobs_locked(wr["id"], now, reason="volunteer revoked")
-                self._conn.execute(
-                    "UPDATE workers SET status = 'offline', current_job_id = NULL WHERE id = ?",
-                    (wr["id"],),
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                cur = self._conn.execute(
+                    "UPDATE volunteers SET status = 'revoked', revoked_at = ? WHERE id = ?",
+                    (now, volunteer_id),
                 )
-            row = self._conn.execute("SELECT * FROM volunteers WHERE id = ?", (volunteer_id,)).fetchone()
+                if cur.rowcount == 0:
+                    self._conn.execute("ROLLBACK")
+                    return None
+                # Mark any workers belonging to this volunteer offline and release their jobs.
+                worker_rows = self._conn.execute(
+                    "SELECT id FROM workers WHERE volunteer_id = ?",
+                    (volunteer_id,),
+                ).fetchall()
+                for wr in worker_rows:
+                    self._release_worker_jobs_locked(wr["id"], now, reason="volunteer revoked")
+                    self._conn.execute(
+                        "UPDATE workers SET status = 'offline', current_job_id = NULL WHERE id = ?",
+                        (wr["id"],),
+                    )
+                row = self._conn.execute("SELECT * FROM volunteers WHERE id = ?", (volunteer_id,)).fetchone()
+                self._conn.execute("COMMIT")
+            except Exception:
+                self._conn.execute("ROLLBACK")
+                raise
         return self._row_to_volunteer(row)
 
     # ------------------------------------------------------------------
@@ -325,15 +332,16 @@ class ComputeStore:
             if cache_free_gb is not None:
                 updates.append("cache_free_gb = ?")
                 params.append(cache_free_gb)
-            if current_job_id is not None:
-                updates.append("current_job_id = ?")
-                params.append(current_job_id or None)
+            # Treat DB as authoritative for current_job_id (ignore worker-supplied current_job_id).
+            _ = current_job_id
+            db_has_job = bool(row["current_job_id"])
             if status is not None:
+                effective_status = "busy" if (status == "online" and db_has_job) else status
                 updates.append("status = ?")
-                params.append(status)
+                params.append(effective_status)
             elif row["status"] == "offline":
                 updates.append("status = ?")
-                params.append("busy" if row["current_job_id"] else "online")
+                params.append("busy" if db_has_job else "online")
 
             params.append(worker_id)
             self._conn.execute(f"UPDATE workers SET {', '.join(updates)} WHERE id = ?", params)
@@ -606,6 +614,14 @@ class ComputeStore:
                         if swarm is not None and swarm["status"] in ("pending", "running"):
                             final_status = "queued"
                             assigned_after = None
+                    # Requeue a standalone job cancelled due to volunteer timeout when attempts remain.
+                    elif (
+                        status == "cancelled"
+                        and bool((result_summary or {}).get("timed_out"))
+                        and job["attempts"] < job["max_attempts"]
+                    ):
+                        final_status = "queued"
+                        assigned_after = None
 
                     self._conn.execute(
                         "UPDATE workers SET status = 'online', current_job_id = NULL, last_heartbeat = ? WHERE id = ?",
@@ -635,19 +651,26 @@ class ComputeStore:
     def cancel_job(self, job_id: str) -> JobInfo | None:
         now = utc_now_iso()
         with self._lock:
-            row = self._conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
-            if row is None:
-                return None
-            if row["assigned_worker_id"]:
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                row = self._conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+                if row is None:
+                    self._conn.execute("ROLLBACK")
+                    return None
+                if row["assigned_worker_id"]:
+                    self._conn.execute(
+                        "UPDATE workers SET status = 'online', current_job_id = NULL WHERE id = ? AND current_job_id = ?",
+                        (row["assigned_worker_id"], job_id),
+                    )
                 self._conn.execute(
-                    "UPDATE workers SET status = 'online', current_job_id = NULL WHERE id = ? AND current_job_id = ?",
-                    (row["assigned_worker_id"], job_id),
+                    "UPDATE jobs SET status = 'cancelled', updated_at = ? WHERE id = ?",
+                    (now, job_id),
                 )
-            self._conn.execute(
-                "UPDATE jobs SET status = 'cancelled', updated_at = ? WHERE id = ?",
-                (now, job_id),
-            )
-            updated = self._conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+                updated = self._conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+                self._conn.execute("COMMIT")
+            except Exception:
+                self._conn.execute("ROLLBACK")
+                raise
         return self._row_to_job(updated)
 
     # ------------------------------------------------------------------
@@ -713,28 +736,36 @@ class ComputeStore:
     def stop_swarm(self, swarm_id: str) -> SwarmInfo | None:
         now = utc_now_iso()
         with self._lock:
-            row = self._conn.execute("SELECT * FROM swarms WHERE id = ?", (swarm_id,)).fetchone()
-            if row is None:
-                return None
-            self._conn.execute(
-                "UPDATE swarms SET status = 'stopped', updated_at = ? WHERE id = ?",
-                (now, swarm_id),
-            )
-            jobs = self._conn.execute(
-                "SELECT id, assigned_worker_id FROM jobs WHERE swarm_id = ? AND status IN ('queued', 'leased', 'running')",
-                (swarm_id,),
-            ).fetchall()
-            for j in jobs:
-                if j["assigned_worker_id"]:
-                    self._conn.execute(
-                        "UPDATE workers SET status = 'online', current_job_id = NULL WHERE id = ? AND current_job_id = ?",
-                        (j["assigned_worker_id"], j["id"]),
-                    )
+            self._conn.execute("BEGIN IMMEDIATE")
+            try:
+                row = self._conn.execute("SELECT * FROM swarms WHERE id = ?", (swarm_id,)).fetchone()
+                if row is None:
+                    self._conn.execute("ROLLBACK")
+                    return None
                 self._conn.execute(
-                    "UPDATE jobs SET status = 'cancelled', updated_at = ? WHERE id = ?",
-                    (now, j["id"]),
+                    "UPDATE swarms SET status = 'stopped', updated_at = ? WHERE id = ?",
+                    (now, swarm_id),
                 )
-            return self._get_swarm_locked(swarm_id)
+                jobs = self._conn.execute(
+                    "SELECT id, assigned_worker_id FROM jobs WHERE swarm_id = ? AND status IN ('queued', 'leased', 'running')",
+                    (swarm_id,),
+                ).fetchall()
+                for j in jobs:
+                    if j["assigned_worker_id"]:
+                        self._conn.execute(
+                            "UPDATE workers SET status = 'online', current_job_id = NULL WHERE id = ? AND current_job_id = ?",
+                            (j["assigned_worker_id"], j["id"]),
+                        )
+                    self._conn.execute(
+                        "UPDATE jobs SET status = 'cancelled', updated_at = ? WHERE id = ?",
+                        (now, j["id"]),
+                    )
+                swarm = self._get_swarm_locked(swarm_id)
+                self._conn.execute("COMMIT")
+            except Exception:
+                self._conn.execute("ROLLBACK")
+                raise
+            return swarm
 
     # ------------------------------------------------------------------
     # Artifacts

@@ -111,7 +111,26 @@
           "expr": "rai_compute_vram_gb{status=~\"online|busy\"}",
           "legendFormat": "VRAM GB ({{status}})"
         }
-      ]
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "custom": {
+            "axisPlacement": "left",
+            "axisLabel": "GPUs"
+          }
+        },
+        "overrides": [
+          {
+            "matcher": { "id": "byRegexp", "options": "^VRAM.*" },
+            "properties": [
+              { "id": "unit", "value": "decgbytes" },
+              { "id": "custom.axisPlacement", "value": "right" },
+              { "id": "custom.axisLabel", "value": "VRAM (GB)" }
+            ]
+          }
+        ]
+      }
     },
     {
       "id": 7,

@@ -9,6 +9,7 @@ uploads SHA-256 verified results back to the Coordinator (never holding HF write
 from __future__ import annotations
 
 import json
+import logging
 import os
 import shutil
 import signal
@@ -27,6 +28,49 @@ import httpx
 from rai.compute.hf_proxy import sha256_file
 from rai.compute.schema import GpuDevice, JobInfo
 from rai.compute.torchtitan import build_torchrun_command
+from rai.hub import hf_cli_executable
+
+logger = logging.getLogger(__name__)
+
+# Sensitive control-plane/volunteer secrets that must NEVER be passed to child job subprocesses.
+STRIPPED_CHILD_ENV_VARS = frozenset(
+    {
+        "RAI_WORKER_TOKEN",
+        "TS_AUTHKEY",
+        "HF_WRITE_TOKEN",
+        "WANDB_API_KEY",
+        "RAI_ADMIN_TOKEN",
+    }
+)
+
+_ARTIFACT_SKIP_DIRS = frozenset({".git", "__pycache__", ".pytest_cache", ".ruff_cache", ".venv"})
+
+
+def _sanitized_child_env(extra_env: dict[str, str] | None = None) -> dict[str, str]:
+    env = {k: v for k, v in os.environ.items() if k not in STRIPPED_CHILD_ENV_VARS}
+    if extra_env:
+        env.update(extra_env)
+    return env
+
+
+def _collect_artifact_files(paths: list[Path]) -> list[Path]:
+    """Expand files and output directories into a deterministic deduplicated list of files."""
+    seen: set[Path] = set()
+    collected: list[Path] = []
+    for path in paths:
+        if path.is_file():
+            resolved = path.resolve()
+            if resolved not in seen:
+                seen.add(resolved)
+                collected.append(path)
+        elif path.is_dir():
+            for item in sorted(path.rglob("*")):
+                if item.is_file() and not any(part in _ARTIFACT_SKIP_DIRS for part in item.parts):
+                    resolved = item.resolve()
+                    if resolved not in seen:
+                        seen.add(resolved)
+                        collected.append(item)
+    return collected
 
 
 def probe_gpus() -> list[GpuDevice]:
@@ -166,24 +210,29 @@ def build_job_execution_plan(
         return [sys.executable, "-c", script], env, [out]
 
     if job.kind == "eval":
+        eval_out = work_dir / "eval_out"
+        suites = str(p["suite"]).split()
         argv = [
             sys.executable,
             "eval/run.py",
             "--model",
             str(p["model"]),
             "--suite",
-            str(p["suite"]),
+            *suites,
             "--kind",
             str(p.get("kind", "base")),
             "--out",
-            str(work_dir / "eval_out"),
+            str(eval_out),
         ]
         if p.get("limit") is not None:
             argv.extend(["--limit", str(p["limit"])])
-        return argv, env, []
+        if p.get("revision"):
+            env["RAI_MODEL_REVISION"] = str(p["revision"])
+        return argv, env, [eval_out]
 
     if job.kind == "train_nanotron":
         stream_dir = cache_dir / "streams" / str(p["hf_stream_prefix"])
+        run_out = work_dir / "nanotron_run"
         argv = [
             sys.executable,
             "train/launch.py",
@@ -197,16 +246,25 @@ def build_job_execution_plan(
             str(max(1, n_gpus)),
             "--lr",
             str(p.get("lr", 1e-3)),
+            "--lr-decay-style",
+            str(p.get("lr_decay_style", "linear")),
+            "--min-decay-lr-ratio",
+            str(p.get("min_decay_lr_ratio", 0.05)),
             "--out-root",
-            str(work_dir / "nanotron_run"),
+            str(run_out),
             "--allow-dirty",
         ]
         if p.get("max_steps") is not None:
             argv.extend(["--max-steps", str(p["max_steps"])])
-        return argv, env, []
+        if p.get("exclude_embed_weight_decay"):
+            argv.append("--exclude-embed-wd")
+        if p.get("z_loss_enabled"):
+            argv.append("--z-loss")
+        return argv, env, [run_out]
 
     if job.kind == "train_torchtitan":
         stream_dir = cache_dir / "streams" / str(p["hf_stream_prefix"])
+        run_out = work_dir / "torchtitan_run"
         argv = [
             sys.executable,
             "compute/torchtitan_launch.py",
@@ -217,43 +275,75 @@ def build_job_execution_plan(
             "--tokenizer",
             str(p.get("tokenizer_ref", "tokenizer/frozen/bpe-96k-ro70")),
             "--run-dir",
-            str(work_dir / "torchtitan_run"),
+            str(run_out),
             "--steps",
             str(p.get("steps", 1000)),
             "--lr",
             str(p.get("lr", 3e-4)),
+            "--local-batch-size",
+            str(p.get("local_batch_size", 4)),
+            "--grad-accum",
+            str(p.get("grad_accum", 1)),
+            "--seq-len",
+            str(p.get("seq_len", 4096)),
             "--seed",
             str(p.get("seed", 0)),
             "--gpus",
             str(max(1, n_gpus)),
         ]
-        return argv, env, []
+        if not p.get("activation_checkpointing", True):
+            argv.append("--no-activation-checkpointing")
+        if p.get("toml_overrides"):
+            argv.extend(["--toml-overrides", json.dumps(p["toml_overrides"], sort_keys=True)])
+        return argv, env, [run_out]
 
     if job.kind == "diloco_replica":
         cfg_path = work_dir / f"diloco_r{p['replica_id']}.toml"
-        cfg_path.write_text(str(p["config_toml"]), encoding="utf-8")
+        cache_str = str(cache_dir).rstrip("/")
+        rendered_toml = str(p["config_toml"]).replace("{CACHE_DIR}", cache_str)
+        if "{CACHE_DIR}" not in str(p["config_toml"]):
+            rendered_toml = rendered_toml.replace('"/cache/', f'"{cache_str}/')
+        cfg_path.write_text(rendered_toml, encoding="utf-8")
         argv, torch_env = build_torchrun_command(
             config_path=cfg_path,
             n_gpus=max(1, n_gpus),
             diloco=True,
             lighthouse_url=str(p["lighthouse_url"]),
             replica_id=int(p["replica_id"]),
+            vocab_size=int(p["vocab_size"]) if p.get("vocab_size") else None,
             gloo_ifname=gloo_ifname,
         )
         env.update(torch_env)
-        return argv, env, [cfg_path]
+        expected_paths: list[Path] = [cfg_path]
+        if p.get("is_anchor"):
+            anchor_ckpt_dir = cache_dir / "runs" / str(p["swarm_id"]) / f"r{p['replica_id']}" / "checkpoint"
+            expected_paths.append(anchor_ckpt_dir)
+        return argv, env, expected_paths
 
     if job.kind == "posttrain":
         stage = str(p.get("stage", "generate"))
+        out_dir = work_dir / f"posttrain_{stage}"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        shard_idx = int(p.get("shard_index", 0))
+        num_shards = int(p.get("num_shards", 1))
         argv = [
             sys.executable,
             f"posttrain/{stage}.py",
-            "--config",
             str(p["config_path"]),
-            "--out",
-            str(work_dir / f"posttrain_{stage}"),
         ]
-        return argv, env, []
+        if stage == "generate":
+            argv.extend(["--out", str(out_dir / f"shard_{shard_idx}.jsonl")])
+        elif stage == "judge":
+            if p.get("hf_input_prefix"):
+                in_dir = cache_dir / "streams" / str(p["hf_input_prefix"])
+                jsonl_candidates = sorted(in_dir.glob("*.jsonl")) if in_dir.is_dir() else []
+                if jsonl_candidates:
+                    argv.extend(["--input", str(jsonl_candidates[0])])
+            argv.extend(["--out", str(out_dir / f"judged_shard_{shard_idx}.jsonl")])
+        env["RAI_POSTTRAIN_OUT_DIR"] = str(out_dir)
+        env["RAI_POSTTRAIN_SHARD_INDEX"] = str(shard_idx)
+        env["RAI_POSTTRAIN_NUM_SHARDS"] = str(num_shards)
+        return argv, env, [out_dir]
 
     raise ValueError(f"unsupported job kind: {job.kind!r}")
 
@@ -367,10 +457,15 @@ class WorkerAgent:
         local_dir.mkdir(parents=True, exist_ok=True)
         if self.dry_run:
             return local_dir
-        env = dict(os.environ)
+        env = _sanitized_child_env()
         if hf_cfg.get("hf_read_token"):
             env["HF_TOKEN"] = str(hf_cfg["hf_read_token"])
-        cmd = [sys.executable, "tools/sync_hub.py", "pull", stream_prefix, str(local_dir)]
+        bucket_uri = str(hf_cfg.get("bucket_uri") or "").rstrip("/")
+        if bucket_uri:
+            remote_uri = f"{bucket_uri}/{stream_prefix.lstrip('/')}"
+            cmd = [*hf_cli_executable(), "sync", remote_uri, str(local_dir)]
+        else:
+            cmd = [sys.executable, "tools/sync_hub.py", "pull", stream_prefix, str(local_dir)]
         res = subprocess.run(cmd, env=env, capture_output=True, text=True, check=False)
         if res.returncode != 0:
             raise RuntimeError(f"failed to pull stream {stream_prefix!r}: {(res.stderr or res.stdout).strip()[:400]}")
@@ -417,6 +512,7 @@ class WorkerAgent:
         resp.raise_for_status()
 
     def _default_execute(self, job: JobInfo, work_dir: Path, hf_cfg: dict[str, Any]) -> ExecutionResult:
+        work_dir.mkdir(parents=True, exist_ok=True)
         stream_prefix = job.payload.get("hf_stream_prefix") or job.payload.get("hf_input_prefix")
         if stream_prefix:
             self.pull_stream_if_needed(str(stream_prefix), hf_cfg)
@@ -438,10 +534,10 @@ class WorkerAgent:
             return ExecutionResult(
                 ok=True,
                 summary={"dry_run": True, "argv": argv, "env_keys": sorted(extra_env)},
-                artifact_paths=[manifest, *expected_files],
+                artifact_paths=_collect_artifact_files([manifest, *expected_files]),
             )
 
-        env = {**os.environ, **extra_env}
+        env = _sanitized_child_env(extra_env)
         log_path = work_dir / "worker_job.log"
         timed_out = False
         with log_path.open("wb") as log_file:
@@ -461,7 +557,7 @@ class WorkerAgent:
             finally:
                 self._active_proc = None
 
-        artifacts = [p for p in [log_path, *expected_files] if p.is_file()]
+        artifacts = _collect_artifact_files([log_path, *expected_files])
         if timed_out:
             return ExecutionResult(
                 ok=False,
@@ -533,7 +629,7 @@ class WorkerAgent:
                 try:
                     self.heartbeat()
                 except Exception:
-                    pass
+                    logger.exception("Worker heartbeat failed")
 
         hb_thread = threading.Thread(target=_heartbeat_loop, daemon=True)
         hb_thread.start()
@@ -544,7 +640,7 @@ class WorkerAgent:
                 try:
                     did_work = self.run_once()
                 except Exception:
-                    pass
+                    logger.exception("Worker run_once iteration failed")
                 if not did_work:
                     self._stop_event.wait(self.poll_interval_seconds)
         finally:
@@ -552,10 +648,10 @@ class WorkerAgent:
                 try:
                     self.report(self._current_job_id, status="cancelled", error="worker shutting down")
                 except Exception:
-                    pass
+                    logger.exception("Failed to report job %s cancelled during shutdown", self._current_job_id)
             try:
                 self.heartbeat(status="offline")
             except Exception:
-                pass
+                logger.exception("Failed to send offline heartbeat during shutdown")
             if self._owns_client:
                 self._client.close()

@@ -41,7 +41,10 @@ COPY deploy/compute/worker-entrypoint.sh /usr/local/bin/rai-worker-entrypoint.sh
 
 RUN chmod +x /usr/local/bin/rai-worker-entrypoint.sh
 
-# Install Rai + compute + eval deps, plus TorchFT and TorchTitan.
+ARG TORCHFT_VERSION=0.1.0
+ARG TORCHTITAN_REF=v0.1.0
+
+# Install Rai + compute + eval deps, plus pinned TorchFT and TorchTitan.
 RUN uv pip install --system --no-cache \
       . \
       "fastapi>=0.115.0" \
@@ -49,8 +52,8 @@ RUN uv pip install --system --no-cache \
       "python-multipart>=0.0.20" \
       "tomli-w>=1.2.0" \
       "lm-eval[hf,ifeval]>=0.4.13" \
-      "torchft" \
-      "git+https://github.com/pytorch/torchtitan.git"
+      "torchft==${TORCHFT_VERSION}" \
+      "torchtitan @ git+https://github.com/pytorch/torchtitan.git@${TORCHTITAN_REF}"
 
 RUN mkdir -p /cache /var/run/tailscale /var/lib/tailscale
 

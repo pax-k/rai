@@ -17,7 +17,7 @@ set -euo pipefail
 #   RAI_MAX_RAM            Docker memory cap, e.g. "32g" (default: unset)
 #   RAI_MAX_CPUS           Docker CPU cap, e.g. "8" (default: unset)
 #   RAI_SHM_SIZE           Shared memory size (default: 16g)
-#   RAI_ACTIVE_HOURS       UTC/local window when worker may claim jobs, e.g. "23:00-07:00"
+#   RAI_ACTIVE_HOURS       UTC-only window when worker may claim jobs, e.g. "23:00-07:00"
 #   RAI_MAX_JOB_SECONDS    Hard timeout per job in seconds, e.g. "14400" (4h)
 #   RAI_VERIFY_ATTESTATION Set "true" to verify GitHub Artifact Attestation via `gh` before run
 
@@ -58,7 +58,7 @@ if [[ "${BACKEND}" == "cuda" ]]; then
   GPU_FLAGS+=(--gpus "${GPU_DEVICES}")
 elif [[ "${BACKEND}" == "rocm" ]]; then
   IMAGE="${RAI_WORKER_IMAGE:-ghcr.io/rai-llm/rai-worker-rocm:latest}"
-  GPU_FLAGS+=(--device=/dev/kfd --device=/dev/dri --group-add video --security-opt seccomp=unconfined)
+  GPU_FLAGS+=(--device=/dev/kfd --device=/dev/dri --group-add video --group-add render --security-opt seccomp=unconfined)
 else
   IMAGE="${RAI_WORKER_IMAGE:-ghcr.io/rai-llm/rai-worker:latest}"
   echo "warning: no NVIDIA CUDA or AMD ROCm runtime detected; starting container in CPU-only mode"
@@ -100,7 +100,6 @@ echo "==> Starting ${CONTAINER_NAME} (coordinator: ${RAI_COORDINATOR})"
 docker run -d \
   --name "${CONTAINER_NAME}" \
   --restart unless-stopped \
-  --ipc=host \
   --shm-size="${SHM_SIZE}" \
   "${GPU_FLAGS[@]}" \
   "${LIMIT_FLAGS[@]}" \

@@ -39,11 +39,13 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--warmup-steps", type=int, default=200)
     ap.add_argument("--local-batch-size", type=int, default=4)
+    ap.add_argument("--grad-accum", type=int, default=1)
     ap.add_argument("--seq-len", type=int, default=4096)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--vocab-size", type=int, default=None, help="Auto-read from shard manifest if omitted")
     ap.add_argument("--gpus", type=int, default=1)
     ap.add_argument("--no-activation-checkpointing", action="store_true")
+    ap.add_argument("--toml-overrides", default=None, help="Optional JSON dict of TorchTitan TOML overrides")
     ap.add_argument("--diloco", action="store_true", help="Enable TorchFT DiLoCo semi-synchronous training")
     ap.add_argument("--lighthouse", default=os.environ.get("TORCHFT_LIGHTHOUSE", ""))
     ap.add_argument("--replica-id", type=int, default=0)
@@ -65,6 +67,8 @@ def main(argv: list[str] | None = None) -> int:
         else:
             vocab_size = 96_000
 
+    extra_overrides = json.loads(args.toml_overrides) if args.toml_overrides else None
+
     cfg = build_torchtitan_config(
         shape_name=args.shape,
         run_name=args.run_dir.name,
@@ -75,6 +79,7 @@ def main(argv: list[str] | None = None) -> int:
         lr=args.lr,
         warmup_steps=args.warmup_steps,
         local_batch_size=args.local_batch_size,
+        grad_accum=args.grad_accum,
         seq_len=args.seq_len,
         seed=args.seed,
         vocab_size=vocab_size,
@@ -86,6 +91,7 @@ def main(argv: list[str] | None = None) -> int:
         sync_steps=args.sync_steps,
         process_group=args.process_group,
         enable_checkpoint=args.anchor or not args.diloco,
+        extra_overrides=extra_overrides,
     )
     toml_text, toml_sha = render_torchtitan_toml(cfg)
 
@@ -99,6 +105,7 @@ def main(argv: list[str] | None = None) -> int:
         diloco=args.diloco,
         lighthouse_url=args.lighthouse if args.diloco else None,
         replica_id=args.replica_id if args.diloco else None,
+        vocab_size=vocab_size,
         gloo_ifname=args.gloo_ifname,
     )
 

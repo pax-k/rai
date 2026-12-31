@@ -52,9 +52,10 @@ sudo COORD_DOMAIN="coord.yourdomain.ro" \
 The script is idempotent and will:
 - Install Docker Engine, Compose plugin, Tailscale, UFW, and `fail2ban`.
 - Lock down UFW: publicly allow only `22/tcp` (rate-limited), `80/tcp`, and `443/tcp`; allow
-  `29510:29599/tcp` (TorchFT Lighthouse) and `8788/tcp` **only** on `tailscale0`.
+  `29510:29599/tcp` (TorchFT Lighthouse) and `3000/tcp` (Grafana) **only** on `tailscale0` (never
+  exposing coordinator `:8788` to workers).
 - Clone `pax-k/rai` into `/opt/rai`, create `/var/lib/rai-coordinator`, and generate
-  `/opt/rai/deploy/compute/.env` with a strong random `RAI_ADMIN_TOKEN`.
+  `/opt/rai/deploy/compute/.env` with strong random `RAI_ADMIN_TOKEN` and `GRAFANA_ADMIN_PASSWORD`.
 - Install and enable `rai-coordinator.service` (`systemd`) running
   `deploy/compute/docker-compose.coordinator.yml`.
 
@@ -63,10 +64,14 @@ The script is idempotent and will:
 Edit `/opt/rai/deploy/compute/.env` on the VPS (never commit this file):
 
 ```bash
-# Write token (stays strictly on the VPS — used by HF upload proxy)
+# Write token (stays strictly on the VPS — used by HF upload proxy to push to rai-llm/rai-runs)
 HF_WRITE_TOKEN=hf_...
 
-# Read-only fine-grained token scoped strictly to `rai-llm` (optional, handed to workers for bucket stream pulls)
+# Dedicated non-private bucket/repo for worker stream pulls (separate from private rai-llm/rai-runs)
+RAI_STREAMS_BUCKET=rai-llm/rai-streams
+
+# Read-only fine-grained token scoped EXCLUSIVELY to `rai-llm/rai-streams` (NEVER org-wide `rai-llm`,
+# and NEVER granted read access to `rai-llm/rai-runs` or `rai-llm/rai-eval-fresh`)
 HF_READ_TOKEN=hf_...
 ```
 
@@ -123,14 +128,17 @@ uv run python compute/ctl.py volunteer revoke <volunteer_id>
 uv run python compute/ctl.py workers
 ```
 
-### 3.3 Push Training Streams to the Private HF Bucket
+### 3.3 Push Training Streams to the Dedicated Non-Private Worker Streams Bucket
 
-Reuse Rai's existing [ADR 0007](adr/0007-hugging-face-hub.md) private bucket
-(`hf://buckets/rai-llm/rai-runs`):
+Keep community worker training streams in a dedicated non-private bucket (`rai-llm/rai-streams`,
+configured via `RAI_STREAMS_BUCKET`), separate from Rai's private working bucket
+(`rai-llm/rai-runs`). The coordinator's `/v1/worker/hf-read-config` endpoint serves only
+`RAI_STREAMS_BUCKET`, and stream prefix validation rejects any prefix outside `streams/<name>` or
+referencing private buckets/paths:
 
 ```bash
-# Push tokenized shards (produced by train/tokenize.py)
-uv run python compute/ctl.py push-stream outputs/shards/exp2/bpe-96k-ro70 streams/exp2-bpe96k
+# Push tokenized shards (produced by train/tokenize.py) under streams/<name>
+hf sync outputs/shards/exp2/bpe-96k-ro70 hf://buckets/rai-llm/rai-streams/streams/exp2-bpe96k
 ```
 
 > Never push `eval_fresh`, `heldout`, `team`, or `removed` directories under a stream prefix—the

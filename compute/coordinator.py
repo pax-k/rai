@@ -32,14 +32,16 @@ def build_coordinator_app(args: argparse.Namespace):
     store = ComputeStore(args.db)
     lighthouse = LighthouseManager(
         advertise_host=tailscale_ip,
-        bind_host=tailscale_ip if tailscale_ip != "127.0.0.1" else "0.0.0.0",
+        bind_host=tailscale_ip,
         port_start=args.lighthouse_port_start,
         port_end=args.lighthouse_port_end,
+        log_dir=Path(args.artifacts_dir).parent / "lighthouse_logs",
         dry_run=args.dry_run_lighthouse,
     )
     hf_proxy = HfUploadProxy(
         write_token=os.environ.get("HF_WRITE_TOKEN", ""),
         read_token=os.environ.get("HF_READ_TOKEN", ""),
+        streams_bucket_id=os.environ.get("RAI_STREAMS_BUCKET", "rai-llm/rai-streams"),
         dry_run=args.dry_run_hf,
     )
     settings = CoordinatorSettings(
@@ -67,9 +69,21 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--tailscale-ip", default=None)
     ap.add_argument("--public-url", default=None)
     ap.add_argument("--worker-image", default=None)
-    ap.add_argument("--lighthouse-port-start", type=int, default=29510)
-    ap.add_argument("--lighthouse-port-end", type=int, default=29599)
-    ap.add_argument("--heartbeat-ttl", type=int, default=90)
+    ap.add_argument(
+        "--lighthouse-port-start",
+        type=int,
+        default=int(os.environ.get("RAI_LIGHTHOUSE_PORT_START", "29510")),
+    )
+    ap.add_argument(
+        "--lighthouse-port-end",
+        type=int,
+        default=int(os.environ.get("RAI_LIGHTHOUSE_PORT_END", "29599")),
+    )
+    ap.add_argument(
+        "--heartbeat-ttl",
+        type=int,
+        default=int(os.environ.get("RAI_HEARTBEAT_TTL", "90")),
+    )
     ap.add_argument("--auto-sync-hf", action="store_true")
     ap.add_argument("--dry-run-lighthouse", action="store_true")
     ap.add_argument("--dry-run-hf", action="store_true")

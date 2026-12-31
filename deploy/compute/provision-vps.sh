@@ -80,14 +80,14 @@ else
   echo "Tailscale coordinator IP: ${TAILSCALE_IP}"
 fi
 
-echo "==> [4/7] Configuring UFW firewall (public: 22/80/443; tailscale0: Lighthouse 29510-29599)"
+echo "==> [4/7] Configuring UFW firewall (public: 22/80/443; tailscale0: Lighthouse 29510-29599, Grafana 3000)"
 ufw default deny incoming
 ufw default allow outgoing
 ufw limit 22/tcp comment "SSH rate-limited"
 ufw allow 80/tcp comment "Caddy HTTP ACME challenge"
 ufw allow 443/tcp comment "Caddy HTTPS coordinator API"
 ufw allow in on tailscale0 to any port 29510:29599 proto tcp comment "torchft Lighthouse"
-ufw allow in on tailscale0 to any port 8788 proto tcp comment "Coordinator internal API over Tailscale"
+ufw allow in on tailscale0 to any port 3000 proto tcp comment "Grafana over Tailscale"
 if [[ "${ENABLE_MLFLOW}" == "true" ]]; then
   ufw allow in on tailscale0 to any port 5000 proto tcp comment "MLflow over Tailscale"
 fi
@@ -109,6 +109,7 @@ fi
 ENV_FILE="${RAI_INSTALL_DIR}/deploy/compute/.env"
 if [[ ! -f "${ENV_FILE}" ]]; then
   ADMIN_TOKEN="rai_adm_$(openssl rand -hex 24)"
+  GRAFANA_ADMIN_PASSWORD="$(openssl rand -hex 16)"
   if [[ "${COORD_DOMAIN}" == "localhost" ]]; then
     PUBLIC_URL="http://localhost"
   else
@@ -120,12 +121,15 @@ RAI_PUBLIC_URL=${PUBLIC_URL}
 RAI_TAILSCALE_IP=${TAILSCALE_IP}
 RAI_ADMIN_TOKEN=${ADMIN_TOKEN}
 RAI_WORKER_IMAGE=ghcr.io/rai-llm/rai-worker:latest
+RAI_STREAMS_BUCKET=${RAI_STREAMS_BUCKET:-rai-llm/rai-streams}
 HF_WRITE_TOKEN=${HF_WRITE_TOKEN:-}
 HF_READ_TOKEN=${HF_READ_TOKEN:-}
 RAI_AUTO_SYNC_HF=false
 RAI_HEARTBEAT_TTL=90
 RAI_LIGHTHOUSE_PORT_START=29510
 RAI_LIGHTHOUSE_PORT_END=29599
+GRAFANA_ADMIN_USER=admin
+GRAFANA_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD}
 EOF
   chmod 600 "${ENV_FILE}"
   echo "Generated ${ENV_FILE} with a fresh RAI_ADMIN_TOKEN."

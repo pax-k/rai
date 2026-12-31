@@ -1,8 +1,11 @@
 """FastAPI sole-operator coordinator for Rai's community GPU compute network (ADR 0010)."""
 
 import asyncio
+import hashlib
 import hmac
+import logging
 import os
+import tempfile
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from pathlib import Path
@@ -14,7 +17,6 @@ from fastapi.responses import PlainTextResponse
 from rai.compute.hf_proxy import (
     ComputePrivacyError,
     HfUploadProxy,
-    sha256_bytes,
     validate_safe_relpath,
     validate_stream_prefix_for_workers,
 )
@@ -49,6 +51,10 @@ from rai.compute.torchtitan import (
     render_torchtitan_toml,
     resolve_shape,
 )
+
+logger = logging.getLogger(__name__)
+
+ARTIFACT_UPLOAD_CHUNK_BYTES = 1024 * 1024  # 1 MiB streaming chunks
 
 PAYLOAD_VALIDATORS = {
     "smoke": SmokeJobPayload,
@@ -85,7 +91,7 @@ def _extract_bearer(authorization: str | None) -> str:
 def _render_onboarding_commands(public_url: str, worker_image: str, worker_token: str) -> tuple[str, str]:
     docker_cmd = (
         f"docker run -d --name rai-worker --restart unless-stopped "
-        f"--gpus all --ipc=host --shm-size=16g "
+        f"--gpus all --shm-size=16g "
         f"--cap-add=NET_ADMIN --device=/dev/net/tun "
         f"-v rai-cache:/cache "
         f'-e TS_AUTHKEY="<TAILSCALE_AUTH_KEY>" '
@@ -166,6 +172,24 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_app: FastAPI):
+        # Reconcile persisted `running` swarms after a coordinator restart.
+        for swarm in store.list_swarms():
+            if swarm.status == "running" and not lighthouse.is_alive(swarm.id):
+                try:
+                    lighthouse.start(
+                        swarm.id,
+                        min_replicas=swarm.min_replica_size,
+                        port=swarm.lighthouse_port,
+                    )
+                    logger.info(
+                        "Reconciled Lighthouse for running swarm %s on port %d",
+                        swarm.id,
+                        swarm.lighthouse_port,
+                    )
+                except LighthouseError:
+                    logger.exception("Failed to reconcile Lighthouse for swarm %s; stopping swarm", swarm.id)
+                    store.stop_swarm(swarm.id)
+
         reaper_task: asyncio.Task[None] | None = None
         if settings.enable_reaper:
             reaper_task = asyncio.create_task(_reaper_loop())
@@ -259,7 +283,11 @@ def create_app(
             val = payload_dict.get(key)
             if val:
                 try:
-                    payload_dict[key] = validate_stream_prefix_for_workers(val, hf_proxy.hub_cfg)
+                    payload_dict[key] = validate_stream_prefix_for_workers(
+                        val,
+                        hf_proxy.hub_cfg,
+                        streams_bucket_id=hf_proxy.streams_bucket_id,
+                    )
                 except ComputePrivacyError as exc:
                     raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -320,7 +348,11 @@ def create_app(
             raise HTTPException(status_code=409, detail=f"swarm {req.run_id!r} already exists")
         try:
             resolve_shape(req.shape)
-            safe_stream = validate_stream_prefix_for_workers(req.hf_stream_prefix, hf_proxy.hub_cfg)
+            safe_stream = validate_stream_prefix_for_workers(
+                req.hf_stream_prefix,
+                hf_proxy.hub_cfg,
+                streams_bucket_id=hf_proxy.streams_bucket_id,
+            )
         except (ValueError, ComputePrivacyError) as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -334,16 +366,18 @@ def create_app(
 
         ckpt_prefix = f"checkpoints/{req.run_id}"
         # Render canonical template TOML for replica 0 (anchor) and non-anchor replicas.
+        # Workers substitute `{CACHE_DIR}` with their local `self.cache_dir` before launching.
         base_cfg = build_torchtitan_config(
             shape_name=req.shape,
             run_name=req.run_id,
-            dump_folder=f"/cache/runs/{req.run_id}",
+            dump_folder=f"{{CACHE_DIR}}/runs/{req.run_id}",
             tokenizer_path=req.tokenizer_ref,
-            dataset_path=f"/cache/streams/{safe_stream}",
+            dataset_path=f"{{CACHE_DIR}}/streams/{safe_stream}",
             steps=req.steps,
             lr=req.lr,
             warmup_steps=req.warmup_steps,
             local_batch_size=req.local_batch_size,
+            grad_accum=req.grad_accum,
             seq_len=req.seq_len,
             seed=req.seed,
             vocab_size=req.vocab_size,
@@ -386,13 +420,14 @@ def create_app(
             rep_cfg = build_torchtitan_config(
                 shape_name=req.shape,
                 run_name=f"{req.run_id}-r{replica_id}",
-                dump_folder=f"/cache/runs/{req.run_id}/r{replica_id}",
+                dump_folder=f"{{CACHE_DIR}}/runs/{req.run_id}/r{replica_id}",
                 tokenizer_path=req.tokenizer_ref,
-                dataset_path=f"/cache/streams/{safe_stream}",
+                dataset_path=f"{{CACHE_DIR}}/streams/{safe_stream}",
                 steps=req.steps,
                 lr=req.lr,
                 warmup_steps=req.warmup_steps,
                 local_batch_size=req.local_batch_size,
+                grad_accum=req.grad_accum,
                 seq_len=req.seq_len,
                 seed=req.seed,
                 vocab_size=req.vocab_size,
@@ -419,6 +454,7 @@ def create_app(
                 tokenizer_ref=req.tokenizer_ref,
                 config_toml=rep_toml,
                 config_sha256=rep_sha,
+                vocab_size=req.vocab_size,
                 is_anchor=is_anchor,
                 hf_checkpoint_prefix=ckpt_prefix if is_anchor else "",
             )
@@ -432,7 +468,7 @@ def create_app(
                 priority=50 if is_anchor else 40,
                 max_attempts=100,
                 git_commit=req.git_commit,
-                hf_upload_prefix=f"swarms/{req.run_id}/r{replica_id}",
+                hf_upload_prefix=ckpt_prefix if is_anchor else f"swarms/{req.run_id}/r{replica_id}",
                 swarm_id=req.run_id,
                 replica_id=replica_id,
             )
@@ -467,14 +503,16 @@ def create_app(
         response_model=ArtifactRecord,
         dependencies=[Depends(require_admin)],
     )
-    def sync_artifact_to_hf(artifact_id: str) -> ArtifactRecord:
+    async def sync_artifact_to_hf(artifact_id: str) -> ArtifactRecord:
         art = store.get_artifact(artifact_id)
         if art is None:
             raise HTTPException(status_code=404, detail="artifact not found")
         job = store.get_job(art.job_id)
         local_dir = settings.artifacts_dir / art.job_id
         prefix = (job.hf_upload_prefix if job and job.hf_upload_prefix else f"community/{art.job_id}")
-        ok, target_or_err = hf_proxy.sync_job_artifacts(local_dir, art.job_id, remote_prefix=prefix)
+        ok, target_or_err = await asyncio.to_thread(
+            hf_proxy.sync_job_artifacts, local_dir, art.job_id, remote_prefix=prefix
+        )
         if not ok:
             raise HTTPException(status_code=502, detail=f"HF sync failed: {target_or_err}")
         updated = store.mark_artifact_synced(artifact_id, target_or_err)
@@ -562,32 +600,58 @@ def create_app(
             raise HTTPException(status_code=403, detail="worker does not belong to this volunteer")
         if job is None or job.assigned_worker_id != worker_id:
             raise HTTPException(status_code=403, detail="job not assigned to this worker")
+        if job.status not in ("leased", "running"):
+            raise HTTPException(
+                status_code=409,
+                detail=f"cannot upload artifacts for job in inactive/terminal state {job.status!r}",
+            )
 
         try:
             safe_rel = validate_safe_relpath(rel_path, hf_proxy.forbidden_patterns)
         except ComputePrivacyError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-        data = await file.read(settings.max_artifact_bytes + 1)
-        if len(data) > settings.max_artifact_bytes:
-            raise HTTPException(status_code=413, detail="artifact exceeds max upload size")
-
-        actual_sha = sha256_bytes(data)
-        if not hmac.compare_digest(actual_sha, expected_sha256.lower().strip()):
-            raise HTTPException(status_code=400, detail=f"sha256 mismatch: expected {expected_sha256}, got {actual_sha}")
-
         job_dir = (settings.artifacts_dir / job_id).resolve()
         dest = (job_dir / safe_rel).resolve()
         if not str(dest).startswith(str(job_dir) + os.sep):
             raise HTTPException(status_code=400, detail="resolved path escapes job directory")
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_bytes(data)
+
+        hasher = hashlib.sha256()
+        total_bytes = 0
+        tmp_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=dest.parent, prefix=".upload_", delete=False) as tmp_file:
+                tmp_path = Path(tmp_file.name)
+                while True:
+                    chunk = await file.read(ARTIFACT_UPLOAD_CHUNK_BYTES)
+                    if not chunk:
+                        break
+                    total_bytes += len(chunk)
+                    if total_bytes > settings.max_artifact_bytes:
+                        raise HTTPException(status_code=413, detail="artifact exceeds max upload size")
+                    hasher.update(chunk)
+                    tmp_file.write(chunk)
+
+            actual_sha = hasher.hexdigest()
+            if not hmac.compare_digest(actual_sha, expected_sha256.lower().strip()):
+                raise HTTPException(
+                    status_code=400,
+                    detail=f"sha256 mismatch: expected {expected_sha256}, got {actual_sha}",
+                )
+            os.replace(tmp_path, dest)
+            tmp_path = None
+        finally:
+            if tmp_path is not None and tmp_path.exists():
+                tmp_path.unlink(missing_ok=True)
 
         hf_synced = False
         hf_target = ""
         if settings.auto_sync_hf:
             prefix = job.hf_upload_prefix or f"community/{job_id}"
-            ok, target_or_err = hf_proxy.sync_job_artifacts(job_dir, job_id, remote_prefix=prefix)
+            ok, target_or_err = await asyncio.to_thread(
+                hf_proxy.sync_job_artifacts, job_dir, job_id, remote_prefix=prefix
+            )
             if ok:
                 hf_synced = True
                 hf_target = target_or_err
@@ -596,7 +660,7 @@ def create_app(
             job_id=job_id,
             rel_path=safe_rel,
             sha256=actual_sha,
-            size_bytes=len(data),
+            size_bytes=total_bytes,
             hf_synced=hf_synced,
             hf_target=hf_target,
         )
@@ -606,7 +670,7 @@ def create_app(
         _volunteer: Annotated[VolunteerInfo, Depends(require_volunteer)],
     ) -> HfReadConfigResponse:
         return HfReadConfigResponse(
-            bucket_uri=hf_proxy.bucket_uri(),
+            bucket_uri=hf_proxy.streams_bucket_uri(),
             hf_read_token=hf_proxy.read_token or None,
             forbidden_patterns=hf_proxy.forbidden_patterns,
         )

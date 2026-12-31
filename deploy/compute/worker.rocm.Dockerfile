@@ -41,9 +41,14 @@ COPY deploy/compute/worker-entrypoint.sh /usr/local/bin/rai-worker-entrypoint.sh
 
 RUN chmod +x /usr/local/bin/rai-worker-entrypoint.sh
 
-# Install Rai + compute + eval deps, plus TorchFT and TorchTitan (preserving base ROCm PyTorch).
-RUN uv pip install --system --no-cache --no-deps . \
-    && uv pip install --system --no-cache \
+ARG TORCHFT_VERSION=0.1.0
+ARG TORCHTITAN_REF=v0.1.0
+
+# Install Rai + compute + eval deps, plus pinned TorchFT and TorchTitan while strictly preserving
+# the base ROCm PyTorch wheel (preventing PyPI CUDA torch from overwriting it).
+RUN python -c "import torch; print(f'torch=={torch.__version__}')" > /tmp/rocm-constraints.txt \
+    && uv pip install --system --no-cache --no-deps . \
+    && uv pip install --system --no-cache -c /tmp/rocm-constraints.txt \
       "datatrove[io,processing]>=0.11.0" \
       "huggingface-hub>=2.8.0" \
       "pyarrow>=27.0.0" \
@@ -55,8 +60,11 @@ RUN uv pip install --system --no-cache --no-deps . \
       "python-multipart>=0.0.20" \
       "tomli-w>=1.2.0" \
       "lm-eval[hf,ifeval]>=0.4.13" \
-      "torchft" \
-      "git+https://github.com/pytorch/torchtitan.git"
+    && uv pip install --system --no-cache --no-deps \
+      "torchft==${TORCHFT_VERSION}" \
+      "torchtitan @ git+https://github.com/pytorch/torchtitan.git@${TORCHTITAN_REF}" \
+    && python -c "import torch; assert torch.version.hip is not None, 'ROCm PyTorch was overwritten'" \
+    && rm -f /tmp/rocm-constraints.txt
 
 RUN mkdir -p /cache /var/run/tailscale /var/lib/tailscale
 

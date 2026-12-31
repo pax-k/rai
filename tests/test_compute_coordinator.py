@@ -307,5 +307,208 @@ def test_operator_ctl_cli_roundtrip(tmp_path: Path, capsys):
 
         assert ctl_main(["jobs"], client=op) == 0
         assert "smoke" in capsys.readouterr().out
+
+        vols = op.get("/v1/admin/volunteers")
+        assert ctl_main(["volunteer", "revoke", vols[0]["id"]], client=op) == 0
+        rev_out = capsys.readouterr().out
+        assert "Tailscale" in rev_out
+    finally:
+        store.close()
+
+
+def test_hf_read_config_scoped_to_streams_bucket_and_rejects_outside_prefixes(tmp_path: Path):
+    with pytest.raises(ComputePrivacyError):
+        HfUploadProxy(streams_bucket_id="rai-llm/rai-runs", dry_run=True)
+
+    client, store, _ = _make_test_env(tmp_path)
+    try:
+        v = client.post("/v1/admin/volunteers", headers=_admin_headers(), json={"display_name": "stream-v"}).json()
+        w_headers = {"Authorization": f"Bearer {v['worker_token']}"}
+        cfg = client.get("/v1/worker/hf-read-config", headers=w_headers)
+        assert cfg.status_code == 200
+        body = cfg.json()
+        assert body["bucket_uri"] == "hf://buckets/rai-llm/rai-streams"
+        assert "rai-runs" not in body["bucket_uri"]
+
+        # Valid prefixes under streams/ or dedicated streams bucket URI
+        assert validate_stream_prefix_for_workers("streams/exp2/shard0") == "streams/exp2/shard0"
+        assert (
+            validate_stream_prefix_for_workers("hf://buckets/rai-llm/rai-streams/streams/exp2")
+            == "streams/exp2"
+        )
+
+        # Prefixes outside streams/ or targeting private rai-runs bucket are rejected
+        for bad in (
+            "checkpoints/run1",
+            "community/job_1",
+            "streams",
+            "hf://buckets/rai-llm/rai-runs/streams/exp2",
+            "hf://datasets/rai-llm/rai-eval-fresh/data",
+        ):
+            with pytest.raises(ComputePrivacyError):
+                validate_stream_prefix_for_workers(bad)
+    finally:
+        store.close()
+
+
+def test_artifact_upload_rejects_terminal_states_and_oversized_streaming(tmp_path: Path):
+    store = ComputeStore(tmp_path / "state.db")
+    lighthouse = LighthouseManager(advertise_host="100.64.0.10", dry_run=True)
+    hf_proxy = HfUploadProxy(dry_run=True)
+    artifacts_dir = tmp_path / "artifacts"
+    app = create_app(
+        store=store,
+        lighthouse=lighthouse,
+        hf_proxy=hf_proxy,
+        settings=CoordinatorSettings(
+            admin_token=ADMIN_TOKEN,
+            artifacts_dir=artifacts_dir,
+            max_artifact_bytes=64,
+            enable_reaper=False,
+        ),
+    )
+    client = TestClient(app)
+    try:
+        v = client.post("/v1/admin/volunteers", headers=_admin_headers(), json={"display_name": "v-art"}).json()
+        w_headers = {"Authorization": f"Bearer {v['worker_token']}"}
+        wid = client.post(
+            "/v1/worker/register",
+            headers=w_headers,
+            json={"hostname": "h-art", "gpus": [{"index": 0, "name": "L4", "vram_mb": 24576}]},
+        ).json()["id"]
+        job = client.post(
+            "/v1/admin/jobs",
+            headers=_admin_headers(),
+            json={"kind": "smoke", "payload": {"message": "art"}, "min_vram_gb": 0, "min_gpus": 0},
+        ).json()
+        client.post("/v1/worker/claim", headers=w_headers, json={"worker_id": wid})
+
+        # Oversized streaming upload -> 413 and no leftover temp files
+        big_blob = b"x" * 128
+        big_resp = client.post(
+            f"/v1/worker/jobs/{job['id']}/artifacts",
+            headers=w_headers,
+            data={"worker_id": wid, "rel_path": "big.bin", "expected_sha256": hashlib.sha256(big_blob).hexdigest()},
+            files={"file": ("big.bin", big_blob, "application/octet-stream")},
+        )
+        assert big_resp.status_code == 413
+        job_art_dir = artifacts_dir / job["id"]
+        assert not list(job_art_dir.glob(".upload_*"))
+        assert not (job_art_dir / "big.bin").exists()
+
+        # Complete the job -> subsequent artifact uploads must be rejected with 409
+        rep = client.post(
+            f"/v1/worker/jobs/{job['id']}/report",
+            headers=w_headers,
+            json={"worker_id": wid, "status": "completed"},
+        )
+        assert rep.status_code == 200
+        small_blob = b"ok"
+        term_resp = client.post(
+            f"/v1/worker/jobs/{job['id']}/artifacts",
+            headers=w_headers,
+            data={"worker_id": wid, "rel_path": "late.txt", "expected_sha256": hashlib.sha256(small_blob).hexdigest()},
+            files={"file": ("late.txt", small_blob, "text/plain")},
+        )
+        assert term_resp.status_code == 409
+    finally:
+        store.close()
+
+
+def test_store_authoritative_heartbeat_and_timeout_requeue(tmp_path: Path):
+    store = ComputeStore(tmp_path / "state.db")
+    try:
+        vol, _ = store.create_volunteer(display_name="v-hb")
+        worker = store.register_worker(
+            volunteer_id=vol.id,
+            hostname="hb-host",
+            tailscale_ip="100.64.0.9",
+            gpus=[],
+        )
+        job = store.create_job(kind="smoke", payload={"message": "m"}, min_vram_gb=0, min_gpus=0, max_attempts=2)
+        claimed = store.claim_next_job(volunteer_id=vol.id, worker_id=worker.id)
+        assert claimed is not None and claimed.id == job.id
+
+        # Worker tries to spoof current_job_id=None in heartbeat -> DB remains authoritative
+        hb = store.heartbeat_worker(
+            volunteer_id=vol.id,
+            worker_id=worker.id,
+            current_job_id="",
+            status="online",
+        )
+        assert hb is not None
+        assert hb.current_job_id == job.id
+        assert hb.status == "busy"
+
+        # Timeout cancellation on attempt 1 (< max_attempts=2) -> requeued!
+        rep1 = store.report_job(
+            volunteer_id=vol.id,
+            worker_id=worker.id,
+            job_id=job.id,
+            status="cancelled",
+            result_summary={"timed_out": True},
+            error="timed out",
+        )
+        assert rep1 is not None
+        assert rep1.status == "queued"
+        assert rep1.assigned_worker_id is None
+
+        # Claim attempt 2 and time out again (attempts == max_attempts == 2) -> stays cancelled
+        claimed2 = store.claim_next_job(volunteer_id=vol.id, worker_id=worker.id)
+        assert claimed2 is not None and claimed2.attempts == 2
+        rep2 = store.report_job(
+            volunteer_id=vol.id,
+            worker_id=worker.id,
+            job_id=job.id,
+            status="cancelled",
+            result_summary={"timed_out": True},
+            error="timed out again",
+        )
+        assert rep2 is not None
+        assert rep2.status == "cancelled"
+    finally:
+        store.close()
+
+
+def test_lifespan_reconciles_running_swarms_and_lighthouse_bind_and_env(tmp_path: Path, monkeypatch):
+    # Verify LighthouseManager.build_command passes --bind in both branches
+    monkeypatch.setattr("shutil.which", lambda _name: None)
+    cmd_py = LighthouseManager.build_command(29515, min_replicas=2, bind_host="100.64.0.10")
+    assert "--bind" in cmd_py
+    assert "100.64.0.10:29515" in cmd_py
+
+    # Verify lifespan startup reconciles persisted `running` swarms
+    db_path = tmp_path / "reconcile.db"
+    store = ComputeStore(db_path)
+    try:
+        store.create_swarm(
+            swarm_id="sw-reconcile",
+            shape="150m",
+            group_size=2,
+            min_replica_size=1,
+            sync_steps=50,
+            lighthouse_url="http://100.64.0.10:29515",
+            lighthouse_port=29515,
+            hf_stream_prefix="streams/exp2",
+            hf_checkpoint_prefix="checkpoints/sw-reconcile",
+            anchor_worker_id=None,
+            config_toml="",
+            config_sha256="a" * 64,
+        )
+        lh = LighthouseManager(advertise_host="100.64.0.10", bind_host="100.64.0.10", dry_run=True)
+        assert not lh.is_alive("sw-reconcile")
+        app = create_app(
+            store=store,
+            lighthouse=lh,
+            hf_proxy=HfUploadProxy(dry_run=True),
+            settings=CoordinatorSettings(
+                admin_token=ADMIN_TOKEN,
+                artifacts_dir=tmp_path / "arts",
+                enable_reaper=False,
+            ),
+        )
+        with TestClient(app) as client:
+            assert lh.is_alive("sw-reconcile")
+            assert client.get("/healthz").status_code == 200
     finally:
         store.close()

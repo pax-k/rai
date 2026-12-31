@@ -56,6 +56,9 @@ def test_every_rai_shape_produces_valid_qwen3_args_and_toml():
         assert len(digest) == 64
         assert parsed["model"]["name"] == "qwen3"
         assert parsed["model"]["flavor"] == flavor_name(name)
+        assert "vocab_size" not in parsed["model"]
+        assert parsed["checkpoint"]["enable"] is True
+        assert "enable_checkpoint" not in parsed["checkpoint"]
         assert parsed["parallelism"]["data_parallel_replicate_degree"] == 1
         assert parsed["fault_tolerance"]["enable"] is True
         assert parsed["fault_tolerance"]["semi_sync_method"] == "diloco"
@@ -94,7 +97,7 @@ def test_property_diloco_toml_invariants(shape_name: str, group_size: int, sync_
     assert parsed["fault_tolerance"]["group_size"] == group_size
     assert 1 <= parsed["fault_tolerance"]["min_replica_size"] <= group_size
     assert parsed["fault_tolerance"]["replica_id"] == replica_id
-    assert parsed["checkpoint"]["enable_checkpoint"] is is_anchor
+    assert parsed["checkpoint"]["enable"] is is_anchor
 
 
 def test_vram_floors_scale_monotonically():
@@ -205,7 +208,94 @@ def test_torchtitan_launch_dry_run_writes_toml_and_manifest(tmp_path: Path):
     assert manifest_path.is_file()
     parsed = tomllib.loads(cfg_path.read_text(encoding="utf-8"))
     assert parsed["fault_tolerance"]["enable"] is True
-    assert parsed["checkpoint"]["enable_checkpoint"] is True
+    assert parsed["checkpoint"]["enable"] is True
+    assert "vocab_size" not in parsed["model"]
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
     assert manifest["shape"] == "150m"
     assert manifest["diloco"] is True
+
+
+def test_torchtitan_plugin_auto_registers_flavors_and_dataset_on_import(monkeypatch):
+    import importlib
+    import sys
+    import types
+    from dataclasses import dataclass
+
+    @dataclass
+    class FakeQwen3ModelArgs:
+        dim: int
+        n_layers: int
+        n_heads: int
+        n_kv_heads: int
+        head_dim: int
+        hidden_dim: int
+        vocab_size: int
+        max_seq_len: int
+        rope_theta: float
+        norm_eps: float
+        qk_norm: bool
+        enable_weight_tying: bool
+        depth_init: bool
+
+    @dataclass
+    class FakeDatasetConfig:
+        path: str
+        loader: object
+        sample_processor: object = None
+
+    fake_qwen3_configs: dict = {}
+    fake_datasets: dict = {}
+
+    mod_tt = types.ModuleType("torchtitan")
+    mod_models = types.ModuleType("torchtitan.models")
+    mod_qwen3 = types.ModuleType("torchtitan.models.qwen3")
+    mod_qwen3.qwen3_configs = fake_qwen3_configs  # type: ignore[attr-defined]
+    mod_qwen3_model = types.ModuleType("torchtitan.models.qwen3.model")
+    mod_qwen3_args = types.ModuleType("torchtitan.models.qwen3.model.args")
+    mod_qwen3_args.Qwen3ModelArgs = FakeQwen3ModelArgs  # type: ignore[attr-defined]
+    mod_ds_pkg = types.ModuleType("torchtitan.datasets")
+    mod_hf_ds = types.ModuleType("torchtitan.datasets.hf_datasets")
+    mod_hf_ds.DATASETS = fake_datasets  # type: ignore[attr-defined]
+    mod_hf_ds.DatasetConfig = FakeDatasetConfig  # type: ignore[attr-defined]
+
+    for name, mod in {
+        "torchtitan": mod_tt,
+        "torchtitan.models": mod_models,
+        "torchtitan.models.qwen3": mod_qwen3,
+        "torchtitan.models.qwen3.model": mod_qwen3_model,
+        "torchtitan.models.qwen3.model.args": mod_qwen3_args,
+        "torchtitan.datasets": mod_ds_pkg,
+        "torchtitan.datasets.hf_datasets": mod_hf_ds,
+    }.items():
+        monkeypatch.setitem(sys.modules, name, mod)
+
+    monkeypatch.setenv("RAI_VOCAB_SIZE", "65536")
+    import compute.rai_torchtitan_models as plugin_mod
+
+    importlib.reload(plugin_mod)
+    assert set(fake_qwen3_configs) == {flavor_name(k) for k in ALL_SHAPES}
+    assert fake_qwen3_configs["rai_150m"].vocab_size == 65536
+    assert "rai_sharded" in fake_datasets
+    assert callable(fake_datasets["rai_sharded"].loader)
+    assert plugin_mod.AUTO_REGISTRATION_STATUS["dataset_registered"] is True
+
+
+def test_build_torchtitan_config_grad_accum():
+    cfg = build_torchtitan_config(
+        shape_name="150m",
+        run_name="ga-test",
+        dump_folder="/tmp/ga",
+        tokenizer_path="tok",
+        dataset_path="ds",
+        grad_accum=4,
+    )
+    assert cfg["training"]["gradient_accumulation_steps"] == 4
+    with pytest.raises(ValueError, match="grad_accum"):
+        build_torchtitan_config(
+            shape_name="150m",
+            run_name="ga-bad",
+            dump_folder="/tmp/ga",
+            tokenizer_path="tok",
+            dataset_path="ds",
+            grad_accum=0,
+        )

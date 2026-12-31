@@ -12,6 +12,7 @@ format (`train/tokenize.py`), partitioning sequences deterministically across Di
 from __future__ import annotations
 
 import json
+import os
 import struct
 from collections.abc import Iterator
 from pathlib import Path
@@ -19,13 +20,24 @@ from typing import Any
 
 from rai.compute.torchtitan import ALL_SHAPES, flavor_name, qwen3_model_args, shard_indices_for_replica
 
+DEFAULT_VOCAB_SIZE = 96_000
 
-def rai_qwen3_flavor_specs(vocab_size: int = 96_000) -> dict[str, dict[str, Any]]:
+
+def configured_vocab_size(vocab_size: int | None = None) -> int:
+    """Resolve vocab_size from explicit arg or `RAI_VOCAB_SIZE` environment variable."""
+    if vocab_size is not None:
+        return int(vocab_size)
+    raw = os.environ.get("RAI_VOCAB_SIZE", "").strip()
+    return int(raw) if raw else DEFAULT_VOCAB_SIZE
+
+
+def rai_qwen3_flavor_specs(vocab_size: int | None = None) -> dict[str, dict[str, Any]]:
     """Return `{flavor_name: qwen3_model_args_dict}` for every Rai shape."""
-    return {flavor_name(name): qwen3_model_args(shape, vocab_size=vocab_size) for name, shape in ALL_SHAPES.items()}
+    resolved_vocab = configured_vocab_size(vocab_size)
+    return {flavor_name(name): qwen3_model_args(shape, vocab_size=resolved_vocab) for name, shape in ALL_SHAPES.items()}
 
 
-def register_with_torchtitan(vocab_size: int = 96_000) -> list[str]:
+def register_with_torchtitan(vocab_size: int | None = None) -> list[str]:
     """Register Rai's `qwen3` flavors into an installed `torchtitan` registry.
 
     Returns the list of registered flavor names. Raises `ImportError` if `torchtitan` is not
@@ -34,14 +46,99 @@ def register_with_torchtitan(vocab_size: int = 96_000) -> list[str]:
     from torchtitan.models.qwen3 import qwen3_configs  # type: ignore[import-not-found]
     from torchtitan.models.qwen3.model.args import Qwen3ModelArgs  # type: ignore[import-not-found]
 
+    resolved_vocab = configured_vocab_size(vocab_size)
     registered: list[str] = []
-    for fname, kwargs in rai_qwen3_flavor_specs(vocab_size=vocab_size).items():
+    for fname, kwargs in rai_qwen3_flavor_specs(vocab_size=resolved_vocab).items():
         # Filter to fields accepted by the installed TorchTitan version's Qwen3ModelArgs.
         valid_fields = getattr(Qwen3ModelArgs, "__dataclass_fields__", {})
         filtered = {k: v for k, v in kwargs.items() if k in valid_fields}
         qwen3_configs[fname] = Qwen3ModelArgs(**filtered)
         registered.append(fname)
     return registered
+
+
+def build_rai_sharded_dataloader(
+    *,
+    dataset_path: str | Path,
+    seq_len: int,
+    batch_size: int = 1,
+    dp_rank: int = 0,
+    dp_world_size: int = 1,
+    replica_id: int = 0,
+    group_size: int = 1,
+    **_kwargs: Any,
+) -> Any:
+    """Build a TorchTitan-compatible dataloader over Rai's `tokens.ds` + `manifest.json` shards."""
+    ds = RaiShardedTokenDataset(
+        dataset_path,
+        seq_len=seq_len,
+        replica_id=replica_id,
+        group_size=group_size,
+        dp_rank=dp_rank,
+        dp_world_size=dp_world_size,
+    )
+    try:
+        import torch
+        from torch.utils.data import DataLoader, IterableDataset
+
+        class _TorchRaiIterableDataset(IterableDataset):
+            def __iter__(self):
+                for x, y in ds:
+                    yield {"input": torch.tensor(x, dtype=torch.long)}, torch.tensor(y, dtype=torch.long)
+
+        return DataLoader(_TorchRaiIterableDataset(), batch_size=batch_size)
+    except ImportError:
+        return ds
+
+
+def register_dataset_with_torchtitan() -> bool:
+    """Register Rai's `rai_sharded` dataset/dataloader hook into an installed `torchtitan` registry.
+
+    Returns True if registered into TorchTitan's dataset registry, False if no supported registry
+    module is present.
+    """
+    try:
+        from torchtitan.datasets import hf_datasets  # type: ignore[import-not-found]
+    except ImportError:
+        return False
+
+    datasets_map = getattr(hf_datasets, "DATASETS", None)
+    if not isinstance(datasets_map, dict):
+        return False
+
+    dataset_config_cls = getattr(hf_datasets, "DatasetConfig", None)
+    if dataset_config_cls is not None:
+        datasets_map["rai_sharded"] = dataset_config_cls(
+            path="rai_sharded",
+            loader=build_rai_sharded_dataloader,
+            sample_processor=None,
+        )
+    else:
+        datasets_map["rai_sharded"] = {
+            "path": "rai_sharded",
+            "loader": build_rai_sharded_dataloader,
+        }
+    return True
+
+
+def auto_register(vocab_size: int | None = None) -> dict[str, Any]:
+    """Auto-register Rai `qwen3` flavors and `rai_sharded` dataset when imported by TorchTitan."""
+    resolved_vocab = configured_vocab_size(vocab_size)
+    flavors: list[str] = []
+    dataset_registered = False
+    try:
+        flavors = register_with_torchtitan(vocab_size=resolved_vocab)
+    except ImportError:
+        flavors = []
+    try:
+        dataset_registered = register_dataset_with_torchtitan()
+    except ImportError:
+        dataset_registered = False
+    return {
+        "vocab_size": resolved_vocab,
+        "flavors": flavors,
+        "dataset_registered": dataset_registered,
+    }
 
 
 class RaiShardedTokenDataset:
@@ -101,3 +198,8 @@ class RaiShardedTokenDataset:
                     break
                 toks = list(struct.unpack(unpack_fmt, raw))
                 yield toks[:-1], toks[1:]
+
+
+# Auto-register Rai Qwen3 flavors and `rai_sharded` dataset when TorchTitan imports
+# `job.custom_config_module = "compute.rai_torchtitan_models"`.
+AUTO_REGISTRATION_STATUS = auto_register()

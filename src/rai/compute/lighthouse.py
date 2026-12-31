@@ -6,8 +6,11 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 from dataclasses import dataclass
+from pathlib import Path
+from typing import IO
 
 
 @dataclass
@@ -16,6 +19,8 @@ class LighthouseHandle:
     port: int
     url: str
     proc: subprocess.Popen[bytes] | None
+    log_path: Path | None = None
+    log_file: IO[bytes] | None = None
 
 
 class LighthouseError(RuntimeError):
@@ -29,9 +34,10 @@ class LighthouseManager:
         self,
         *,
         advertise_host: str = "127.0.0.1",
-        bind_host: str = "0.0.0.0",
+        bind_host: str = "127.0.0.1",
         port_start: int = 29510,
         port_end: int = 29599,
+        log_dir: Path | None = None,
         dry_run: bool = False,
     ) -> None:
         if port_start < 1024 or port_end < port_start:
@@ -40,6 +46,7 @@ class LighthouseManager:
         self.bind_host = bind_host
         self.port_start = port_start
         self.port_end = port_end
+        self.log_dir = Path(log_dir) if log_dir is not None else Path(tempfile.gettempdir()) / "rai-lighthouse-logs"
         self.dry_run = dry_run
         self._lock = threading.Lock()
         self._handles: dict[str, LighthouseHandle] = {}
@@ -64,7 +71,7 @@ class LighthouseManager:
                 return False
 
     @staticmethod
-    def build_command(port: int, *, min_replicas: int = 1, bind_host: str = "0.0.0.0") -> list[str]:
+    def build_command(port: int, *, min_replicas: int = 1, bind_host: str = "127.0.0.1") -> list[str]:
         binary = shutil.which("torchft_lighthouse")
         if binary:
             return [binary, "--bind", f"{bind_host}:{port}", "--min_replicas", str(min_replicas)]
@@ -72,27 +79,50 @@ class LighthouseManager:
             sys.executable,
             "-m",
             "torchft.lighthouse",
-            "--port",
-            str(port),
+            "--bind",
+            f"{bind_host}:{port}",
             "--min_replicas",
             str(min_replicas),
         ]
 
-    def start(self, swarm_id: str, *, min_replicas: int = 1) -> LighthouseHandle:
+    def start(self, swarm_id: str, *, min_replicas: int = 1, port: int | None = None) -> LighthouseHandle:
         with self._lock:
             existing = self._handles.get(swarm_id)
             if existing is not None:
                 return existing
-            port = self._allocate_port_locked()
-            url = f"http://{self.advertise_host}:{port}"
+            if port is not None:
+                used = {h.port for h in self._handles.values()}
+                if port in used:
+                    raise LighthouseError(f"Lighthouse port {port} is already in use by another swarm")
+                if not self.dry_run and not self._port_is_free(self.bind_host, port):
+                    raise LighthouseError(f"Lighthouse port {port} is not free on {self.bind_host}")
+                allocated_port = port
+            else:
+                allocated_port = self._allocate_port_locked()
+            url = f"http://{self.advertise_host}:{allocated_port}"
             proc: subprocess.Popen[bytes] | None = None
+            log_path: Path | None = None
+            log_file: IO[bytes] | None = None
             if not self.dry_run:
-                cmd = self.build_command(port, min_replicas=min_replicas, bind_host=self.bind_host)
+                cmd = self.build_command(allocated_port, min_replicas=min_replicas, bind_host=self.bind_host)
+                self.log_dir.mkdir(parents=True, exist_ok=True)
+                safe_name = "".join(c if c.isalnum() or c in "._-" else "_" for c in swarm_id)
+                log_path = self.log_dir / f"lighthouse_{safe_name}.log"
                 try:
-                    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+                    log_file = log_path.open("ab")
+                    proc = subprocess.Popen(cmd, stdout=log_file, stderr=subprocess.STDOUT)
                 except OSError as exc:
+                    if log_file is not None:
+                        log_file.close()
                     raise LighthouseError(f"failed to start torchft lighthouse: {exc}") from exc
-            handle = LighthouseHandle(swarm_id=swarm_id, port=port, url=url, proc=proc)
+            handle = LighthouseHandle(
+                swarm_id=swarm_id,
+                port=allocated_port,
+                url=url,
+                proc=proc,
+                log_path=log_path,
+                log_file=log_file,
+            )
             self._handles[swarm_id] = handle
             return handle
 
@@ -101,12 +131,16 @@ class LighthouseManager:
             handle = self._handles.pop(swarm_id, None)
         if handle is None:
             return False
-        if handle.proc is not None and handle.proc.poll() is None:
-            handle.proc.terminate()
-            try:
-                handle.proc.wait(timeout=5)
-            except subprocess.TimeoutExpired:
-                handle.proc.kill()
+        try:
+            if handle.proc is not None and handle.proc.poll() is None:
+                handle.proc.terminate()
+                try:
+                    handle.proc.wait(timeout=5)
+                except subprocess.TimeoutExpired:
+                    handle.proc.kill()
+        finally:
+            if handle.log_file is not None:
+                handle.log_file.close()
         return True
 
     def is_alive(self, swarm_id: str) -> bool:

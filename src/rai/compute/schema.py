@@ -137,6 +137,7 @@ class DilocoReplicaPayload(BaseModel):
     tokenizer_ref: str = Field(default="tokenizer/frozen/bpe-96k-ro70", max_length=240)
     config_toml: str = Field(min_length=1)
     config_sha256: str = Field(min_length=16, max_length=64)
+    vocab_size: int = Field(default=96000, ge=256)
     is_anchor: bool = False
     hf_checkpoint_prefix: str = Field(default="", max_length=240)
 

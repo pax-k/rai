@@ -15,7 +15,6 @@
       "src": ["tag:rai-worker"],
       "dst": [
         "tag:rai-coord:443",
-        "tag:rai-coord:8788",
         "tag:rai-coord:29510-29599"
       ]
     },
@@ -37,6 +36,7 @@
       ],
       "deny": [
         "tag:rai-coord:22",
+        "tag:rai-coord:8788",
         "tag:rai-worker:22",
         "tag:rai-operator:22",
         "tag:rai-operator:443"

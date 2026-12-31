@@ -55,19 +55,56 @@ def test_compose_cloud_init_and_workflow_are_valid_yaml():
     assert (DEPLOY_COMPUTE / "worker.rocm.Dockerfile").is_file()
 
 
-def test_tailscale_acl_blocks_worker_ssh_and_allows_lighthouse():
+def test_tailscale_acl_blocks_worker_ssh_and_8788_and_allows_lighthouse():
     acl = json.loads((DEPLOY_COMPUTE / "tailscale-acl.json").read_text(encoding="utf-8"))
     assert "tag:rai-worker" in acl["tagOwners"]
     assert "tag:rai-coord" in acl["tagOwners"]
+    worker_acls = [a for a in acl["acls"] if "tag:rai-worker" in a.get("src", [])]
+    worker_dsts = [d for a in worker_acls for d in a.get("dst", [])]
+    assert "tag:rai-coord:8788" not in worker_dsts
     tests = acl["tests"]
     assert any("tag:rai-coord:22" in t.get("deny", []) for t in tests)
+    assert any("tag:rai-coord:8788" in t.get("deny", []) for t in tests)
     assert any("tag:rai-coord:29510" in t.get("accept", []) for t in tests)
 
 
-def test_caddyfile_blocks_public_metrics():
+def test_caddyfile_blocks_public_metrics_and_allows_540mb_uploads():
     caddy = (DEPLOY_COMPUTE / "Caddyfile").read_text(encoding="utf-8")
-    assert "@metrics path /metrics" in caddy
+    assert "@metrics path /metrics /metrics/*" in caddy
     assert "respond @metrics 403" in caddy
+    assert "max_size 540MB" in caddy
+
+
+def test_deploy_hardening_scripts_dockerfiles_and_grafana_dual_axis():
+    provision = (DEPLOY_COMPUTE / "provision-vps.sh").read_text(encoding="utf-8")
+    assert "port 8788" not in provision
+    assert "port 3000" in provision
+    assert "GRAFANA_ADMIN_PASSWORD" in provision
+
+    join_sh = (DEPLOY_COMPUTE / "join.sh").read_text(encoding="utf-8")
+    assert "--group-add render" in join_sh
+    assert "--ipc=host" not in join_sh
+    assert "UTC-only" in join_sh
+
+    entrypoint = (DEPLOY_COMPUTE / "worker-entrypoint.sh").read_text(encoding="utf-8")
+    assert "unset TS_AUTHKEY" in entrypoint
+    assert "--token" not in entrypoint
+    assert "userspace-networking" in entrypoint and "DiLoCo" in entrypoint
+
+    rocm_df = (DEPLOY_COMPUTE / "worker.rocm.Dockerfile").read_text(encoding="utf-8")
+    assert "rocm-constraints.txt" in rocm_df
+    assert "torch.version.hip" in rocm_df
+    assert "torchft==" in rocm_df
+
+    dash = json.loads(
+        (DEPLOY_COMPUTE / "observability" / "grafana" / "dashboards" / "rai-compute.json").read_text(encoding="utf-8")
+    )
+    panel6 = next(p for p in dash["panels"] if p["id"] == 6)
+    overrides = panel6["fieldConfig"]["overrides"]
+    assert any(
+        any(prop.get("id") == "custom.axisPlacement" and prop.get("value") == "right" for prop in ov.get("properties", []))
+        for ov in overrides
+    )
 
 
 def test_no_real_tokens_committed_in_deploy_compute():

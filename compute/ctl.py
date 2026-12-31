@@ -210,7 +210,14 @@ def main(argv: list[str] | None = None, *, client: OperatorClient | None = None)
                 )
         elif args.vol_cmd == "revoke":
             data = op.post(f"/v1/admin/volunteers/{args.volunteer_id}/revoke")
-            print(json.dumps(data, indent=2) if args.as_json else f"Revoked {data['id']} ({data['display_name']})")
+            if args.as_json:
+                print(json.dumps(data, indent=2))
+            else:
+                print(f"Revoked {data['id']} ({data['display_name']})")
+                print(
+                    "Note: also remove/expire this volunteer's Tailscale peer in the Tailscale Admin Console "
+                    "(https://login.tailscale.com/admin/machines)."
+                )
         return 0
 
     if args.cmd == "workers":
