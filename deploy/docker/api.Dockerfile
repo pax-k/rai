@@ -8,9 +8,8 @@ COPY packages/sdk/package.json packages/sdk/package.json
 COPY packages/api/package.json packages/api/package.json
 RUN pnpm install --frozen-lockfile --filter @rai-llm/api...
 
-COPY packages/sdk packages/sdk
 COPY packages/api packages/api
-RUN pnpm --filter @rai-llm/sdk build && pnpm --filter @rai-llm/api build
+RUN pnpm --filter @rai-llm/api build
 
 FROM node:22-alpine AS runtime
 WORKDIR /app
@@ -18,11 +17,9 @@ ENV NODE_ENV=production
 RUN corepack enable
 
 COPY --from=builder /app/package.json /app/pnpm-lock.yaml /app/pnpm-workspace.yaml ./
-COPY --from=builder /app/packages/sdk/package.json ./packages/sdk/package.json
-COPY --from=builder /app/packages/sdk/dist ./packages/sdk/dist
 COPY --from=builder /app/packages/api/package.json ./packages/api/package.json
 COPY --from=builder /app/packages/api/dist ./packages/api/dist
-RUN pnpm install --frozen-lockfile --prod --filter @rai-llm/api...
+RUN pnpm install --frozen-lockfile --prod --filter @rai-llm/api
 
 COPY configs/serve /app/configs/serve
 USER node

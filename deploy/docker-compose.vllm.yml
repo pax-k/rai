@@ -18,6 +18,8 @@ services:
     command:
       - --model
       - ${MODEL_ID:-rai-llm/rai-150m-base}
+      - --served-model-name
+      - rai-150m-base
       - --revision
       - ${MODEL_REVISION:-main}
       - --host
@@ -77,6 +79,7 @@ services:
       RAI_API_KEYS: ${RAI_API_KEYS:?Set RAI_API_KEYS in deploy/.env}
       UPSTREAM_API_KEY: ${UPSTREAM_API_KEY:?Set UPSTREAM_API_KEY in deploy/.env}
       VALKEY_URL: redis://valkey:6379
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
       METRICS_TOKEN: ${METRICS_TOKEN:-}
       LANGFUSE_URL: ${LANGFUSE_URL:-}
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}

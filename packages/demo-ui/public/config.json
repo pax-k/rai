@@ -6,7 +6,7 @@
   },
   "client": {
     "enabled": true,
-    "transformersCdn": "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3",
+    "transformersCdn": "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1",
     "models": []
   },
   "presets": [

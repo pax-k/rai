@@ -1,5 +1,6 @@
 /** Zero-dependency Valkey/Redis sliding-window RateLimitStore over RESP2 TCP. */
 
+import { randomBytes } from "node:crypto";
 import { createConnection } from "node:net";
 import type { RateLimitResult, RateLimitStore } from "./rate-limit.js";
 
@@ -82,10 +83,11 @@ function parseRespValue(buf: Buffer, offset = 0): { value: unknown; nextOffset: 
   throw new Error(`Unexpected RESP prefix: ${prefix}`);
 }
 
-/** Minimal zero-dependency RESP2 TCP client for Valkey/Redis `redis://[:pass@]host[:port]`. */
+/** Minimal zero-dependency RESP2 TCP client for Valkey/Redis `redis://[user:pass@]host[:port]`. */
 export class TcpValkeyExecutor implements ValkeyCommandExecutor {
   private readonly host: string;
   private readonly port: number;
+  private readonly username: string | null;
   private readonly password: string | null;
 
   constructor(
@@ -95,6 +97,7 @@ export class TcpValkeyExecutor implements ValkeyCommandExecutor {
     const parsed = new URL(valkeyUrl);
     this.host = parsed.hostname || "127.0.0.1";
     this.port = parsed.port ? Number(parsed.port) : 6379;
+    this.username = parsed.username ? decodeURIComponent(parsed.username) : null;
     this.password = parsed.password ? decodeURIComponent(parsed.password) : null;
   }
 
@@ -149,7 +152,11 @@ export class TcpValkeyExecutor implements ValkeyCommandExecutor {
     member: string,
   ): Promise<ValkeySlidingWindowResult> {
     const cmds: string[][] = [];
-    if (this.password) cmds.push(["AUTH", this.password]);
+    if (this.username && this.password) {
+      cmds.push(["AUTH", this.username, this.password]);
+    } else if (this.password) {
+      cmds.push(["AUTH", this.password]);
+    }
     cmds.push([
       "EVAL",
       SLIDING_WINDOW_LUA,
@@ -185,6 +192,7 @@ export class ValkeyRateLimitStore implements RateLimitStore {
   private readonly failOpen: boolean;
   private readonly now: () => number;
   private readonly onError: (err: unknown) => void;
+  private readonly instanceId = randomBytes(4).toString("hex");
   private seq = 0;
 
   constructor(
@@ -202,7 +210,7 @@ export class ValkeyRateLimitStore implements RateLimitStore {
   async consume(key: string): Promise<RateLimitResult> {
     const t = this.now();
     this.seq = (this.seq + 1) % 1_000_000;
-    const member = `${t}:${this.seq}`;
+    const member = `${t}:${this.instanceId}:${this.seq}`;
     try {
       const res = await this.executor.evalSlidingWindow(
         `${this.keyPrefix}${key}`,

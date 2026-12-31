@@ -8,6 +8,7 @@ server:
   max_concurrent_streams: 64
   metrics_enabled: true
   metrics_token_env: METRICS_TOKEN
+  cors_origins_env: CORS_ORIGINS
   cors_origins:
     - "http://localhost:5173"
     - "http://127.0.0.1:5173"
@@ -32,7 +33,7 @@ telemetry:
 models:
   - id: rai-150m-base
     upstream_url: http://vllm:8000/v1
-    upstream_model: rai-llm/rai-150m-base
+    upstream_model: rai-150m-base
     upstream_api_key_env: UPSTREAM_API_KEY
     capabilities: [completions]
     max_context_tokens: 4096

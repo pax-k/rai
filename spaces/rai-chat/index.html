@@ -142,7 +142,7 @@
     <div class="notice">
       <strong>Notă (Base Model Preview, 150M / 3B tokeni, pre-SFT):</strong> <code>rai-150m-base</code> este checkpoint-ul
       de bază din Experiment 2 (ablation de tokenizer, fără fine-tuning conversațional). Scopul acestui preview este să arate
-      <strong>fluența în română, diacriticele corecte (<code>ș</code>/<code>ț</code>) și compresia tokenizerului (~6 chars/tok)</strong>,
+      <strong>fluența în română, diacriticele corecte (<code>ș</code>/<code>ț</code>) și compresia tokenizerului (~4.2–4.8 chars/tok)</strong>,
       nu acuratețe factuală sau chat (modelul Instruct vine odată cu <code>rai-1b-instruct</code>).
       Prima încărcare descarcă ~480 MB (<code>q4</code> ONNX) în cache-ul browserului.
     </div>
@@ -205,7 +205,7 @@
       AutoModelForCausalLM,
       TextStreamer,
       InterruptableStoppingCriteria,
-    } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
+    } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1";
 
     const MODEL_ID = "rai-llm/rai-150m-base";
     const PRESETS = {

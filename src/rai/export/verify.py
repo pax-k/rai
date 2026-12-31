@@ -24,6 +24,9 @@ class VerificationReport:
     errors: list[str]
 
 
+MIN_GGUF_BYTES = 64
+
+
 def _verify_target_structure(root: Path, target: dict, errors: list[str]) -> bool:
     """Validate real exported target artifacts (skipped for dry-run TARGET.txt markers)."""
     tdir = root / str(target.get("name", ""))
@@ -45,6 +48,9 @@ def _verify_target_structure(root: Path, target: dict, errors: list[str]) -> boo
         if not list(tdir.glob("*.safetensors")):
             errors.append(f"{tdir.name}: no .safetensors files found")
             return False
+        if not (tdir / "tokenizer.json").is_file():
+            errors.append(f"{tdir.name}: missing tokenizer.json")
+            return False
         return True
 
     if fmt == "edge_gguf":
@@ -53,17 +59,26 @@ def _verify_target_structure(root: Path, target: dict, errors: list[str]) -> boo
             errors.append(f"{tdir.name}: no .gguf files found")
             return False
         for g in ggufs:
+            if g.stat().st_size < MIN_GGUF_BYTES:
+                errors.append(f"{tdir.name}/{g.name}: GGUF file too small ({g.stat().st_size} bytes)")
+                return False
             with g.open("rb") as fh:
                 magic = fh.read(4)
             if magic != b"GGUF":
                 errors.append(f"{tdir.name}/{g.name}: invalid GGUF magic header {magic!r}")
                 return False
+        if not (tdir / "Modelfile").is_file():
+            errors.append(f"{tdir.name}: missing Modelfile")
+            return False
         return True
 
     if fmt == "browser_onnx":
         onnx_files = list(tdir.rglob("*.onnx"))
         if not onnx_files:
             errors.append(f"{tdir.name}: no .onnx files found")
+            return False
+        if not (tdir / "genai_config.json").is_file():
+            errors.append(f"{tdir.name}: missing genai_config.json")
             return False
         return True
 
@@ -108,13 +123,18 @@ def verify_export_dir(
 
     # 3. Chat template parity
     if expected_chat_template is not None:
-        exp_text = Path(expected_chat_template).read_text(encoding="utf-8")
-        actual_tpl = root / "chat_template.jinja"
-        if not actual_tpl.is_file() or actual_tpl.read_text(encoding="utf-8") != exp_text:
-            errors.append("chat_template.jinja missing or differs from canonical template")
+        exp_path = Path(expected_chat_template)
+        if not exp_path.is_file():
+            errors.append(f"expected chat template not found: {exp_path}")
             checks["chat_template_parity"] = False
         else:
-            checks["chat_template_parity"] = True
+            exp_text = exp_path.read_text(encoding="utf-8")
+            actual_tpl = root / "chat_template.jinja"
+            if not actual_tpl.is_file() or actual_tpl.read_text(encoding="utf-8") != exp_text:
+                errors.append("chat_template.jinja missing or differs from canonical template")
+                checks["chat_template_parity"] = False
+            else:
+                checks["chat_template_parity"] = True
 
     # 4. Tokenizer UTF-8 / Romanian comma-below diacritic round-trip + stop token check
     tok_path = root / "tokenizer.json"

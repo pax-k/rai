@@ -5,11 +5,22 @@ import { createGatewayHandler } from "./gateway.js";
 import { createMockUpstreamHandler } from "./mock-upstream.js";
 import { TcpValkeyExecutor, ValkeyRateLimitStore } from "./valkey-rate-limit.js";
 
-async function nodeReqToWebRequest(
+export const MAX_REQUEST_BODY_BYTES = 2 * 1024 * 1024;
+
+export class PayloadTooLargeError extends Error {
+  readonly status = 413;
+  constructor(maxBytes: number) {
+    super(`Request body exceeds maximum allowed size of ${maxBytes} bytes.`);
+    this.name = "PayloadTooLargeError";
+  }
+}
+
+export async function nodeReqToWebRequest(
   req: IncomingMessage,
   host: string,
   port: number,
   signal: AbortSignal,
+  maxBodyBytes = MAX_REQUEST_BODY_BYTES,
 ): Promise<Request> {
   const url = new URL(req.url ?? "/", `http://${req.headers.host ?? `${host}:${port}`}`);
   const headers = new Headers();
@@ -23,11 +34,21 @@ async function nodeReqToWebRequest(
   const hasBody = req.method !== "GET" && req.method !== "HEAD" && req.method !== "OPTIONS";
   let body: Uint8Array<ArrayBuffer> | undefined;
   if (hasBody) {
-    const chunks: Buffer[] = [];
-    for await (const chunk of req) {
-      chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk));
+    const contentLength = Number(req.headers["content-length"]);
+    if (Number.isFinite(contentLength) && contentLength > maxBodyBytes) {
+      throw new PayloadTooLargeError(maxBodyBytes);
     }
-    const merged = Buffer.concat(chunks);
+    const chunks: Buffer[] = [];
+    let totalBytes = 0;
+    for await (const chunk of req) {
+      const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
+      totalBytes += buf.byteLength;
+      if (totalBytes > maxBodyBytes) {
+        throw new PayloadTooLargeError(maxBodyBytes);
+      }
+      chunks.push(buf);
+    }
+    const merged = Buffer.concat(chunks, totalBytes);
     body = new Uint8Array(merged.buffer.slice(merged.byteOffset, merged.byteOffset + merged.byteLength));
   }
   return new Request(url, { method: req.method, headers, body, signal });
@@ -62,12 +83,12 @@ async function writeWebResponse(webRes: Response, res: ServerResponse, signal: A
   }
 }
 
-export function startNodeServer(
+export function createNodeRequestListener(
   handler: (req: Request) => Promise<Response>,
   host: string,
   port: number,
-) {
-  const server = createServer(async (req, res) => {
+): (req: IncomingMessage, res: ServerResponse) => Promise<void> {
+  return async (req: IncomingMessage, res: ServerResponse) => {
     const abortController = new AbortController();
     const abortOnDisconnect = () => {
       if (!res.writableEnded) abortController.abort();
@@ -81,15 +102,40 @@ export function startNodeServer(
       await writeWebResponse(webRes, res, abortController.signal);
     } catch (err) {
       if (!res.writableEnded && !res.destroyed) {
-        res.statusCode = 500;
-        res.setHeader("Content-Type", "application/json");
-        res.end(JSON.stringify({ error: { message: err instanceof Error ? err.message : "Internal server error" } }));
+        if (err instanceof PayloadTooLargeError) {
+          res.statusCode = 413;
+          res.setHeader("Content-Type", "application/json");
+          res.setHeader("Connection", "close");
+          res.end(
+            JSON.stringify({
+              error: {
+                message: err.message,
+                type: "invalid_request_error",
+                param: null,
+                code: "payload_too_large",
+              },
+            }),
+          );
+          req.resume();
+        } else {
+          res.statusCode = 500;
+          res.setHeader("Content-Type", "application/json");
+          res.end(JSON.stringify({ error: { message: err instanceof Error ? err.message : "Internal server error" } }));
+        }
       }
     } finally {
       req.off("aborted", abortOnDisconnect);
       res.off("close", abortOnDisconnect);
     }
-  });
+  };
+}
+
+export function startNodeServer(
+  handler: (req: Request) => Promise<Response>,
+  host: string,
+  port: number,
+) {
+  const server = createServer(createNodeRequestListener(handler, host, port));
   server.listen(port, host);
   return server;
 }

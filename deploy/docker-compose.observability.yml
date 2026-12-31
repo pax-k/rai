@@ -66,7 +66,8 @@ services:
       - "127.0.0.1:3001:8080"
     environment:
       OPENAI_API_BASE_URL: http://api:8787/v1
-      OPENAI_API_KEY: ${RAI_API_KEYS:-}
+      # Dedicated single key (must match one entry in RAI_API_KEYS, not the comma-separated list)
+      OPENAI_API_KEY: ${PLAYGROUND_API_KEY:-}
       WEBUI_AUTH: "true"
     volumes:
       - open_webui_data:/app/backend/data

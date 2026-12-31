@@ -1,4 +1,4 @@
-# Cloud-agnostic SkyPilot service spec for Rai 150M (and 500M/1B) on a single L4/T4 GPU.
+# Cloud-agnostic SkyPilot service spec for Rai 150M (and 500M/1B) on a single L4/A10G GPU.
 # Launch:
 #   sky serve up deploy/skypilot/vllm-150m.yaml -n rai-150m --env UPSTREAM_API_KEY=...
 
@@ -7,7 +7,7 @@ service:
   replicas: 1
 
 resources:
-  accelerators: {L4: 1, T4: 1, A10G: 1}
+  accelerators: {L4: 1, A10G: 1}
   disk_size: 80
   ports: 8000
 
@@ -21,6 +21,10 @@ setup: |
   pip install -q "vllm>=0.8.0"
 
 run: |
+  if [ -z "${UPSTREAM_API_KEY}" ]; then
+    echo "ERROR: UPSTREAM_API_KEY must be set (pass --env UPSTREAM_API_KEY=...)" >&2
+    exit 1
+  fi
   vllm serve "${MODEL_ID}" \
     --revision "${MODEL_REVISION}" \
     --host 0.0.0.0 \

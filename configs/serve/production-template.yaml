@@ -4,6 +4,7 @@
 server:
   host: 0.0.0.0
   port: 8787
+  cors_origins_env: CORS_ORIGINS
   cors_origins:
     - "https://<your-demo-domain>"
 

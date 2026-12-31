@@ -11,7 +11,7 @@ short_description: In-browser Romanian LLM preview (Rai-150M-Base ONNX)
 
 # Rai — Romanian LLM Preview (`rai-llm/rai-chat`)
 
-Runs **`rai-llm/rai-150m-base`** (`150m-bpe-96k-ro70-s0`, `Qwen3ForCausalLM`, quantized ONNX `q8`) **100% client-side in your browser** via WebGPU / WebAssembly (`@huggingface/transformers`) — zero backend servers, zero data sent off-device.
+Runs **`rai-llm/rai-150m-base`** (`150m-bpe-96k-ro70-s0`, `Qwen3ForCausalLM`, quantized ONNX `q4`) **100% client-side in your browser** via WebGPU / WebAssembly (`@huggingface/transformers`) — zero backend servers, zero data sent off-device.
 
 - Model weights: https://huggingface.co/rai-llm/rai-150m-base
 - Tokenizer demo: https://huggingface.co/spaces/rai-llm/rai-tokenizer-demo

@@ -23,7 +23,7 @@ export class ServerTransport implements InferenceTransport {
     const json = (await res.json()) as {
       data?: Array<{
         id: string;
-        capabilities?: Array<"chat" | "completions">;
+        capabilities?: Array<"chat" | "completions" | "tools">;
         max_context_tokens?: number;
         max_output_tokens?: number;
       }>;
@@ -68,8 +68,12 @@ export class ServerTransport implements InferenceTransport {
 
     type ChunkShape = {
       choices?: Array<{ delta?: { content?: string | null }; text?: string }>;
+      error?: { message?: string };
     };
     for await (const chunk of parseSseJsonStream<ChunkShape>(res.body, signal)) {
+      if (chunk.error?.message) {
+        throw new Error(chunk.error.message);
+      }
       const choice = chunk.choices?.[0];
       const delta = params.mode === "chat" ? choice?.delta?.content : choice?.text;
       if (delta) {

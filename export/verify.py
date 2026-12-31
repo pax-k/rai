@@ -19,7 +19,7 @@ def main(argv: list[str] | None = None) -> None:
 
     rep = verify_export_dir(
         args.export_dir,
-        expected_chat_template=args.chat_template if args.chat_template.is_file() else None,
+        expected_chat_template=args.chat_template,
     )
     print(json.dumps(asdict(rep), indent=2))
     if not rep.passed:

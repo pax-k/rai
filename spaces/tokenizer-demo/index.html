@@ -178,7 +178,7 @@
               <td><strong>Vocab size</strong></td>
               <td><code>80,174</code> (padded <code>80,192</code>)</td>
               <td><code>128k</code> / <code>262k</code> / <code>128k</code></td>
-              <td><code>64k</code> / <code>96k</code> / <code>128k</code> (picked by Exp 2 + Exp 5)</td>
+              <td><code>64k</code> / <strong><code>96k</code> (frozen)</strong> / <code>128k</code> (selected by Exp 2 + Exp 5)</td>
             </tr>
             <tr>
               <td><strong>Diacritic normalizer</strong></td>
@@ -246,7 +246,7 @@
   </div>
 
   <script type="module">
-    import { PreTrainedTokenizer, AutoTokenizer } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3";
+    import { PreTrainedTokenizer, AutoTokenizer } from "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1";
 
     const PALETTE = ["#dbeafe", "#fef3c7", "#dcfce7", "#fce7f3", "#ede9fe", "#ffedd5", "#cffafe"];
     const PRESETS = {
@@ -262,7 +262,7 @@
 
     const LOCAL_CANDIDATES = [
       { label: "Rai bpe-64k-ro70", dir: "./tokenizers/bpe-64k-ro70" },
-      { label: "Rai bpe-96k-ro70", dir: "./tokenizers/bpe-96k-ro70" },
+      { label: "Rai bpe-96k-ro70 (frozen)", dir: "./tokenizers/bpe-96k-ro70" },
       { label: "Rai bpe-128k-ro70", dir: "./tokenizers/bpe-128k-ro70" },
       { label: "Neurograf-80k (ref)", dir: "./tokenizers/neurograf-80k" },
     ];

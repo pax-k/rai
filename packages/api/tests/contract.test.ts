@@ -1,4 +1,7 @@
 import { createHash } from "node:crypto";
+import { EventEmitter } from "node:events";
+import { Readable } from "node:stream";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { describe, expect, it } from "vitest";
 import { RaiAuthError, RaiBadRequestError, RaiClient, RaiRateLimitError } from "@rai-llm/sdk";
 import {
@@ -11,6 +14,12 @@ import {
   type ServeConfig,
   type ValkeyCommandExecutor,
 } from "../src/index.js";
+import {
+  createNodeRequestListener,
+  MAX_REQUEST_BODY_BYTES,
+  nodeReqToWebRequest,
+  PayloadTooLargeError,
+} from "../src/server.js";
 
 function makeTestConfig(overrides?: Partial<ServeConfig>): ServeConfig {
   return validateServeConfig({
@@ -287,5 +296,122 @@ describe("OpenAI-compatible API gateway contract", () => {
       { failOpen: true },
     );
     expect((await brokenStore.consume("k1")).allowed).toBe(true);
+  });
+
+  it("hashes API keys for rate-limit buckets without colliding on shared prefixes or leaking raw tokens", async () => {
+    const seenKeys: string[] = [];
+    const seenMembers: string[] = [];
+    const counts = new Map<string, number>();
+    const fakeExecutor: ValkeyCommandExecutor = {
+      async evalSlidingWindow(key, nowMs, _windowMs, maxRequests, member) {
+        seenKeys.push(key);
+        seenMembers.push(member);
+        const cur = counts.get(key) ?? 0;
+        if (cur >= maxRequests) {
+          return { allowed: false, count: cur, oldestMs: nowMs };
+        }
+        counts.set(key, cur + 1);
+        return { allowed: true, count: cur + 1, oldestMs: nowMs };
+      },
+    };
+    const store = new ValkeyRateLimitStore(fakeExecutor, 1, 60_000, { now: () => 2_000_000 });
+    const keyA = "rai_shared_prefix_token_A";
+    const keyB = "rai_shared_prefix_token_B";
+    const gateway = createGatewayHandler(makeTestConfig(), {
+      env: { TEST_RAI_KEYS: `${keyA},${keyB}` },
+      rateLimitStore: store,
+      log: () => {},
+    });
+
+    const resA1 = await gateway(new Request("http://gateway.local/v1/models", { headers: { Authorization: `Bearer ${keyA}` } }));
+    const resA2 = await gateway(new Request("http://gateway.local/v1/models", { headers: { Authorization: `Bearer ${keyA}` } }));
+    const resB1 = await gateway(new Request("http://gateway.local/v1/models", { headers: { Authorization: `Bearer ${keyB}` } }));
+
+    expect(resA1.status).toBe(200);
+    expect(resA2.status).toBe(429);
+    expect(resB1.status).toBe(200);
+
+    const hashA = createHash("sha256").update(keyA).digest("hex").slice(0, 16);
+    const hashB = createHash("sha256").update(keyB).digest("hex").slice(0, 16);
+    expect(seenKeys[0]).toBe(`rai:rl:key:${hashA}`);
+    expect(seenKeys[2]).toBe(`rai:rl:key:${hashB}`);
+    expect(seenKeys.every((k) => !k.includes("rai_shared_p"))).toBe(true);
+    // Member includes per-instance random hex segment: <ts>:<8-hex>:<seq>
+    expect(seenMembers[0]).toMatch(/^2000000:[0-9a-f]{8}:1$/);
+  });
+
+  it("supports env parameterization of cors_origins via cors_origins_env", async () => {
+    const cfg = makeTestConfig({
+      server: {
+        host: "127.0.0.1",
+        port: 8787,
+        cors_origins: ["http://localhost:5173"],
+        cors_origins_env: "TEST_CORS_ORIGINS",
+        upstream_timeout_ms: 5000,
+        max_concurrent_streams: 4,
+        metrics_enabled: true,
+      },
+    });
+    const gateway = createGatewayHandler(cfg, {
+      env: { TEST_RAI_KEYS: "k1", TEST_CORS_ORIGINS: "https://demo.rai.ro, https://app.rai.ro" },
+      log: () => {},
+    });
+
+    const allowed = await gateway(
+      new Request("http://gateway.local/healthz", { headers: { Origin: "https://demo.rai.ro" } }),
+    );
+    expect(allowed.headers.get("access-control-allow-origin")).toBe("https://demo.rai.ro");
+
+    const blocked = await gateway(
+      new Request("http://gateway.local/healthz", { headers: { Origin: "http://localhost:5173" } }),
+    );
+    expect(blocked.headers.get("access-control-allow-origin")).toBeNull();
+  });
+
+  it("rejects request bodies larger than 2 MB with 413 Payload Too Large", async () => {
+    expect(MAX_REQUEST_BODY_BYTES).toBe(2 * 1024 * 1024);
+
+    // 1. Direct streaming check in nodeReqToWebRequest (without Content-Length header)
+    const oversized = Readable.from([
+      Buffer.alloc(1024 * 1024 + 1, "a"),
+      Buffer.alloc(1024 * 1024, "b"),
+    ]) as unknown as IncomingMessage;
+    oversized.method = "POST";
+    oversized.url = "/v1/completions";
+    oversized.headers = { host: "127.0.0.1:8787", "content-type": "application/json" };
+    await expect(
+      nodeReqToWebRequest(oversized, "127.0.0.1", 8787, new AbortController().signal),
+    ).rejects.toBeInstanceOf(PayloadTooLargeError);
+
+    // 2. End-to-end HTTP 413 via createNodeRequestListener (offline, no socket bind)
+    const listener = createNodeRequestListener(async () => new Response("ok"), "127.0.0.1", 8787);
+    const req = Readable.from([
+      Buffer.alloc(1024 * 1024 + 1, "x"),
+      Buffer.alloc(1024 * 1024, "y"),
+    ]) as unknown as IncomingMessage;
+    req.method = "POST";
+    req.url = "/v1/completions";
+    req.headers = { host: "127.0.0.1:8787", "content-type": "application/json" };
+
+    const headers = new Map<string, string>();
+    let endedBody = "";
+    const fakeRes = Object.assign(new EventEmitter(), {
+      statusCode: 200,
+      writableEnded: false,
+      destroyed: false,
+      setHeader(k: string, v: string) {
+        headers.set(k.toLowerCase(), v);
+      },
+      end(chunk?: string | Buffer) {
+        if (chunk) endedBody += chunk.toString();
+        this.writableEnded = true;
+      },
+    }) as unknown as ServerResponse;
+
+    await listener(req, fakeRes);
+    expect(fakeRes.statusCode).toBe(413);
+    expect(headers.get("connection")).toBe("close");
+    const parsed = JSON.parse(endedBody) as { error?: { code?: string } };
+    expect(parsed.error?.code).toBe("payload_too_large");
   });
 });

@@ -1,11 +1,12 @@
 /** Shared runtime-agnostic transport contract for Server-Side and Client-Side demos. */
 
 export type ModelCapability = "chat" | "completions";
+export type TransportCapability = ModelCapability | "tools";
 
 export interface TransportModel {
   id: string;
   label?: string;
-  capabilities: ModelCapability[];
+  capabilities: TransportCapability[];
   dtype?: string;
   maxContextTokens?: number;
   maxOutputTokens?: number;

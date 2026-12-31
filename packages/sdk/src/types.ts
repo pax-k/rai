@@ -42,7 +42,7 @@ export interface ModelInfo {
   object: "model";
   created: number;
   owned_by: string;
-  capabilities?: Array<"chat" | "completions">;
+  capabilities?: Array<"chat" | "completions" | "tools">;
   max_context_tokens?: number;
   max_output_tokens?: number;
 }

@@ -26,6 +26,7 @@ export interface ServeConfig {
     host: string;
     port: number;
     cors_origins: string[];
+    cors_origins_env?: string | null;
     upstream_timeout_ms: number;
     max_concurrent_streams: number;
     metrics_enabled: boolean;
@@ -109,6 +110,7 @@ export function validateServeConfig(raw: unknown): ServeConfig {
       host: String(srv.host ?? "127.0.0.1"),
       port: Number(srv.port ?? 8787),
       cors_origins: Array.isArray(srv.cors_origins) ? srv.cors_origins.map(String) : [],
+      cors_origins_env: srv.cors_origins_env ? String(srv.cors_origins_env) : null,
       upstream_timeout_ms: Math.max(100, Number(srv.upstream_timeout_ms ?? 30_000)),
       max_concurrent_streams: Math.max(1, Number(srv.max_concurrent_streams ?? 64)),
       metrics_enabled: srv.metrics_enabled === undefined ? true : Boolean(srv.metrics_enabled),

@@ -8,6 +8,7 @@ server:
   max_concurrent_streams: 16
   metrics_enabled: true
   metrics_token_env: METRICS_TOKEN
+  cors_origins_env: CORS_ORIGINS
   cors_origins:
     - "http://localhost:5173"
     - "http://127.0.0.1:5173"

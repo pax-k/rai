@@ -38,7 +38,22 @@ export function createDemoBackendHandler(opts: DemoBackendOptions): (req: Reques
     }
 
     if (req.method === "POST" && (path === "/api/chat" || path === "/api/completions")) {
-      const body = (await req.json()) as Record<string, unknown>;
+      let body: Record<string, unknown>;
+      try {
+        const parsed = await req.json();
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          return new Response(JSON.stringify({ error: { message: "Request body must be a JSON object." } }), {
+            status: 400,
+            headers: { "Content-Type": "application/json; charset=utf-8" },
+          });
+        }
+        body = parsed as Record<string, unknown>;
+      } catch {
+        return new Response(JSON.stringify({ error: { message: "Malformed JSON request body." } }), {
+          status: 400,
+          headers: { "Content-Type": "application/json; charset=utf-8" },
+        });
+      }
       const enc = new TextEncoder();
 
       try {
@@ -105,7 +120,7 @@ export function createDemoBackendHandler(opts: DemoBackendOptions): (req: Reques
   };
 }
 
-async function toWebRequest(req: IncomingMessage, port: number): Promise<Request> {
+async function toWebRequest(req: IncomingMessage, port: number, signal: AbortSignal): Promise<Request> {
   const url = new URL(req.url ?? "/", `http://${req.headers.host ?? `127.0.0.1:${port}`}`);
   const headers = new Headers();
   for (const [k, v] of Object.entries(req.headers)) {
@@ -119,10 +134,10 @@ async function toWebRequest(req: IncomingMessage, port: number): Promise<Request
     const merged = Buffer.concat(chunks);
     body = new Uint8Array(merged.buffer.slice(merged.byteOffset, merged.byteOffset + merged.byteLength));
   }
-  return new Request(url, { method: req.method, headers, body });
+  return new Request(url, { method: req.method, headers, body, signal });
 }
 
-async function sendWebResponse(webRes: Response, res: ServerResponse): Promise<void> {
+async function sendWebResponse(webRes: Response, res: ServerResponse, signal: AbortSignal): Promise<void> {
   res.statusCode = webRes.status;
   webRes.headers.forEach((v, k) => res.setHeader(k, v));
   if (!webRes.body) {
@@ -130,15 +145,22 @@ async function sendWebResponse(webRes: Response, res: ServerResponse): Promise<v
     return;
   }
   const reader = webRes.body.getReader();
+  const onAbort = () => {
+    void reader.cancel().catch(() => {});
+  };
+  signal.addEventListener("abort", onAbort, { once: true });
   try {
     while (true) {
       const { value, done } = await reader.read();
-      if (done) break;
+      if (done || res.writableEnded || res.destroyed) break;
       res.write(Buffer.from(value));
     }
+  } catch {
+    // Client closed stream mid-response.
   } finally {
+    signal.removeEventListener("abort", onAbort);
     reader.releaseLock();
-    res.end();
+    if (!res.writableEnded) res.end();
   }
 }
 
@@ -150,8 +172,25 @@ if (isMain) {
   const handler = createDemoBackendHandler({ apiBaseUrl, apiKey });
 
   createServer(async (req, res) => {
-    const webRes = await handler(await toWebRequest(req, port));
-    await sendWebResponse(webRes, res);
+    const abortController = new AbortController();
+    const abortOnDisconnect = () => {
+      if (!res.writableEnded) abortController.abort();
+    };
+    req.on("aborted", abortOnDisconnect);
+    res.on("close", abortOnDisconnect);
+    try {
+      const webRes = await handler(await toWebRequest(req, port, abortController.signal));
+      await sendWebResponse(webRes, res, abortController.signal);
+    } catch (err) {
+      if (!res.writableEnded && !res.destroyed) {
+        res.statusCode = 500;
+        res.setHeader("Content-Type", "application/json; charset=utf-8");
+        res.end(JSON.stringify({ error: { message: err instanceof Error ? err.message : "Internal server error" } }));
+      }
+    } finally {
+      req.off("aborted", abortOnDisconnect);
+      res.off("close", abortOnDisconnect);
+    }
   }).listen(port, "127.0.0.1", () => {
     console.log(`Rai demo server listening on http://127.0.0.1:${port} -> ${apiBaseUrl}`);
   });

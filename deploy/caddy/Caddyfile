@@ -12,7 +12,7 @@
     }
 
     # Never expose internal Prometheus metrics to the public internet.
-    @metrics path /metrics
+    @metrics path /metrics /metrics/*
     respond @metrics 403
 
     reverse_proxy api:8787 {

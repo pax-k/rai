@@ -15,7 +15,7 @@ export class ClientWorkerTransport implements InferenceTransport {
 
   constructor(
     private readonly models: TransportModel[],
-    private readonly transformersCdn = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3",
+    private readonly transformersCdn = "https://cdn.jsdelivr.net/npm/@huggingface/transformers@3.5.1",
   ) {}
 
   async listModels(): Promise<TransportModel[]> {

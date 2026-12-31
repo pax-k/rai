@@ -49,6 +49,20 @@ function openAIError(
   return jsonResponse({ error: { message, type, param, code } }, status, extraHeaders);
 }
 
+function resolveCorsOrigins(config: ServeConfig, env: Record<string, string | undefined>): string[] {
+  if (config.server.cors_origins_env) {
+    const raw = env[config.server.cors_origins_env];
+    if (raw) {
+      const parsed = raw
+        .split(",")
+        .map((o) => o.trim())
+        .filter(Boolean);
+      if (parsed.length > 0) return parsed;
+    }
+  }
+  return config.server.cors_origins;
+}
+
 function corsHeaders(req: Request, allowedOrigins: string[]): Record<string, string> {
   const origin = req.headers.get("origin");
   if (!origin || allowedOrigins.length === 0) return {};
@@ -300,7 +314,7 @@ export function createGatewayHandler(
     const startMs = now();
     const url = new URL(req.url);
     const path = url.pathname.replace(/\/+$/, "") || "/";
-    const cors = corsHeaders(req, config.server.cors_origins);
+    const cors = corsHeaders(req, resolveCorsOrigins(config, env));
 
     if (req.method === "OPTIONS") {
       return new Response(null, { status: 204, headers: cors });
@@ -344,7 +358,7 @@ export function createGatewayHandler(
     // Rate limit per API key (or client IP when anonymous).
     const clientIp = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
     const rlScope: "key" | "ip" = token ? "key" : "ip";
-    const rlKey = token ? `key:${token.slice(0, 12)}` : `ip:${clientIp}`;
+    const rlKey = token ? `key:${(await sha256Hex(token)).slice(0, 16)}` : `ip:${clientIp}`;
     const rl = await rateLimiter.consume(rlKey);
     const rlHeaders: Record<string, string> = {
       ...cors,

@@ -119,6 +119,12 @@ def build_server_safetensors(
     if tpl.is_file() and not (target_dir / "chat_template.jinja").is_file():
         shutil.copy2(tpl, target_dir / "chat_template.jinja")
 
+    if cfg.tokenizer and not (target_dir / "tokenizer.json").is_file():
+        tok_src = Path(cfg.tokenizer)
+        tok_file = tok_src / "tokenizer.json" if tok_src.is_dir() else tok_src
+        if tok_file.is_file():
+            shutil.copy2(tok_file, target_dir / "tokenizer.json")
+
     return sorted(p for p in target_dir.rglob("*") if p.is_file())
 
 
@@ -127,8 +133,9 @@ import importlib.util, pathlib, sys
 script_path = pathlib.Path(sys.argv[1]).resolve()
 sys.path.insert(0, str(script_path.parent))
 def _patch_mod(mod):
+    patched = False
     for obj in vars(mod).values():
-        if isinstance(obj, type) and hasattr(obj, "get_vocab_base_pre"):
+        if isinstance(obj, type) and "get_vocab_base_pre" in obj.__dict__:
             orig = obj.get_vocab_base_pre
             def _wrapped(self, tokenizer, _orig=orig):
                 try:
@@ -136,18 +143,17 @@ def _patch_mod(mod):
                 except NotImplementedError:
                     return "qwen2"
             obj.get_vocab_base_pre = _wrapped
-            return True
-    return False
+            patched = True
+    return patched
 spec = importlib.util.spec_from_file_location("convert_hf_to_gguf", script_path)
 mod = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(mod)
-patched = _patch_mod(mod)
-if not patched:
-    try:
-        import conversion.base as _cb
-        _patch_mod(_cb)
-    except ImportError:
-        pass
+_patch_mod(mod)
+try:
+    import conversion.base as _cb
+    _patch_mod(_cb)
+except ImportError:
+    pass
 sys.argv = [str(script_path), *sys.argv[2:]]
 mod.main()
 """.strip()
@@ -203,25 +209,27 @@ def build_edge_gguf(
     else:
         f16_tmp = target_dir / f"{stem}-f16.gguf"
         out_gguf = target_dir / f"{stem}-{gguf_type.lower()}.gguf"
-        conv = runner(
-            _gguf_convert_cmd(convert_script, source_dir, f16_tmp, "f16"),
-            check=False,
-            text=True,
-            capture_output=True,
-        )
-        if conv.returncode != 0:
-            raise RuntimeError(f"convert_hf_to_gguf.py failed ({conv.returncode}): {conv.stderr.strip()}")
+        try:
+            conv = runner(
+                _gguf_convert_cmd(convert_script, source_dir, f16_tmp, "f16"),
+                check=False,
+                text=True,
+                capture_output=True,
+            )
+            if conv.returncode != 0:
+                raise RuntimeError(f"convert_hf_to_gguf.py failed ({conv.returncode}): {conv.stderr.strip()}")
 
-        quant_bin = (
-            str(Path(llama_dir) / "build/bin/llama-quantize")
-            if llama_dir and (Path(llama_dir) / "build/bin/llama-quantize").is_file()
-            else (shutil.which("llama-quantize") or "llama-quantize")
-        )
-        qres = runner([quant_bin, str(f16_tmp), str(out_gguf), gguf_type], check=False, text=True, capture_output=True)
-        if qres.returncode != 0:
-            raise RuntimeError(f"llama-quantize failed ({qres.returncode}): {qres.stderr.strip()}")
-        if f16_tmp.is_file():
-            f16_tmp.unlink()
+            quant_bin = (
+                str(Path(llama_dir) / "build/bin/llama-quantize")
+                if llama_dir and (Path(llama_dir) / "build/bin/llama-quantize").is_file()
+                else (shutil.which("llama-quantize") or "llama-quantize")
+            )
+            qres = runner([quant_bin, str(f16_tmp), str(out_gguf), gguf_type], check=False, text=True, capture_output=True)
+            if qres.returncode != 0:
+                raise RuntimeError(f"llama-quantize failed ({qres.returncode}): {qres.stderr.strip()}")
+        finally:
+            if f16_tmp.is_file():
+                f16_tmp.unlink()
 
     is_chat = "instruct" in cfg.name.lower() or "chat" in cfg.name.lower()
     write_ollama_modelfile(out_gguf.name, target_dir, is_chat=is_chat)
