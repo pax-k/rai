@@ -1,0 +1,125 @@
+"""End-to-end offline worker lifecycle tests against an in-process coordinator (ADR 0010)."""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from rai.compute.coordinator import CoordinatorSettings, create_app
+from rai.compute.hf_proxy import HfUploadProxy
+from rai.compute.lighthouse import LighthouseManager
+from rai.compute.schema import GpuDevice
+from rai.compute.store import ComputeStore
+from rai.compute.worker import WorkerAgent
+
+ADMIN_TOKEN = "rai_adm_worker_test_token_99999"
+
+
+def test_worker_executes_standalone_smoke_and_uploads_artifact(tmp_path: Path):
+    store = ComputeStore(tmp_path / "state.db")
+    lighthouse = LighthouseManager(advertise_host="100.64.0.1", dry_run=True)
+    hf_proxy = HfUploadProxy(dry_run=True)
+    app = create_app(
+        store=store,
+        lighthouse=lighthouse,
+        hf_proxy=hf_proxy,
+        settings=CoordinatorSettings(
+            admin_token=ADMIN_TOKEN,
+            artifacts_dir=tmp_path / "coord_artifacts",
+            enable_reaper=False,
+        ),
+    )
+    client = TestClient(app)
+    try:
+        admin_h = {"Authorization": f"Bearer {ADMIN_TOKEN}"}
+        vol = client.post("/v1/admin/volunteers", headers=admin_h, json={"display_name": "dev-gpu"}).json()
+        job = client.post(
+            "/v1/admin/jobs",
+            headers=admin_h,
+            json={"kind": "smoke", "payload": {"message": "hello-community"}, "min_vram_gb": 0, "min_gpus": 0},
+        ).json()
+
+        agent = WorkerAgent(
+            coordinator_url="http://testserver",
+            worker_token=vol["worker_token"],
+            cache_dir=tmp_path / "worker_cache",
+            gpus=[GpuDevice(index=0, name="RTX 4090", vram_mb=24576)],
+            tailscale_ip="100.64.0.55",
+            hostname="dev-box",
+            client=client,  # type: ignore[arg-type]
+        )
+        assert agent.run_once() is True
+        assert agent.run_once() is False
+
+        finished = store.get_job(job["id"])
+        assert finished is not None
+        assert finished.status == "completed"
+
+        artifacts = store.list_artifacts(job_id=job["id"])
+        rel_paths = {a.rel_path for a in artifacts}
+        assert "smoke_result.json" in rel_paths
+        stored_json = json.loads((tmp_path / "coord_artifacts" / job["id"] / "smoke_result.json").read_text())
+        assert stored_json["ok"] is True
+        assert stored_json["message"] == "hello-community"
+    finally:
+        store.close()
+
+
+def test_worker_dry_run_diloco_replica_generates_torchrun_and_uploads_toml(tmp_path: Path):
+    store = ComputeStore(tmp_path / "state.db")
+    lighthouse = LighthouseManager(advertise_host="100.64.0.10", dry_run=True)
+    hf_proxy = HfUploadProxy(dry_run=True)
+    app = create_app(
+        store=store,
+        lighthouse=lighthouse,
+        hf_proxy=hf_proxy,
+        settings=CoordinatorSettings(
+            admin_token=ADMIN_TOKEN,
+            artifacts_dir=tmp_path / "coord_artifacts",
+            enable_reaper=False,
+        ),
+    )
+    client = TestClient(app)
+    try:
+        admin_h = {"Authorization": f"Bearer {ADMIN_TOKEN}"}
+        vol = client.post("/v1/admin/volunteers", headers=admin_h, json={"display_name": "diloco-node"}).json()
+        sw = client.post(
+            "/v1/admin/swarms",
+            headers=admin_h,
+            json={
+                "run_id": "rai-150m-smoke",
+                "shape": "150m",
+                "hf_stream_prefix": "streams/exp2",
+                "group_size": 2,
+                "min_replica_size": 1,
+                "sync_steps": 25,
+                "steps": 100,
+            },
+        )
+        assert sw.status_code == 200
+
+        agent = WorkerAgent(
+            coordinator_url="http://testserver",
+            worker_token=vol["worker_token"],
+            cache_dir=tmp_path / "worker_cache",
+            gpus=[GpuDevice(index=0, name="RTX 3090", vram_mb=24576)],
+            tailscale_ip="100.64.0.77",
+            hostname="volunteer-rig",
+            dry_run=True,
+            client=client,  # type: ignore[arg-type]
+        )
+        assert agent.run_once() is True
+
+        jobs = store.list_jobs(swarm_id="rai-150m-smoke")
+        completed = [j for j in jobs if j.status == "completed"]
+        assert len(completed) == 1
+        jid = completed[0].id
+        plan = json.loads((tmp_path / "coord_artifacts" / jid / "dry_run_plan.json").read_text())
+        assert plan["kind"] == "diloco_replica"
+        assert "--fault_tolerance.replica_id" in plan["argv"]
+        assert plan["env"]["TORCHFT_LIGHTHOUSE"] == "http://100.64.0.10:29510"
+        assert plan["env"]["GLOO_SOCKET_IFNAME"] == "tailscale0"
+    finally:
+        store.close()

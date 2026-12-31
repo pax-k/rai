@@ -1,0 +1,18 @@
+#cloud-config
+# Optional zero-touch cloud-init userdata for an Ubuntu 24.04 LTS Coordinator VPS (Hetzner / OVH / DO).
+# Replace REPLACE_WITH_* placeholders in your cloud provider UI — never commit real secrets to git.
+
+package_update: true
+package_upgrade: true
+packages:
+  - curl
+  - git
+  - ca-certificates
+
+runcmd:
+  - |
+    curl -fsSL https://raw.githubusercontent.com/pax-k/rai/main/deploy/compute/provision-vps.sh -o /root/provision-vps.sh
+    chmod +x /root/provision-vps.sh
+    COORD_DOMAIN="REPLACE_WITH_COORD_DOMAIN" \
+    TS_AUTHKEY_COORD="REPLACE_WITH_TS_AUTHKEY_COORD" \
+    bash /root/provision-vps.sh

@@ -32,7 +32,14 @@ posttrain = [
     "trl>=0.15.0",
 ]
 export = [
-    "optimum[onnxruntime]>=1.24.0",
+    "onnxruntime-genai>=0.7.0",
+]
+compute = [
+    "fastapi>=0.115.0",
+    "httpx>=0.28.0",
+    "python-multipart>=0.0.20",
+    "tomli-w>=1.2.0",
+    "uvicorn[standard]>=0.32.0",
 ]
 
 [build-system]
@@ -41,14 +48,19 @@ build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "fastapi>=0.115.0",
+    "httpx>=0.28.0",
     "hypothesis>=6.179.0",
     "pytest>=9.2.0",
+    "python-multipart>=0.0.20",
     "ruff>=0.17.8",
+    "tomli-w>=1.2.0",
+    "uvicorn[standard]>=0.32.0",
 ]
 
 [tool.ruff]
 line-length = 120
-exclude = ["train/.nanotron", "notebooks"]
+exclude = ["train/.nanotron", "compute/.torchtitan", "notebooks"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B"]

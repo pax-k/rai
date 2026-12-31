@@ -139,7 +139,8 @@ rai/
 │   ├── train.py              # train BPE candidates
 │   ├── heldout.py            # build the held-out set for the gate
 │   └── chars_per_token.py    # gate report: chars per token per domain, vs baselines, with intervals
-├── train/                    # nanotron configs and launch scripts (to write)
+├── train/                    # nanotron configs and launch scripts
+├── compute/                  # community GPU coordinator, worker, operator CLI, TorchTitan+TorchFT launcher
 ├── eval/
 │   ├── suites.yaml           # Romanian and English suites
 │   ├── run.py                # runner on lm-evaluation-harness
@@ -334,9 +335,10 @@ run on the cluster. More in [notebooks/README.md](notebooks/README.md).
 | [strategy.md](docs/strategy.md) | Full strategy: scaling, costs, capabilities, post-training, governance, risks |
 | [architecture-benchmark.md](docs/architecture-benchmark.md) | 1B/3B/8B architecture benchmark vs. top open models, scientific papers, `X9` ablations and `U2` scale-up checklist |
 | [inference-infrastructure.md](docs/inference-infrastructure.md) | Inference serving architecture, KV-cache sizing across 150M–8B, AI gateway comparison, and live `150m-base` runbook ([deploy/README.md](deploy/README.md), [ADR 0009](docs/adr/0009-inference-infrastructure.md)) |
+| [compute-network.md](docs/compute-network.md) | Community GPU compute network: Ubuntu 24.04 VPS provisioning, Tailscale ACLs, sole-operator CLI, Docker worker onboarding, and `torchft` + `torchtitan` DiLoCo ([plan](docs/plan/community-compute.md), [ADR 0010](docs/adr/0010-community-compute-and-diloco.md)) |
 | [roadmap.md](docs/roadmap.md) | Technical roadmap: phases, specs, milestones and the critical path |
 | [plan/prototype-2027.md](docs/plan/prototype-2027.md) | Prototype plan: six workstreams, nine experiments, the April validation |
-| [adr/](docs/adr/README.md) | One architecture decision record per choice (0001–0008) |
+| [adr/](docs/adr/README.md) | One architecture decision record per choice (0001–0010) |
 | [decisions/log.md](docs/decisions/log.md) | Every decision with the options weighed, the evidence and what would reopen it |
 | [decisions/sources.md](docs/decisions/sources.md) | Sources behind the decision log |
 | [diagrams.md](docs/diagrams.md) | End-to-end master blueprint (executive + granular per-ID) and all architecture/timeline diagrams, in Mermaid |

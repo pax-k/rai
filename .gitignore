@@ -16,4 +16,7 @@ node_modules/
 dist/
 .env.local
 deploy/.env
+deploy/compute/.env
+compute/.torchtitan/
+compute/.venv/
 eval/private/

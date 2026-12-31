@@ -1,0 +1,46 @@
+{
+  "tagOwners": {
+    "tag:rai-operator": ["autogroup:admin"],
+    "tag:rai-coord": ["autogroup:admin"],
+    "tag:rai-worker": ["autogroup:admin"]
+  },
+  "acls": [
+    {
+      "action": "accept",
+      "src": ["tag:rai-operator"],
+      "dst": ["tag:rai-coord:*", "tag:rai-worker:*"]
+    },
+    {
+      "action": "accept",
+      "src": ["tag:rai-worker"],
+      "dst": [
+        "tag:rai-coord:443",
+        "tag:rai-coord:8788",
+        "tag:rai-coord:29510-29599"
+      ]
+    },
+    {
+      "action": "accept",
+      "src": ["tag:rai-worker"],
+      "dst": [
+        "tag:rai-worker:29500-29600"
+      ]
+    }
+  ],
+  "tests": [
+    {
+      "src": "tag:rai-worker",
+      "accept": [
+        "tag:rai-coord:443",
+        "tag:rai-coord:29510",
+        "tag:rai-worker:29510"
+      ],
+      "deny": [
+        "tag:rai-coord:22",
+        "tag:rai-worker:22",
+        "tag:rai-operator:22",
+        "tag:rai-operator:443"
+      ]
+    }
+  ]
+}

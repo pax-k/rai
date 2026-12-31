@@ -1,0 +1,58 @@
+"""Run the pull-based community GPU worker daemon (ADR 0010).
+
+Usage:
+    RAI_COORDINATOR=https://coord.yourdomain.ro RAI_WORKER_TOKEN=rai_w_... \
+        uv run python compute/worker.py [--cache-dir /cache] [--once] [--dry-run]
+"""
+
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+from pathlib import Path
+
+from rai.compute.worker import WorkerAgent
+
+
+def main(argv: list[str] | None = None) -> int:
+    ap = argparse.ArgumentParser(description="Rai Community Compute Worker Agent")
+    ap.add_argument("--coordinator", default=os.environ.get("RAI_COORDINATOR", ""))
+    ap.add_argument("--token", default=os.environ.get("RAI_WORKER_TOKEN", ""))
+    ap.add_argument("--cache-dir", type=Path, default=Path(os.environ.get("RAI_CACHE_DIR", "/cache")))
+    ap.add_argument("--gpu-tier", default=os.environ.get("RAI_GPU_TIER", "default"))
+    ap.add_argument("--gloo-ifname", default=os.environ.get("GLOO_SOCKET_IFNAME", "tailscale0"))
+    ap.add_argument("--poll-interval", type=float, default=10.0)
+    ap.add_argument("--heartbeat-interval", type=float, default=30.0)
+    ap.add_argument("--once", action="store_true", help="Claim and run at most one job, then exit")
+    ap.add_argument("--dry-run", action="store_true", help="Generate execution plans without running heavy workloads")
+    args = ap.parse_args(argv)
+
+    if not args.coordinator:
+        print("error: set RAI_COORDINATOR or pass --coordinator", file=sys.stderr)
+        return 2
+    if not args.token:
+        print("error: set RAI_WORKER_TOKEN or pass --token", file=sys.stderr)
+        return 2
+
+    agent = WorkerAgent(
+        coordinator_url=args.coordinator,
+        worker_token=args.token,
+        cache_dir=args.cache_dir,
+        gpu_tier=args.gpu_tier,
+        poll_interval_seconds=args.poll_interval,
+        heartbeat_interval_seconds=args.heartbeat_interval,
+        gloo_ifname=args.gloo_ifname,
+        dry_run=args.dry_run,
+    )
+    if args.once:
+        did_work = agent.run_once()
+        print("completed 1 job" if did_work else "no eligible jobs queued")
+        return 0
+
+    agent.run_forever()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

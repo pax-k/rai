@@ -1,0 +1,71 @@
+# Rai Community Compute Control Plane (ADR 0010).
+# Run on the Ubuntu 24.04 Coordinator VPS via systemd or:
+#   docker compose -f deploy/compute/docker-compose.coordinator.yml --env-file deploy/compute/.env up -d
+#
+# Uses host networking so:
+# - Caddy binds :80/:443 for automatic Let's Encrypt TLS
+# - Coordinator API binds strictly to 127.0.0.1:8788 (proxied by Caddy)
+# - torchft Lighthouse processes bind strictly to RAI_TAILSCALE_IP:29510-29599 (private Tailscale mesh only)
+
+services:
+  coordinator:
+    build:
+      context: ../..
+      dockerfile: deploy/compute/coordinator.Dockerfile
+    image: ghcr.io/rai-llm/rai-coordinator:latest
+    container_name: rai-coordinator
+    restart: unless-stopped
+    network_mode: host
+    env_file:
+      - .env
+    environment:
+      RAI_COORD_HOST: "127.0.0.1"
+      RAI_COORD_PORT: "8788"
+      RAI_DB_PATH: "/data/state.db"
+      RAI_ARTIFACTS_DIR: "/data/artifacts"
+    volumes:
+      - /var/lib/rai-coordinator:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8788/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  caddy:
+    image: caddy:2.9-alpine
+    container_name: rai-coordinator-caddy
+    restart: unless-stopped
+    network_mode: host
+    depends_on:
+      coordinator:
+        condition: service_healthy
+    environment:
+      COORD_DOMAIN: "${COORD_DOMAIN:-localhost}"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+  mlflow:
+    image: ghcr.io/mlflow/mlflow:v2.21.3
+    container_name: rai-mlflow
+    profiles: ["mlflow"]
+    restart: unless-stopped
+    network_mode: host
+    command:
+      - mlflow
+      - server
+      - --host
+      - "${RAI_TAILSCALE_IP:-127.0.0.1}"
+      - --port
+      - "5000"
+      - --backend-store-uri
+      - "sqlite:////mlflow/mlflow.db"
+      - --default-artifact-root
+      - "/mlflow/artifacts"
+    volumes:
+      - /var/lib/rai-coordinator/mlflow:/mlflow
+
+volumes:
+  caddy_data:
+  caddy_config:

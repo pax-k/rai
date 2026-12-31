@@ -1,0 +1,53 @@
+"""Rai community compute network (`torchft` + `torchtitan` + sole-operator VPS coordinator, ADR 0010)."""
+
+from __future__ import annotations
+
+from rai.compute.schema import (
+    ArtifactRecord,
+    DilocoReplicaPayload,
+    EvalJobPayload,
+    GpuDevice,
+    JobCreateRequest,
+    JobInfo,
+    JobKind,
+    JobReportRequest,
+    JobStatus,
+    NanotronJobPayload,
+    PosttrainJobPayload,
+    SmokeJobPayload,
+    SwarmCreateRequest,
+    SwarmInfo,
+    SwarmStatus,
+    TorchTitanJobPayload,
+    VolunteerCreatedResponse,
+    VolunteerCreateRequest,
+    VolunteerInfo,
+    WorkerHeartbeatRequest,
+    WorkerInfo,
+    WorkerRegisterRequest,
+)
+
+__all__ = [
+    "ArtifactRecord",
+    "DilocoReplicaPayload",
+    "EvalJobPayload",
+    "GpuDevice",
+    "JobCreateRequest",
+    "JobInfo",
+    "JobKind",
+    "JobReportRequest",
+    "JobStatus",
+    "NanotronJobPayload",
+    "PosttrainJobPayload",
+    "SmokeJobPayload",
+    "SwarmCreateRequest",
+    "SwarmInfo",
+    "SwarmStatus",
+    "TorchTitanJobPayload",
+    "VolunteerCreateRequest",
+    "VolunteerCreatedResponse",
+    "VolunteerInfo",
+    "WorkerHeartbeatRequest",
+    "WorkerInfo",
+    "WorkerRegisterRequest",
+]

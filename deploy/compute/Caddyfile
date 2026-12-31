@@ -1,0 +1,29 @@
+# Automatic TLS reverse proxy for Rai Community Compute Coordinator (ADR 0010).
+# Set COORD_DOMAIN=localhost for local HTTP testing or COORD_DOMAIN=coord.yourdomain.ro for Let's Encrypt HTTPS.
+
+{$COORD_DOMAIN:localhost} {
+    encode zstd gzip
+
+    header {
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "DENY"
+        Referrer-Policy "no-referrer"
+        -Server
+    }
+
+    # Never expose internal Prometheus metrics on the public internet (matches ADR 0009).
+    @metrics path /metrics
+    respond @metrics 403
+
+    request_body {
+        max_size 512MB
+    }
+
+    reverse_proxy 127.0.0.1:8788 {
+        flush_interval -1
+        transport http {
+            read_timeout 300s
+            write_timeout 300s
+        }
+    }
+}
