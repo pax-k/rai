@@ -9,6 +9,9 @@ seed: 0
 max_passes: 4
 shuffle_buffer_docs: 50000
 heldout: [eval/tokenizer, artifacts/heldout]
+heldout_files:
+  - corpora/other_150m/code/heldout.jsonl
+  - corpora/other_150m/maths/heldout.jsonl
 sources:
   # The main stage's ro_web + ro_institutional; the institutional source does not exist yet.
   ro_web:

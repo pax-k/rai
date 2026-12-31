@@ -32,6 +32,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--workers", type=int, default=None,
                     help="CPU workers for pass-0 held-out exclusion (default: min(8, cpus) with fork)")
     ap.add_argument("--overwrite", action="store_true", help="replace an existing --out")
+    ap.add_argument(
+        "--release",
+        action="store_true",
+        help="require every source to be licence-verified in config and docs/inventory/licences.yaml",
+    )
     args = ap.parse_args(argv)
     if args.out.exists() and not args.overwrite:
         print(f"error: {args.out} exists; pass --overwrite to replace it", file=sys.stderr)
@@ -39,7 +44,7 @@ def main(argv: list[str] | None = None) -> int:
     workers = _default_workers() if args.workers is None else args.workers
     cfg = yaml.safe_load(args.config.read_text())
     try:
-        m = build_stream(cfg, args.out, cfg_path=args.config, workers=workers)
+        m = build_stream(cfg, args.out, cfg_path=args.config, workers=workers, release=args.release)
     except (StreamError, HeldoutError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

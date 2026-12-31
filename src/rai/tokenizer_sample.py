@@ -24,7 +24,7 @@ from pathlib import Path
 from rai.io import expand
 from rai.manifest import file_sha256, git_commit
 from rai.steps import stable_fraction
-from rai.text import mask_cnp, ngram_words, normalize
+from rai.text import fold_diacritics, mask_cnp, ngram_words, normalize
 
 # --- Reading ----------------------------------------------------------------
 
@@ -388,9 +388,17 @@ class HeldoutExcluder:
     uses those words. Words are compared after normalisation and case folding.
     """
 
-    def __init__(self, heldout_texts: Iterable[str], n: int = 13, min_words: int = 6):
+    def __init__(
+        self,
+        heldout_texts: Iterable[str],
+        n: int = 13,
+        min_words: int = 6,
+        *,
+        diacritic_folded: bool = True,
+    ):
         self._n = n
         self._min_words = min_words
+        self._diacritic_folded = diacritic_folded
         self._n_grams: set[tuple[str, ...]] = set()
         # Exact necessary-condition prefilter for length-n matching (pigeonhole principle): any length-n
         # window [i, i+n) contains a length-4 sub-window starting at some multiple of stride = n - 3.
@@ -406,7 +414,7 @@ class HeldoutExcluder:
         seen_short: set[tuple[str, ...]] = set()
 
         for t in heldout_texts:
-            words = ngram_words(t)
+            words = self._extract_words(t)
             nw = len(words)
             if not nw:
                 continue
@@ -427,8 +435,11 @@ class HeldoutExcluder:
                 self._short_exact.add(tuple(words))
         self._short_anchors = frozenset(self._short_by_anchor)
 
+    def _extract_words(self, text: str) -> list[str]:
+        return ngram_words(fold_diacritics(text)) if self._diacritic_folded else ngram_words(text)
+
     def __call__(self, text: str) -> bool:
-        words = ngram_words(text)
+        words = self._extract_words(text)
         nw = len(words)
         if not nw:
             return False

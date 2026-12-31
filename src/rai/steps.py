@@ -21,6 +21,7 @@ from rai.text import (
     is_degenerate_vocab,
     line_reject_reason,
     mask_cnp,
+    mask_pii,
     ngram_words,
     normalize,
     punctuation_stats,
@@ -222,6 +223,28 @@ class CNPMasker(PipelineStep):
             if n:
                 self.stat_update("docs_with_cnp")
                 self.stat_update("cnps_masked", value=n)
+            yield doc
+
+
+class RomanianPIIMasker(PipelineStep):
+    """Mask Romanian PII (IBAN, CNP, e-mail, phone) using rai.text.mask_pii (D6).
+
+    Runs in the prepare stage so no later output (including removed/) holds raw PII.
+    """
+
+    name = "🇷🇴 Romanian PII masker"
+    type = "✂️ - FORMAT"
+
+    def run(self, data: DocumentsPipeline, rank: int = 0, world_size: int = 1) -> DocumentsPipeline:
+        for doc in data:
+            with self.track_time():
+                doc.text, counts = mask_pii(doc.text)
+            self.stat_update("total")
+            if any(counts.values()):
+                self.stat_update("docs_with_pii")
+            for kind, n in counts.items():
+                if n:
+                    self.stat_update(f"{kind}_masked", value=n)
             yield doc
 
 

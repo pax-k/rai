@@ -26,12 +26,16 @@ class HtmlExtractor(PipelineStep):
 
         for doc in data:
             self.stat_update("total")
-            extracted = trafilatura.extract(
-                doc.text,
-                include_tables=self.include_tables,
-                favor_recall=self.favor_recall,
-                include_comments=False,
-            )
+            try:
+                extracted = trafilatura.extract(
+                    doc.text,
+                    include_tables=self.include_tables,
+                    favor_recall=self.favor_recall,
+                    include_comments=False,
+                )
+            except Exception:
+                self.stat_update("extraction_error")
+                continue
             if not extracted or not extracted.strip():
                 self.stat_update("empty_extraction")
                 continue
@@ -60,8 +64,12 @@ class PdfExtractor(PipelineStep):
             if not pdf_path:
                 self.stat_update("missing_pdf_path")
                 continue
-            res = converter.convert(str(pdf_path))
-            text = res.document.export_to_markdown()
+            try:
+                res = converter.convert(str(pdf_path))
+                text = res.document.export_to_markdown()
+            except Exception:
+                self.stat_update("extraction_error")
+                continue
             if not text or not text.strip():
                 self.stat_update("empty_extraction")
                 continue
@@ -94,7 +102,7 @@ def check_diacritic_survival(
         rc, _ = diacritic_letter_counts(normalize(ref))
         ec, _ = diacritic_letter_counts(normalize(ext))
         ref_total += sum(rc.values())
-        ext_total += min(sum(ec.values()), sum(rc.values()))
+        ext_total += sum(min(ec[k], rc[k]) for k in rc)
     rate = (ext_total / ref_total) if ref_total else 1.0
     return DiacriticSurvivalReport(
         docs=len(extracted_texts),

@@ -11,19 +11,19 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
-from rai.text import line_reject_reason
+from rai.steps import LineFilter
 
 
-def evaluate_line_filter(gold_rows: list[dict]) -> dict:
-    """Measure precision/recall of rai.text.line_reject_reason against labelled gold rows."""
+def evaluate_line_filter(gold_rows: list[dict], *, min_doc_chars: int = 200) -> dict:
+    """Measure precision/recall of rai.steps.LineFilter against labelled gold rows."""
+    lf = LineFilter(min_doc_chars=min_doc_chars)
     tp = fp = fn = tn = 0
     by_slice: dict[str, dict[str, int]] = defaultdict(lambda: {"tp": 0, "fp": 0, "fn": 0, "tn": 0})
     for row in gold_rows:
         text = str(row["text"])
         gold_keep = bool(row["keep"])
-        lines = text.splitlines() or [text]
-        kept_lines = [ln for ln in lines if line_reject_reason(ln) is None]
-        pred_keep = bool(kept_lines)
+        cleaned, _, _, _ = lf.clean(text)
+        pred_keep = len(cleaned) >= lf.min_doc_chars
         sl = str(row.get("slice", "all"))
         if pred_keep and gold_keep:
             tp += 1
@@ -53,10 +53,11 @@ def evaluate_line_filter(gold_rows: list[dict]) -> dict:
 def main(argv: list[str] | None = None) -> None:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("gold_jsonl", type=Path)
+    ap.add_argument("--min-doc-chars", type=int, default=200)
     ap.add_argument("--out", type=Path, default=None)
     args = ap.parse_args(argv)
     rows = [json.loads(ln) for ln in args.gold_jsonl.read_text(encoding="utf-8").splitlines() if ln.strip()]
-    report = evaluate_line_filter(rows)
+    report = evaluate_line_filter(rows, min_doc_chars=args.min_doc_chars)
     text = json.dumps(report, indent=2) + "\n"
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)

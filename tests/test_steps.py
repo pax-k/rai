@@ -157,3 +157,75 @@ def test_iter_items_joins_fields(tmp_path):
     f = tmp_path / "items.jsonl"
     f.write_text(json.dumps({"question": "Capitala?", "choices": ["Iași", "București"], "answer": "B"}) + "\n")
     assert list(iter_items([str(f)], ["question", "choices", "answer"])) == ["Capitala? Iași București B"]
+
+
+def test_romanian_pii_masker_step_and_cnp_masker_compat():
+    from rai.steps import CNPMasker, RomanianPIIMasker
+    from rai.text import CNP_PLACEHOLDER, EMAIL_PLACEHOLDER, PHONE_PLACEHOLDER
+
+    doc = Document(text="CNP 1900101401233, email a@b.ro, tel 0722 12 34 56.", id="1", metadata={})
+    (out,) = list(RomanianPIIMasker().run(iter([doc])))
+    assert CNP_PLACEHOLDER in out.text
+    assert EMAIL_PLACEHOLDER in out.text
+    assert PHONE_PLACEHOLDER in out.text
+
+    cnp_doc = Document(text="CNP 1900101401233", id="2", metadata={})
+    (cnp_out,) = list(CNPMasker().run(iter([cnp_doc])))
+    assert CNP_PLACEHOLDER in cnp_out.text
+
+
+def test_pipeline_config_validation_and_domain_chars(tmp_path):
+    import sys
+    from pathlib import Path
+
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+    import pytest
+    import yaml
+
+    root = Path(__file__).resolve().parents[1]
+    if str(root) not in sys.path:
+        sys.path.insert(0, str(root))
+    from data.calibrate import evaluate_line_filter
+    from data.pipeline import domain_chars, validate_config
+
+    for cfg_name in ("sample.yaml", "full.yaml", "smoke.yaml", "exp1_scale.yaml"):
+        cfg = yaml.safe_load((root / "configs" / cfg_name).read_text(encoding="utf-8"))
+        validate_config(cfg)
+
+    with pytest.raises(ValueError, match="unknown top-level"):
+        validate_config({"output_dir": "out", "executor": "local", "sources": [{"name": "a", "kind": "jsonl", "path": "p"}]})
+    with pytest.raises(ValueError, match="section 'filters'"):
+        validate_config({
+            "output_dir": "out",
+            "filters": {"decontamination": {"paths": []}},
+            "sources": [{"name": "a", "kind": "jsonl", "path": "p"}],
+        })
+    with pytest.raises(ValueError, match="limit must be an integer"):
+        validate_config({
+            "output_dir": "out",
+            "sources": [{"name": "a", "kind": "hf", "dataset": "x/y", "limit": None}],
+        })
+
+    # Streaming domain_chars
+    tbl = pa.table({
+        "text": ["șase", "doi", None, "inst"],
+        "metadata": [
+            {"domain": "a.ro", "source": "web"},
+            {"domain": "a.ro", "source": "web"},
+            {"domain": "b.ro", "source": "web"},
+            {"domain": "gov.ro", "source": "ro_institutional"},
+        ],
+    })
+    pq.write_table(tbl, tmp_path / "part.parquet")
+    counts, total = domain_chars(tmp_path, exempt_sources={"ro_institutional"})
+    assert counts == {"a.ro": 7, "b.ro": 0}
+    assert total == 11
+
+    # Calibrate evaluate_line_filter respects LineFilter().clean + min_doc_chars
+    long_prose = "Consiliul local a aprobat ieri bugetul pentru reabilitarea școlilor din județ. " * 4
+    rep = evaluate_line_filter([
+        {"text": long_prose, "keep": True, "slice": "prose"},
+        {"text": "\n\nAcasă\n", "keep": False, "slice": "junk"},
+    ])
+    assert rep["overall"]["tp"] == 1 and rep["overall"]["tn"] == 1 and rep["overall"]["f1"] == 1.0

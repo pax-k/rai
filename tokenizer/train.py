@@ -138,6 +138,7 @@ def train_one_quota(
     heldout: dict,
     sources: dict,
     ro_share: float,
+    max_chars: int,
 ) -> Path:
     tok = build_tokenizer()
     trainer = trainers.BpeTrainer(
@@ -163,7 +164,7 @@ def train_one_quota(
         "quota_mode": True,
         "quotas": {s.name: s.quota for s in parts.specs},
         "min_frequency": args.min_frequency,
-        "max_chars": int(args.max_chars),
+        "max_chars": max_chars,
         "budget_chars": budget,
         "seed": None,
         "commit": git_commit(),
@@ -203,6 +204,8 @@ def main(argv: list[str] | None = None) -> None:
 
     if bool(args.quota_config) == bool(args.ro):
         sys.exit("error: give either --ro or --quota-config (not both)")
+    if args.quota_config and (args.ro_share or args.other):
+        sys.exit("error: --ro-share and --other cannot be used with --quota-config")
     if args.max_chars <= 0:
         sys.exit("error: --max-chars must be positive")
     if bool(args.heldout) == args.no_heldout:
@@ -248,7 +251,7 @@ def main(argv: list[str] | None = None) -> None:
             if budget < max_chars:
                 print(f"note: budget lowered from {max_chars:,} to {budget:,} characters so every source quota fits")
             for vs in dict.fromkeys(args.vocab_size):
-                train_one_quota(args, vs, budget, qparts, settings, held_record, sources, ro_share)
+                train_one_quota(args, vs, budget, qparts, settings, held_record, sources, ro_share, max_chars)
         except SampleError as e:
             sys.exit(f"error: {e}")
         finally:

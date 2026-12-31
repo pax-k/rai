@@ -365,7 +365,11 @@ _IBAN_CANDIDATE_RE = re.compile(
 )
 _EMAIL_RE = re.compile(r"(?<![A-Za-z0-9._%+-])[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}(?![A-Za-z0-9.-])")
 _PHONE_RO_RE = re.compile(
-    r"(?<!\d)(?:\+40|0040|0)[\s.-]?(?:7[0-9]{2}[\s.-]?\d{3}[\s.-]?\d{3}|[23]1[\s.-]?\d{3}[\s.-]?\d{4}|[23][2-6][0-9][\s.-]?\d{3}[\s.-]?\d{3})(?!\d)"
+    r"(?<!\d)(?:\+40|0040|0)[\s.-]?(?:"
+    r"7[0-9]{2}(?:[\s.-]?\d{3}[\s.-]?\d{3}|[\s.-]?\d{2}[\s.-]?\d{2}[\s.-]?\d{2})"
+    r"|[23]1[\s.-]?\d{3}[\s.-]?\d{4}"
+    r"|(?:[23][2-6][0-9]|37[0-9])(?:[\s.-]?\d{3}[\s.-]?\d{3}|[\s.-]?\d{2}[\s.-]?\d{2}[\s.-]?\d{2})"
+    r")(?!\d)"
 )
 
 
@@ -423,9 +427,9 @@ def mask_phone_ro(text: str, placeholder: str = PHONE_PLACEHOLDER) -> tuple[str,
 
 
 def mask_pii(text: str) -> tuple[str, dict[str, int]]:
-    """Mask CNPs, IBANs, e-mails, and Romanian phone numbers in safe order; return (text, counts)."""
-    out, n_cnp = mask_cnp(text)
-    out, n_iban = mask_iban(out)
+    """Mask IBANs, CNPs, e-mails, and Romanian phone numbers in safe order; return (text, counts)."""
+    out, n_iban = mask_iban(text)
+    out, n_cnp = mask_cnp(out)
     out, n_email = mask_email(out)
     out, n_phone = mask_phone_ro(out)
     return out, {"cnp": n_cnp, "iban": n_iban, "email": n_email, "phone_ro": n_phone}
@@ -446,14 +450,10 @@ def _overlaps(start: int, end: int, spans: list[PIIFinding]) -> bool:
 def find_pii(text: str) -> list[PIIFinding]:
     """Return sorted, non-overlapping Romanian PII spans (type + offsets only; never echoes raw text).
 
-    Uses the exact same validation rules and precedence as `mask_pii` (`cnp` -> `iban` -> `email` ->
+    Uses the exact same validation rules and precedence as `mask_pii` (`iban` -> `cnp` -> `email` ->
     `phone_ro`) so read-only auditors (such as `sft-quality-toolkit`) agree with `rai` masking.
     """
     findings: list[PIIFinding] = []
-
-    for m in _CNP_RE.finditer(text):
-        if is_valid_cnp(m.group()):
-            findings.append(PIIFinding("cnp", m.start(), m.end()))
 
     for m in _IBAN_CANDIDATE_RE.finditer(text):
         raw = m.group()
@@ -470,6 +470,10 @@ def find_pii(text: str) -> list[PIIFinding]:
                     break
         if span_end is not None and not _overlaps(m.start(), span_end, findings):
             findings.append(PIIFinding("iban", m.start(), span_end))
+
+    for m in _CNP_RE.finditer(text):
+        if is_valid_cnp(m.group()) and not _overlaps(m.start(), m.end(), findings):
+            findings.append(PIIFinding("cnp", m.start(), m.end()))
 
     for m in _EMAIL_RE.finditer(text):
         if not _overlaps(m.start(), m.end(), findings):

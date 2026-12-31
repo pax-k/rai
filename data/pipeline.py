@@ -28,6 +28,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+import pyarrow.compute as pc
 import pyarrow.parquet as pq
 import yaml
 from datatrove.executor import LocalPipelineExecutor
@@ -66,17 +67,105 @@ from rai.manifest import (
 )
 from rai.steps import (
     RO_STOP_WORDS,
-    CNPMasker,
     Decontaminator,
     DiacriticAnnotator,
     DomainCap,
+    LegalBoilerplateStripper,
     LexicalAnnotator,
     LineFilter,
+    ParagraphDeduplicator,
     RomanianNormalizer,
+    RomanianPIIMasker,
     StandardMetadata,
 )
 
 LANG = Languages.romanian__latn  # "ron_Latn"
+
+_ALLOWED_TOP_KEYS = frozenset({
+    "output_dir",
+    "workers",
+    "seed",
+    "lid",
+    "diacritics",
+    "lexical",
+    "dedup",
+    "paragraph_dedup",
+    "legal_boilerplate",
+    "line_filter",
+    "filters",
+    "decontamination",
+    "domain_cap",
+    "sources",
+})
+_ALLOWED_SECTION_KEYS: dict[str, frozenset[str]] = {
+    "lid": frozenset({"enabled", "backend", "threshold"}),
+    "diacritics": frozenset({"threshold", "min_letters"}),
+    "lexical": frozenset({"max_ratio", "min_words", "punct_threshold", "punct_min_chars"}),
+    "dedup": frozenset({"tasks", "num_buckets", "hashes_per_bucket", "n_grams"}),
+    "paragraph_dedup": frozenset({"enabled", "min_paragraph_chars", "min_doc_chars"}),
+    "legal_boilerplate": frozenset({"enabled", "substrings", "sources"}),
+    "line_filter": frozenset({"enabled", "min_chars", "max_nonletter", "boilerplate_max_chars", "min_doc_chars"}),
+    "filters": frozenset({"tasks", "fineweb_quality", "gopher_quality"}),
+    "decontamination": frozenset({"paths", "text_keys", "n", "min_words", "diacritic_folded"}),
+    "domain_cap": frozenset({"max_share", "max_chars", "exempt_sources", "tasks"}),
+}
+_ALLOWED_SOURCE_COMMON = frozenset({"name", "kind", "enabled", "limit", "text_key", "tasks"})
+_ALLOWED_SOURCE_BY_KIND: dict[str, frozenset[str]] = {
+    "hf": _ALLOWED_SOURCE_COMMON | frozenset({"dataset", "options", "shuffle_files"}),
+    "parquet": _ALLOWED_SOURCE_COMMON | frozenset({"path", "glob"}),
+    "jsonl": _ALLOWED_SOURCE_COMMON | frozenset({"path", "glob"}),
+}
+
+
+def validate_config(cfg: dict) -> None:
+    """Fail fast on unknown or misplaced pipeline config keys."""
+    if not isinstance(cfg, dict):
+        raise ValueError("pipeline config must be a YAML mapping")
+    errors: list[str] = []
+    unknown_top = sorted(set(cfg) - _ALLOWED_TOP_KEYS)
+    if unknown_top:
+        errors.append(f"unknown top-level config key(s): {unknown_top}")
+    if not cfg.get("output_dir"):
+        errors.append("missing required key: output_dir")
+    sources = cfg.get("sources")
+    if not isinstance(sources, list) or not sources:
+        errors.append("sources must be a non-empty list")
+    for sec, allowed in _ALLOWED_SECTION_KEYS.items():
+        val = cfg.get(sec)
+        if val is None:
+            continue
+        if not isinstance(val, dict):
+            errors.append(f"section {sec!r} must be a mapping")
+            continue
+        unknown = sorted(set(val) - allowed)
+        if unknown:
+            errors.append(f"section {sec!r} has unknown key(s): {unknown}")
+    if isinstance(sources, list):
+        for i, src in enumerate(sources):
+            if not isinstance(src, dict):
+                errors.append(f"sources[{i}] must be a mapping")
+                continue
+            label = f"sources[{i}] ({src.get('name', '?')})"
+            kind = src.get("kind")
+            if not src.get("name"):
+                errors.append(f"{label}: missing required key 'name'")
+            if kind not in _ALLOWED_SOURCE_BY_KIND:
+                errors.append(f"{label}: unknown or missing kind {kind!r}")
+                continue
+            unknown_src = sorted(set(src) - _ALLOWED_SOURCE_BY_KIND[kind])
+            if unknown_src:
+                errors.append(f"{label}: unknown key(s) {unknown_src}")
+            if "limit" in src and (isinstance(src["limit"], bool) or not isinstance(src["limit"], int)):
+                errors.append(f"{label}: limit must be an integer (use -1 for unlimited), got {src['limit']!r}")
+            if kind == "hf":
+                if not src.get("dataset"):
+                    errors.append(f"{label}: kind='hf' requires 'dataset'")
+                if "options" in src and not isinstance(src["options"], dict):
+                    errors.append(f"{label}: 'options' must be a mapping")
+            elif not src.get("path"):
+                errors.append(f"{label}: kind={kind!r} requires 'path'")
+    if errors:
+        raise ValueError("invalid pipeline config:\n  " + "\n  ".join(errors))
 
 
 def make_reader(src: dict):
@@ -97,11 +186,16 @@ def make_reader(src: dict):
 
 def stage_prepare(cfg: dict, out: Path) -> None:
     lid = cfg.get("lid", {})
+    lb = cfg.get("legal_boilerplate", {})
     for src in cfg["sources"]:
         if not src.get("enabled", True):
             print(f"skip disabled source {src['name']}")
             continue
-        steps = [make_reader(src), StandardMetadata(), RomanianNormalizer(), CNPMasker()]
+        steps = [make_reader(src), StandardMetadata(), RomanianNormalizer()]
+        if lb.get("enabled", False):
+            lb_opts = {k: v for k, v in lb.items() if k != "enabled"}
+            steps.append(LegalBoilerplateStripper(**lb_opts))
+        steps.append(RomanianPIIMasker())
         if lid.get("enabled", True):
             steps.append(
                 LanguageFilter(
@@ -135,9 +229,25 @@ def stage_dedup(cfg: dict, out: Path) -> None:
     tasks = d.get("tasks", 4)
     workers = cfg.get("workers", -1)
     mh_dir = out / "minhash"
+    pd = cfg.get("paragraph_dedup", {})
+    if pd.get("enabled", False):
+        pd_opts = {k: v for k, v in pd.items() if k != "enabled"}
+        LocalPipelineExecutor(
+            [
+                ParquetReader(str(out / "prepared"), glob_pattern="*.parquet"),
+                ParagraphDeduplicator(**pd_opts),
+                ParquetWriter(str(out / "para_deduped")),
+            ],
+            tasks=1,
+            workers=1,
+            logging_dir=str(out / "logs/para_dedup"),
+        ).run()
+        dedup_in = out / "para_deduped"
+    else:
+        dedup_in = out / "prepared"
 
     def reader():
-        return ParquetReader(str(out / "prepared"), glob_pattern="*.parquet")
+        return ParquetReader(str(dedup_in), glob_pattern="*.parquet")
 
     sigs = LocalPipelineExecutor(
         [reader(), MinhashDedupSignature(str(mh_dir / "signatures"), config=mh, language=LANG)],
@@ -186,9 +296,13 @@ def stage_filter(cfg: dict, out: Path) -> None:
     ]
     dc = cfg.get("decontamination", {})
     if dc.get("paths"):
-        deco = Decontaminator(iter_items(dc["paths"], dc.get("text_keys")), n=dc.get("n", 13),
-                              min_words=dc.get("min_words", 6),
-                              exclusion_writer=ParquetWriter(str(rm / "decontamination")))
+        deco = Decontaminator(
+            iter_items(dc["paths"], dc.get("text_keys")),
+            n=dc.get("n", 13),
+            min_words=dc.get("min_words", 6),
+            diacritic_folded=dc.get("diacritic_folded", True),
+            exclusion_writer=ParquetWriter(str(rm / "decontamination")),
+        )
         if not deco.ngrams:
             raise SystemExit(f"decontamination: no word sequences from {dc['paths']}; check paths and text_keys")
         print(f"decontamination: {deco.items:,} items, {deco.unchecked:,} under {dc.get('min_words', 6)} words unchecked")
@@ -205,18 +319,23 @@ def domain_chars(folder: Path, exempt_sources: set[str] = frozenset()) -> tuple[
     """Characters per domain in a stage's Parquet output, and characters of all documents.
 
     Documents of `exempt_sources` count toward the total but not toward a domain.
+    Streams Parquet batches and computes character lengths in Arrow so large shards fit in RAM.
     """
     counts: dict[str, int] = defaultdict(int)
     total = 0
     for path in sorted(glob.glob(str(folder / "**/*.parquet"), recursive=True)):
-        for r in pq.read_table(path, columns=["text", "metadata"]).to_pylist():
-            meta = r.get("metadata") or {}
-            if isinstance(meta, str):
-                meta = json.loads(meta)
-            n = len(r.get("text") or "")
-            total += n
-            if meta.get("domain") and meta.get("source") not in exempt_sources:
-                counts[meta["domain"]] += n
+        pf = pq.ParquetFile(path)
+        for batch in pf.iter_batches(columns=["text", "metadata"], batch_size=4096):
+            lengths = pc.fill_null(pc.utf8_length(batch.column("text")), 0).to_pylist()
+            metas = batch.column("metadata").to_pylist()
+            for n, meta in zip(lengths, metas, strict=True):
+                total += n
+                if not meta:
+                    continue
+                if isinstance(meta, str):
+                    meta = json.loads(meta)
+                if meta.get("domain") and meta.get("source") not in exempt_sources:
+                    counts[meta["domain"]] += n
     return dict(counts), total
 
 
@@ -309,6 +428,7 @@ def main() -> None:
     args = ap.parse_args()
 
     cfg = yaml.safe_load(args.config.read_text())
+    validate_config(cfg)
     out = Path(cfg["output_dir"])
     out.mkdir(parents=True, exist_ok=True)
     config = config_record(args.config)

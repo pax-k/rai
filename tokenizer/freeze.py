@@ -179,6 +179,9 @@ def freeze_tokenizer(
     except Exception as e:
         raise FreezeError(f"source candidate validation failed: {e}") from e
 
+    # Record git/environment state BEFORE creating tmp_dir inside the repo so git.dirty is accurate.
+    run = run_record(argv=run_argv)
+
     out_root.mkdir(parents=True, exist_ok=True)
     tmp_dir = out_root / f".{cand_name}.tmp"
     if tmp_dir.exists():
@@ -215,7 +218,7 @@ def freeze_tokenizer(
             "exp2_sha256": file_sha256(exp2_path),
             "ratified_split": bool(needs_ratification and allow_split),
             "files": {fname: file_sha256(tmp_dir / fname) for fname in REQUIRED_CANDIDATE_FILES},
-            "run": run_record(argv=run_argv),
+            "run": run,
         }
         (tmp_dir / "FROZEN.json").write_text(
             json.dumps(frozen, indent=2, ensure_ascii=False) + "\n",

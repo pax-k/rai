@@ -275,3 +275,22 @@ def test_shared_golden_vectors_parity():
         assert detect_pii(case["input"]) == case["expected_counts"], case["name"]
         _, mask_counts = mask_pii(case["input"])
         assert mask_counts == case["expected_counts"], case["name"]
+
+
+def test_mask_pii_iban_before_cnp_and_extended_phones():
+    from rai.text import IBAN_PLACEHOLDER, PHONE_PLACEHOLDER, detect_pii, mask_phone_ro, mask_pii
+
+    # Construct a valid RO IBAN whose last 13 digits are ALSO a valid CNP (1900101401233).
+    cnp_tail = "1900101401233"
+    iban_with_cnp_tail = _make_valid_ro_iban("RNCB", "000" + cnp_tail)
+    text = f"Cont bancar: {iban_with_cnp_tail}."
+    out, counts = mask_pii(text)
+    assert counts == {"cnp": 0, "iban": 1, "email": 0, "phone_ro": 0}
+    assert out == f"Cont bancar: {IBAN_PLACEHOLDER}."
+    assert detect_pii(text) == counts
+
+    # Extended RO phones: 037x and pair-grouped 07xx xx xx xx
+    phones = "Sună la 0372 123 456, +40 374.111.222, 0722 12 34 56 sau +40 744-11-22-33."
+    p_out, p_n = mask_phone_ro(phones)
+    assert p_n == 4
+    assert p_out.count(PHONE_PLACEHOLDER) == 4

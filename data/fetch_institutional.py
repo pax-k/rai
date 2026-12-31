@@ -9,12 +9,14 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import time
 import urllib.parse
 import urllib.request
 import urllib.robotparser
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from html.parser import HTMLParser
 from pathlib import Path
 
 from rai.manifest import file_sha256, run_record, write_manifest
@@ -49,16 +51,83 @@ class FetchedRecord:
     sha256: str
 
 
+_CHARSET_HEADER_RE = re.compile(r"charset\s*=\s*[\"']?([A-Za-z0-9._-]+)", re.IGNORECASE)
+_META_CHARSET_RE = re.compile(rb"<meta[^>]+charset\s*=\s*[\"']?([A-Za-z0-9._-]+)", re.IGNORECASE)
+_OPT_OUT_ROBOTS_TOKENS = frozenset({"noai", "noimageai", "noindex"})
+
+
+class _MetaTagParser(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__()
+        self.metas: list[dict[str, str]] = []
+
+    def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
+        if tag.lower() == "meta":
+            self.metas.append({k.lower(): (v or "") for k, v in attrs})
+
+
+def decode_html_bytes(raw: bytes, headers: dict[str, str] | None = None) -> str:
+    """Decode raw HTML bytes honouring HTTP Content-Type and HTML <meta> charset before fallback."""
+    candidates: list[str] = []
+    if headers:
+        for k, v in headers.items():
+            if k.lower() == "content-type":
+                m = _CHARSET_HEADER_RE.search(v)
+                if m:
+                    candidates.append(m.group(1).strip())
+    m_meta = _META_CHARSET_RE.search(raw[:4096])
+    if m_meta:
+        candidates.append(m_meta.group(1).decode("ascii", errors="ignore").strip())
+    candidates.append("utf-8")
+
+    seen: set[str] = set()
+    for enc in candidates:
+        low = enc.lower()
+        if not low or low in seen:
+            continue
+        seen.add(low)
+        try:
+            return raw.decode(enc)
+        except (LookupError, UnicodeDecodeError):
+            continue
+
+    try:
+        from charset_normalizer import from_bytes
+
+        best = from_bytes(raw).best()
+        if best is not None:
+            return str(best)
+    except Exception:
+        pass
+    return raw.decode("utf-8", errors="replace")
+
+
 def has_tdm_opt_out(headers: dict[str, str], html: str = "") -> bool:
-    """Return True if HTTP headers or HTML meta tags declare a TDM / AI opt-out."""
-    lower_headers = {k.lower(): v.lower() for k, v in headers.items()}
+    """Return True if HTTP headers or HTML <meta> tags declare a TDM / AI opt-out."""
+    lower_headers = {k.lower(): v.strip().lower() for k, v in headers.items()}
     if lower_headers.get("tdm-reservation") == "1":
         return True
     x_robots = lower_headers.get("x-robots-tag", "")
-    if any(tok in x_robots for tok in ("noai", "noimageai", "noindex")):
+    header_tokens = {tok.strip() for tok in re.split(r"[,;\s]+", x_robots) if tok.strip()}
+    if header_tokens & _OPT_OUT_ROBOTS_TOKENS:
         return True
-    low_html = html[:4096].lower()
-    return any(tok in low_html for tok in ('name="tdm-reservation" content="1"', 'content="noai"', "noai, noimageai"))
+    if not html:
+        return False
+    parser = _MetaTagParser()
+    try:
+        parser.feed(html)
+    except Exception:
+        pass
+    for meta in parser.metas:
+        name = meta.get("name", "").strip().lower()
+        content = meta.get("content", "").strip().lower()
+        if name == "tdm-reservation" and content == "1":
+            return True
+        if name in {"robots", "googlebot", "bingbot", "gptbot"}:
+            tokens = {tok.strip() for tok in re.split(r"[,;\s]+", content) if tok.strip()}
+            if tokens & _OPT_OUT_ROBOTS_TOKENS:
+                return True
+    return False
 
 
 def check_robots_allowed(url: str, robots_txt: str, user_agent: str = DEFAULT_USER_AGENT) -> bool:
@@ -130,7 +199,7 @@ def fetch_urls(
         req = urllib.request.Request(url, headers={"User-Agent": user_agent})
         with urllib.request.urlopen(req, timeout=30) as resp:
             headers = dict(resp.headers.items())
-            html = resp.read().decode("utf-8", errors="replace")
+            html = decode_html_bytes(resp.read(), headers)
         rec = process_institutional_html(url, html, publisher, headers)
         if rec is not None:
             records.append(rec)
@@ -155,14 +224,29 @@ def fetch_urls(
                 )
                 + "\n"
             )
+    manifest_path = out_dir / "manifest.json"
+    publishers_map: dict[str, dict] = {}
+    if manifest_path.is_file():
+        try:
+            prev = json.loads(manifest_path.read_text(encoding="utf-8"))
+            if isinstance(prev.get("publishers"), dict):
+                publishers_map.update(prev["publishers"])
+        except Exception:
+            pass
+    pub_entry = {
+        "publisher": publisher,
+        "licence": PUBLISHERS.get(publisher, {}).get("licence", "public-sector reuse"),
+        "verified": False,
+        "docs": len(records),
+        "output": out_jsonl.name,
+        "output_sha256": file_sha256(out_jsonl),
+    }
+    publishers_map[publisher] = pub_entry
     write_manifest(
-        out_dir / f"{publisher}.manifest.json",
+        manifest_path,
         {
-            "publisher": publisher,
-            "licence": PUBLISHERS.get(publisher, {}).get("licence", "public-sector reuse"),
-            "verified": False,
-            "docs": len(records),
-            "output_sha256": file_sha256(out_jsonl),
+            **pub_entry,
+            "publishers": publishers_map,
             "run": run_record(),
         },
     )

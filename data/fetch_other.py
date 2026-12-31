@@ -60,7 +60,8 @@ SPECS = {
 def iter_jsonl_gz(dataset: str, revision: str | None, seed: int, per_file_chars: int) -> Iterator[dict]:
     """Rows of every *.json.gz file of a Hub dataset, files in a seeded order, at most
     per_file_chars characters of text from each, so every file (one language each in
-    Stack-Edu) contributes in proportion."""
+    Stack-Edu) contributes in proportion. Each yielded row carries `_source_file` for
+    stratified held-out splitting."""
     from huggingface_hub import HfFileSystem
 
     fs = HfFileSystem()
@@ -72,24 +73,71 @@ def iter_jsonl_gz(dataset: str, revision: str | None, seed: int, per_file_chars:
         with fs.open(path, "rb") as raw, gzip.open(raw, "rt", encoding="utf-8") as g:
             for line in g:
                 row = json.loads(line)
+                row["_source_file"] = path
                 yield row
                 taken += len(row.get("text") or "")
                 if taken >= per_file_chars:
                     break
 
 
-def rows_for(spec: dict, seed: int, chars: int, heldout_chars: int, revision: str | None) -> Iterator[dict]:
+def rows_for(spec: dict, seed: int, chars: int, heldout_chars: int, revision: str | None) -> tuple[Iterator[dict], int]:
+    """Return `(row_iterator, n_stratified_files)` (`n_stratified_files > 1` for multi-file jsonl_gz)."""
     if spec.get("reader") == "jsonl_gz":
         from huggingface_hub import HfFileSystem
 
         root = f"datasets/{spec['dataset']}" + (f"@{revision}" if revision else "")
         n_files = sum(f.endswith(".json.gz") for f in HfFileSystem().ls(root, detail=False))
         per_file = int((chars + heldout_chars) / max(n_files, 1) * 1.1) + 1
-        return iter_jsonl_gz(spec["dataset"], revision, seed, per_file)
+        return iter_jsonl_gz(spec["dataset"], revision, seed, per_file), max(n_files, 1)
     from datasets import load_dataset
 
     ds = load_dataset(spec["dataset"], split="train", streaming=True, revision=revision, **spec["options"])
-    return iter(ds.shuffle(seed=seed, buffer_size=10_000))
+    return iter(ds.shuffle(seed=seed, buffer_size=10_000)), 1
+
+
+def partition_rows(
+    rows: Iterator[dict],
+    *,
+    text_key: str,
+    chars: int,
+    heldout_chars: int,
+    keep=lambda r: True,
+    n_files: int = 1,
+) -> tuple[list[str], Iterator[str], Counter]:
+    """Split rows into `(heldout_texts, train_texts, skipped)` stratifying held-out chars across `_source_file`."""
+    held: list[str] = []
+    train: list[str] = []
+    skipped: Counter = Counter()
+    n_held = 0
+    n_train = 0
+    per_file_held = ((heldout_chars + n_files - 1) // n_files) if (n_files > 1 and heldout_chars > 0) else heldout_chars
+    file_held: Counter = Counter()
+    for row in rows:
+        text = row.get(text_key)
+        if not text:
+            skipped["empty"] += 1
+            continue
+        if not keep(row):
+            skipped["licence_or_generated"] += 1
+            continue
+        if len(text) > MAX_DOC_CHARS:
+            skipped["over_max_chars"] += 1
+            continue
+        src_file = row.get("_source_file")
+        want_held = n_held < heldout_chars and (
+            src_file is None or n_files <= 1 or file_held[src_file] < per_file_held
+        )
+        if want_held:
+            held.append(text)
+            n_held += len(text)
+            if src_file is not None:
+                file_held[src_file] += len(text)
+        elif n_train < chars:
+            train.append(text)
+            n_train += len(text)
+        elif n_held >= heldout_chars:
+            break
+    return held, iter(train), skipped
 
 
 def fetch(name: str, chars: int, heldout_chars: int, out: Path, seed: int) -> dict:
@@ -102,9 +150,12 @@ def fetch(name: str, chars: int, heldout_chars: int, out: Path, seed: int) -> di
     skipped = Counter()
     writer = None
     schema = pa.schema([("text", pa.string())])
+    row_iter, n_files = rows_for(spec, seed, chars, heldout_chars, rev["revision"])
+    per_file_held = ((heldout_chars + n_files - 1) // n_files) if (n_files > 1 and heldout_chars > 0) else heldout_chars
+    file_held: Counter = Counter()
     try:
         writer = pq.ParquetWriter(d / "train.parquet.tmp", schema)
-        for row in rows_for(spec, seed, chars, heldout_chars, rev["revision"]):
+        for row in row_iter:
             text = row.get(spec["text_key"])
             if not text:
                 skipped["empty"] += 1
@@ -115,9 +166,15 @@ def fetch(name: str, chars: int, heldout_chars: int, out: Path, seed: int) -> di
             if len(text) > MAX_DOC_CHARS:
                 skipped["over_max_chars"] += 1
                 continue
-            if n_held < heldout_chars:
+            src_file = row.get("_source_file")
+            want_held = n_held < heldout_chars and (
+                src_file is None or n_files <= 1 or file_held[src_file] < per_file_held
+            )
+            if want_held:
                 held.append(text)
                 n_held += len(text)
+                if src_file is not None:
+                    file_held[src_file] += len(text)
             elif n_train < chars:
                 batch.append(text)
                 n_train += len(text)
@@ -125,7 +182,7 @@ def fetch(name: str, chars: int, heldout_chars: int, out: Path, seed: int) -> di
                 if len(batch) >= BATCH_DOCS:
                     writer.write_table(pa.table({"text": batch}, schema=schema))
                     batch = []
-            else:
+            elif n_held >= heldout_chars:
                 break
         if batch:
             writer.write_table(pa.table({"text": batch}, schema=schema))

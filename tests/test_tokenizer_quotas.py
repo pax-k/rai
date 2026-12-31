@@ -45,3 +45,37 @@ def test_quota_sampling_prevents_source_starvation(tmp_path: Path) -> None:
     assert abs(stats.chars["ro_web"] / total - 0.65) <= 0.05
     assert abs(stats.chars["en_edu"] / total - 0.25) <= 0.05
     assert abs(stats.chars["maths"] / total - 0.10) <= 0.05
+
+
+def test_quotas_v2_config_and_train_cli_guards(tmp_path: Path) -> None:
+    import importlib.util
+
+    import pytest
+    import yaml
+
+    root = Path(__file__).resolve().parents[1]
+    qcfg = yaml.safe_load((root / "configs/tokenizer/quotas-v2.yaml").read_text(encoding="utf-8"))
+    assert qcfg["sources"]["ro_legal"]["paths"] == ["corpora/institutional/*.jsonl"]
+
+    spec = importlib.util.spec_from_file_location("tok_train", root / "tokenizer/train.py")
+    tok_train = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(tok_train)
+
+    # Reject --ro-share / --other when --quota-config is used
+    dummy_q = tmp_path / "q.yaml"
+    ro_f = tmp_path / "ro.jsonl"
+    ro_f.write_text(
+        "\n".join(json.dumps({"id": f"r{i}", "text": "România are școli și universități bune. " * 4}) for i in range(15)) + "\n",
+        encoding="utf-8",
+    )
+    dummy_q.write_text(
+        yaml.safe_dump({"max_chars": 12345, "sources": {"ro_web": {"paths": [str(ro_f)], "quota": 1.0, "filter_romanian": False}}}),
+        encoding="utf-8",
+    )
+    with pytest.raises(SystemExit, match="--ro-share and --other"):
+        tok_train.main(["--quota-config", str(dummy_q), "--ro-share", "0.5", "--no-heldout", "--out", str(tmp_path / "out")])
+
+    out_dir = tmp_path / "tok_out"
+    tok_train.main(["--quota-config", str(dummy_q), "--vocab-size", "400", "--no-heldout", "--quiet", "--out", str(out_dir)])
+    manifest = json.loads((out_dir / "bpe-0k-ro100/manifest.json").read_text(encoding="utf-8"))
+    assert manifest["max_chars"] == 12345

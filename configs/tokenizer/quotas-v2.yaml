@@ -12,7 +12,9 @@ sources:
     quota: 0.08
     filter_romanian: true
   ro_legal:
-    paths: ["corpora/wikisource/20231201.ro/*.parquet"]
+    # Institutional Romanian legal/administrative corpus (fetched via data/fetch_institutional.py;
+    # replaces the earlier Wikisource legislation stand-in).
+    paths: ["corpora/institutional/*.jsonl"]
     quota: 0.06
     filter_romanian: true
   ro_edu:

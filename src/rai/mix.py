@@ -9,6 +9,17 @@ from pathlib import Path
 import yaml
 
 TOL = 1e-6
+DEFAULT_LICENCES_PATH = Path(__file__).resolve().parents[2] / "docs/inventory/licences.yaml"
+
+
+def load_licence_register(path: str | Path | None = None) -> dict[str, dict]:
+    """Load source entries from docs/inventory/licences.yaml (empty dict if file is absent)."""
+    p = Path(path) if path is not None else DEFAULT_LICENCES_PATH
+    if not p.is_file():
+        return {}
+    data = yaml.safe_load(p.read_text(encoding="utf-8")) or {}
+    sources = data.get("sources")
+    return sources if isinstance(sources, dict) else {}
 
 
 @dataclass
@@ -19,9 +30,9 @@ class Budget:
     tokens: float
 
 
-def load_mix(path: str | Path, *, release: bool = False) -> dict:
+def load_mix(path: str | Path, *, release: bool = False, licences_path: str | Path | None = None) -> dict:
     cfg = yaml.safe_load(Path(path).read_text())
-    validate(cfg, release=release)
+    validate(cfg, release=release, licences_path=licences_path)
     return cfg
 
 
@@ -33,16 +44,37 @@ def _finite(v) -> bool:
         return False
 
 
-def validate(cfg: dict, *, release: bool = False) -> None:
+def validate(cfg: dict, *, release: bool = False, licences_path: str | Path | None = None) -> None:
     sources = cfg.get("sources") or {}
+    register = load_licence_register(licences_path)
+    register_by_dataset = {
+        str(entry["dataset"]): (rname, entry)
+        for rname, entry in register.items()
+        if isinstance(entry, dict) and entry.get("dataset")
+    }
     errors = []
     for name, src in sources.items():
         if not src.get("licence"):
             errors.append(f"source {name}: no licence recorded")
         if not (src.get("path") or src.get("hub")):
             errors.append(f"source {name}: needs a path or a hub id")
-        if release and not src.get("verified", False):
-            errors.append(f"source {name}: licence not verified (required under --release)")
+        reg_entry = register.get(name)
+        if reg_entry is None and src.get("hub") in register_by_dataset:
+            _, reg_entry = register_by_dataset[src["hub"]]
+        if reg_entry is not None:
+            if src.get("verified", False) and not reg_entry.get("verified", False):
+                errors.append(
+                    f"source {name}: marked verified=true in mix config but verified=false in licence register"
+                )
+            if src.get("hub") and reg_entry.get("dataset") and src["hub"] != reg_entry["dataset"]:
+                errors.append(
+                    f"source {name}: hub {src['hub']!r} disagrees with licence register dataset {reg_entry['dataset']!r}"
+                )
+        if release:
+            if not src.get("verified", False):
+                errors.append(f"source {name}: licence not verified (required under --release)")
+            elif reg_entry is not None and not reg_entry.get("verified", False):
+                errors.append(f"source {name}: licence not verified in licence register (required under --release)")
 
     def check_shares(label: str, shares: dict) -> None:
         unknown = set(shares) - set(sources)

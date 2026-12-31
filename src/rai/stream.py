@@ -32,16 +32,27 @@ from rai.manifest import (
     upstream_record,
     write_manifest,
 )
+from rai.mix import load_licence_register
 from rai.restore import Restorer, build_restorer, restore_safe
 from rai.text import diacritic_letter_counts
 from rai.tokenization import encode_raw_batch
-from rai.tokenizer_sample import HeldoutExcluder, expand_each, heldout_texts, iter_docs, sibling_manifest
+from rai.tokenizer_sample import (
+    HeldoutError,
+    HeldoutExcluder,
+    expand_each,
+    heldout_texts,
+    iter_docs,
+    sibling_manifest,
+)
 
 ENCODE_BATCH = 1000
 ROWS_PER_FILE = 100_000
 SCHEMA = pa.schema([("id", pa.string()), ("source", pa.string()), ("pass", pa.int32()), ("text", pa.string())])
 _DROPPED = -1
 _FORK_EXCLUDER: HeldoutExcluder | None = None
+_VALID_DIACRITIC_POLICIES = frozenset({"keep", "drop", "restore"})
+_VALID_RESTORER_EXACT = frozenset({"identity", "upb", "ro-diacritics"})
+_VALID_RESTORER_PREFIXES = ("char:", "tagger:", "seq2seq:")
 
 
 class StreamError(ValueError):
@@ -153,34 +164,39 @@ class _Source:
         batch_size = ENCODE_BATCH * self.workers if (p == 0 and self.pool is not None) else ENCODE_BATCH
         pos = 0
         while raw_batch := list(islice(docs, batch_size)):
-            batch: list[tuple[str, str | None]] = []
-            for d in raw_batch:
-                md = getattr(d, "metadata", None)
-                t = self._transform_doc(d.id, d.text, md, count_stats=(p == 0))
-                batch.append((d.id, t))
-            del raw_batch
             if p == 0:
-                non_none_texts = [t for _, t in batch if t is not None]
-                dropped_iter = iter(
-                    _check_texts(non_none_texts, self.excluder, self.pool, self.workers) if non_none_texts else []
-                )
-                dropped_flags: list[bool] = []
-                for _, t in batch:
-                    if t is None:
-                        dropped_flags.append(True)
+                # Check held-out exclusion on raw d.text BEFORE any diacritic restoration or filtering
+                # so restored text can never evade held-out detection (X4 leakage guard).
+                ho_flags = _check_texts([d.text for d in raw_batch], self.excluder, self.pool, self.workers)
+                batch: list[tuple[str, str | None]] = []
+                for d, is_ho in zip(raw_batch, ho_flags, strict=True):
+                    if is_ho:
+                        self.heldout_dropped += 1
+                        batch.append((d.id, None))
                     else:
-                        is_ho = next(dropped_iter)
-                        if is_ho:
-                            self.heldout_dropped += 1
-                        dropped_flags.append(is_ho)
-                kept_texts = [t for (_, t), x in zip(batch, dropped_flags, strict=True) if not x and t is not None]
+                        md = getattr(d, "metadata", None)
+                        t = self._transform_doc(d.id, d.text, md, count_stats=True)
+                        batch.append((d.id, t))
+                del raw_batch
+                kept_texts = [t for _, t in batch if t is not None]
                 lengths = iter(len(ids) + 1 for ids in encode_raw_batch(self.tok, kept_texts)) if kept_texts else iter(())
-                self.counts.extend(_DROPPED if x else next(lengths) for x in dropped_flags)
-            for doc_id, text in batch:
-                n = self.counts[pos]
-                pos += 1
-                if n != _DROPPED and text is not None:
-                    yield doc_id, text, n
+                self.counts.extend(_DROPPED if t is None else next(lengths) for _, t in batch)
+                for doc_id, text in batch:
+                    n = self.counts[pos]
+                    pos += 1
+                    if n != _DROPPED and text is not None:
+                        yield doc_id, text, n
+            else:
+                for d in raw_batch:
+                    n = self.counts[pos]
+                    pos += 1
+                    if n == _DROPPED:
+                        continue
+                    md = getattr(d, "metadata", None)
+                    t = self._transform_doc(d.id, d.text, md, count_stats=False)
+                    if t is not None:
+                        yield d.id, t, n
+                del raw_batch
 
     def __iter__(self) -> Iterator[tuple[str, str, int, int]]:
         for p in range(self.max_passes):
@@ -217,7 +233,13 @@ def _input_provenance(paths: list[str], source_cfg: dict) -> dict[str, dict]:
     return out
 
 
-def _validate(cfg: dict) -> None:
+def _is_valid_restorer_spec(spec: str) -> bool:
+    if spec in _VALID_RESTORER_EXACT:
+        return True
+    return any(spec.startswith(prefix) and len(spec) > len(prefix) for prefix in _VALID_RESTORER_PREFIXES)
+
+
+def _validate(cfg: dict, *, release: bool = False) -> None:
     if not cfg.get("sources"):
         raise StreamError("config must define at least one source")
     shares = [float(s["share"]) for s in cfg["sources"].values()]
@@ -229,9 +251,41 @@ def _validate(cfg: dict) -> None:
         or int(cfg["shuffle_buffer_docs"]) < 1
     ):
         raise StreamError("total_reference_tokens, max_passes and shuffle_buffer_docs must be positive")
+    if "heldout_files" in cfg and not isinstance(cfg["heldout_files"], list):
+        raise StreamError("heldout_files must be a list of file paths")
+    register = load_licence_register() if release else {}
+    for name, s in cfg["sources"].items():
+        policy = str(s.get("diacritic_policy", "keep"))
+        if policy not in _VALID_DIACRITIC_POLICIES:
+            raise StreamError(f"source {name!r}: unknown diacritic_policy {policy!r}")
+        if "restore_fraction" in s:
+            frac = float(s["restore_fraction"])
+            if not (0.0 <= frac <= 1.0):
+                raise StreamError(f"source {name!r}: restore_fraction must be in [0, 1], got {frac}")
+        if policy == "restore" or "restorer" in s:
+            spec = str(s.get("restorer", "identity"))
+            if not _is_valid_restorer_spec(spec):
+                raise StreamError(
+                    f"source {name!r}: invalid restorer spec {spec!r}; expected 'identity', 'upb', "
+                    "'char:<dir>', 'tagger:<model_id>', or 'seq2seq:<model_id>'"
+                )
+        if release:
+            if not s.get("verified", False):
+                raise StreamError(f"source {name!r}: licence not verified in config (required under --release)")
+            if name in register and not register[name].get("verified", False):
+                raise StreamError(
+                    f"source {name!r}: licence not verified in docs/inventory/licences.yaml (required under --release)"
+                )
 
 
-def build_stream(cfg: dict, out: Path, cfg_path: Path | None = None, workers: int = 1) -> dict:
+def build_stream(
+    cfg: dict,
+    out: Path,
+    cfg_path: Path | None = None,
+    workers: int = 1,
+    *,
+    release: bool = False,
+) -> dict:
     """Write out/stream-NNNNN.parquet (id, source, pass, text in emission order) and out/manifest.json.
 
     The next document comes from the source furthest below its share of everything emitted so far (ties in
@@ -242,7 +296,7 @@ def build_stream(cfg: dict, out: Path, cfg_path: Path | None = None, workers: in
     global _FORK_EXCLUDER
     if workers < 1:
         raise StreamError(f"workers must be >= 1, got {workers}")
-    _validate(cfg)
+    _validate(cfg, release=release)
     out = Path(out)
     seed, total = int(cfg["seed"]), float(cfg["total_reference_tokens"])
     ref_dir = Path(cfg["reference_tokenizer"])
@@ -254,6 +308,16 @@ def build_stream(cfg: dict, out: Path, cfg_path: Path | None = None, workers: in
         except FileNotFoundError as e:
             raise StreamError(f"{n}: {e}") from e
     texts, heldout_record = heldout_texts(cfg["heldout"])
+    extra_heldout_files = cfg.get("heldout_files") or []
+    if extra_heldout_files:
+        extra_record: dict[str, str] = {}
+        for hp in extra_heldout_files:
+            hp_path = Path(hp)
+            if not hp_path.is_file():
+                raise HeldoutError(f"heldout_files entry not found: {hp}")
+            texts.extend(doc.text for doc in iter_docs([str(hp_path)]))
+            extra_record[rel_path(hp_path)] = file_sha256(hp_path)
+        heldout_record["extra_files"] = extra_record
     excluder = HeldoutExcluder(texts)
 
     pool = None

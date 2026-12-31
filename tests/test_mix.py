@@ -31,3 +31,22 @@ def test_rejects_bad_shares_and_missing_licence():
     bad["sources"]["code"]["licence"] = ""
     with pytest.raises(ValueError, match="licence"):
         validate(bad)
+
+
+def test_licence_register_entries_and_crosscheck():
+    from rai.mix import load_licence_register
+
+    reg = load_licence_register()
+    assert reg["fulg_ro"]["dataset"] == "faur-ai/fulg"
+    assert "ODC-By" in reg["fulg_ro"]["licence"]
+    for key in ("ro_institutional", "wikipedia", "wikisource"):
+        assert key in reg
+
+    cfg = load_mix(CFG)
+    forged = copy.deepcopy(cfg)
+    forged["sources"]["code"]["verified"] = True  # code is verified=false in licences.yaml
+    with pytest.raises(ValueError, match="licence register"):
+        validate(forged)
+
+    with pytest.raises(ValueError, match="--release"):
+        validate(cfg, release=True)

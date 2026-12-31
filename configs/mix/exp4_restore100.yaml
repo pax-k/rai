@@ -1,17 +1,20 @@
 # Experiment 4 (restore 100% of nearly_diacritic_free slice via D5 restorer) stream config (roadmap X4).
-reference_tokenizer: artifacts/tokenizers/bpe-64k-ro70
+reference_tokenizer: tokenizer/frozen/bpe-96k-ro70
 total_reference_tokens: 3.0e9
 seed: 0
 max_passes: 4
 shuffle_buffer_docs: 50000
 heldout: [eval/tokenizer, artifacts/heldout]
+heldout_files:
+  - corpora/other_150m/code/heldout.jsonl
+  - corpora/other_150m/maths/heldout.jsonl
 sources:
   ro_web:
     paths: ["outputs/full/capped/*.parquet"]
     share: 0.40
     diacritic_policy: restore
     restore_fraction: 1.0
-    restorer: artifacts/restore/tagger.json
+    restorer: char:outputs/restore_models/char-proto
     licence: per source, see ADR 0001 and the licence register
     verified: false
   en_edu:

@@ -28,12 +28,12 @@ sources:
     attribution: "CulturaX (uonlp)"
     verified: false
   fulg_ro:
-    dataset: upb-nlp/FuLG
-    licence: pending_check
-    url: https://huggingface.co/datasets/upb-nlp/FuLG
+    dataset: faur-ai/fulg
+    licence: ODC-By 1.0
+    url: https://huggingface.co/datasets/faur-ai/fulg
     checked_date: null
     redistribution: pending_check
-    attribution: "FuLG (UPB)"
+    attribution: "FuLG (faur-ai), ODC-By 1.0"
     verified: false
   finepdfs_edu_ro:
     dataset: HuggingFaceFW/finepdfs-edu
@@ -67,3 +67,27 @@ sources:
     redistribution: allowed_with_attribution
     attribution: "FineMath (HuggingFaceTB), ODC-By 1.0"
     verified: true
+  ro_institutional:
+    dataset: corpora/institutional (legislatie.just.ro, monitoruloficial.ro, cdep.ro)
+    licence: public-sector reuse; check per publisher (Legea 8/1996 art. 9 for legislation)
+    url: https://legislatie.just.ro
+    checked_date: null
+    redistribution: pending_check
+    attribution: "Romanian public-sector institutional portals"
+    verified: false
+  wikipedia:
+    dataset: wikimedia/wikipedia (20231101.ro)
+    licence: CC BY-SA 4.0
+    url: https://huggingface.co/datasets/wikimedia/wikipedia
+    checked_date: null
+    redistribution: allowed_with_share_alike_attribution
+    attribution: "Wikipedia contributors, CC BY-SA 4.0"
+    verified: false
+  wikisource:
+    dataset: wikimedia/wikisource (20231201.ro)
+    licence: CC BY-SA 4.0 (transcriptions of public-domain / legislative works)
+    url: https://huggingface.co/datasets/wikimedia/wikisource
+    checked_date: null
+    redistribution: allowed_with_share_alike_attribution
+    attribution: "Wikisource contributors, CC BY-SA 4.0"
+    verified: false

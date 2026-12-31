@@ -31,3 +31,27 @@ def test_diacritic_survival_check_pass_and_fail() -> None:
     bad = check_diacritic_survival(corrupted, ref, min_survival_rate=0.95)
     assert bad.passed is False
     assert bad.survival_rate == 0.0
+
+    # Swapping ș/ț into extra ă/î must NOT mask missing letters (per-letter min)
+    swapped = ["România are ăăăă, universităăi ăi instituăii publice."]
+    swap_rep = check_diacritic_survival(swapped, ref, min_survival_rate=0.95)
+    assert swap_rep.passed is False
+
+
+def test_html_extractor_catches_per_doc_errors(monkeypatch) -> None:
+    import trafilatura
+
+    orig = trafilatura.extract
+
+    def flaky(html, **kwargs):
+        if "BOOM" in html:
+            raise RuntimeError("corrupt html")
+        return orig(html, **kwargs)
+
+    monkeypatch.setattr(trafilatura, "extract", flaky)
+    docs = [
+        Document(text="BOOM", id="bad"),
+        Document(text="<html><body><p>România are școli și universități bune în toate județele.</p></body></html>", id="ok"),
+    ]
+    out = list(HtmlExtractor().run(docs))
+    assert [d.id for d in out] == ["ok"]
